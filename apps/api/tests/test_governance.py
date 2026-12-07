@@ -8,6 +8,8 @@ from app.domains.governance.models import (
     IssueSeverity,
     ObservationCandidate,
     ReviewStatus,
+    ValidationIssue,
+    ValidationReport,
     SourceReference,
 )
 from app.domains.governance.review import (
@@ -113,17 +115,19 @@ def test_rejection_requires_reason() -> None:
 
 def test_error_level_validation_issue_blocks_approval() -> None:
     candidate = make_candidate()
-    report = validate_candidate(candidate, checked_at=NOW).model_copy(
-        update={
-            "issues": (
-                *validate_candidate(candidate, checked_at=NOW).issues,
-                {
-                    "rule_code": "test.blocking",
-                    "severity": IssueSeverity.ERROR,
-                    "message": "Synthetic test failure.",
-                },
-            )
-        }
+    base_report = validate_candidate(candidate, checked_at=NOW)
+    report = ValidationReport(
+        candidate_id=candidate.id,
+        checked_at=NOW,
+        ruleset_version=base_report.ruleset_version,
+        issues=(
+            *base_report.issues,
+            ValidationIssue(
+                rule_code="test.blocking",
+                severity=IssueSeverity.ERROR,
+                message="Synthetic test failure.",
+            ),
+        ),
     )
 
     with pytest.raises(ReviewTransitionError, match="cannot be approved"):
