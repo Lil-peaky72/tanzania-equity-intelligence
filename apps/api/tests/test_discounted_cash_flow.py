@@ -15,12 +15,12 @@ def test_dcf_calculates_explicit_cash_flows_terminal_value_and_equity_bridge() -
         net_debt=D("200"), diluted_shares=D("50"),
         other_claims=D("10"), non_operating_assets=D("25"),
     )
-    assert result.present_value_of_forecast_cash_flows.quantize(D("0.000001")) == D("273.403458")
-    assert result.terminal_year_free_cash_flow == D("123.60")
+    assert result.present_value_of_forecast_cash_flows.quantize(D("0.000001")) == D("271.975958")
+    assert result.next_year_free_cash_flow == D("123.60")
     assert result.terminal_value.quantize(D("0.000001")) == D("1765.714286")
-    assert result.enterprise_value.quantize(D("0.000001")) == D("1598.069845")
-    assert result.equity_value.quantize(D("0.000001")) == D("1413.069845")
-    assert result.value_per_share.quantize(D("0.000001")) == D("28.261397")
+    assert result.enterprise_value.quantize(D("0.000001")) == D("1598.583235")
+    assert result.equity_value.quantize(D("0.000001")) == D("1413.583235")
+    assert result.value_per_share.quantize(D("0.000001")) == D("28.271665")
     assert len(result.periods) == 3
 
 
