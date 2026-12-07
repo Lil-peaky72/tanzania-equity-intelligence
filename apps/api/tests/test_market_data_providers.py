@@ -1,0 +1,197 @@
+from datetime import date, datetime, timezone
+from decimal import Decimal
+
+import pytest
+from pydantic import ValidationError
+
+from app.domains.governance.evidence import SourceRightsStatus
+from app.domains.market_data.models import (
+    EquityDailyBar,
+    MarketDataSource,
+    MarketDataSourceType,
+)
+from app.domains.market_data.providers import (
+    DailyBarBatch,
+    DailyBarQuery,
+    MarketDataProviderNotFound,
+    MarketDataProviderRegistry,
+    fetch_authorized_daily_bars,
+)
+
+NOW = datetime(2026, 12, 7, 12, 0, tzinfo=timezone.utc)
+
+
+class FakeProvider:
+    source_code = "DSE_OFFICIAL"
+
+    def __init__(self, records):
+        self.records = records
+        self.calls = 0
+
+    def fetch_daily_bars(self, query):
+        self.calls += 1
+        return DailyBarBatch(
+            source_code=self.source_code,
+            fetched_at=NOW,
+            request_reference="fixture-request-001",
+            records=tuple(self.records),
+        )
+
+
+def make_source(**overrides):
+    values = {
+        "source_code": "DSE_OFFICIAL",
+        "display_name": "DSE (synthetic test fixture only)",
+        "source_type": MarketDataSourceType.EXCHANGE,
+        "rights_status": SourceRightsStatus.PERMITTED,
+        "terms_version": "test-fixture-only",
+        "terms_url": "https://example.org/terms",
+        "rights_reviewed_at": NOW,
+        "permitted_uses": ("academic_research",),
+    }
+    values.update(overrides)
+    return MarketDataSource(**values)
+
+
+def make_bar(source, **overrides):
+    values = {
+        "instrument_code": "TEST",
+        "trade_date": date(2026, 12, 4),
+        "open_price": Decimal("100"),
+        "high_price": Decimal("110"),
+        "low_price": Decimal("90"),
+        "close_price": Decimal("105"),
+        "volume": Decimal("10"),
+        "turnover": Decimal("1050"),
+        "deal_count": 1,
+        "currency_code": "TZS",
+        "source_id": source.id,
+        "source_record_reference": "synthetic-fixture/001",
+        "captured_at": NOW,
+    }
+    values.update(overrides)
+    return EquityDailyBar(**values)
+
+
+def test_registry_resolves_only_explicitly_registered_source():
+    registry = MarketDataProviderRegistry()
+    provider = FakeProvider([])
+    registry.register(provider)
+
+    assert registry.get("DSE_OFFICIAL") is provider
+    assert registry.source_codes == ("DSE_OFFICIAL",)
+    with pytest.raises(MarketDataProviderNotFound):
+        registry.get("UNREGISTERED_SOURCE")
+
+
+def test_registry_rejects_duplicate_source_provider():
+    registry = MarketDataProviderRegistry()
+    registry.register(FakeProvider([]))
+    with pytest.raises(ValueError, match="already registered"):
+        registry.register(FakeProvider([]))
+
+
+def test_authorized_fetch_preserves_provider_and_request_provenance():
+    source = make_source()
+    provider = FakeProvider([make_bar(source)])
+    registry = MarketDataProviderRegistry()
+    registry.register(provider)
+
+    batch = fetch_authorized_daily_bars(
+        registry,
+        DailyBarQuery(
+            instrument_code="TEST",
+            start_date=date(2026, 12, 1),
+            end_date=date(2026, 12, 7),
+        ),
+        source,
+        use_case="academic_research",
+    )
+
+    assert batch.source_code == "DSE_OFFICIAL"
+    assert batch.request_reference == "fixture-request-001"
+    assert batch.records[0].close_price == Decimal("105")
+    assert provider.calls == 1
+
+
+def test_unapproved_source_is_blocked_after_provider_response():
+    source = make_source(
+        rights_status=SourceRightsStatus.UNASSESSED,
+        terms_version=None,
+        terms_url=None,
+        rights_reviewed_at=None,
+        permitted_uses=(),
+    )
+    provider = FakeProvider([make_bar(source)])
+    registry = MarketDataProviderRegistry()
+    registry.register(provider)
+
+    from app.domains.market_data.validation import MarketDataInputError
+
+    with pytest.raises(MarketDataInputError, match="must be assessed and permitted"):
+        fetch_authorized_daily_bars(
+            registry,
+            DailyBarQuery(
+                instrument_code="TEST",
+                start_date=date(2026, 12, 1),
+                end_date=date(2026, 12, 7),
+            ),
+            source,
+            use_case="academic_research",
+        )
+
+
+@pytest.mark.parametrize(
+    "changes, message",
+    [
+        ({"instrument_code": "OTHER"}, "different instrument"),
+        ({"trade_date": date(2026, 11, 30)}, "outside the requested date range"),
+    ],
+)
+def test_provider_cannot_return_unrequested_records(changes, message):
+    source = make_source()
+    provider = FakeProvider([make_bar(source, **changes)])
+    registry = MarketDataProviderRegistry()
+    registry.register(provider)
+
+    with pytest.raises(ValueError, match=message):
+        fetch_authorized_daily_bars(
+            registry,
+            DailyBarQuery(
+                instrument_code="TEST",
+                start_date=date(2026, 12, 1),
+                end_date=date(2026, 12, 7),
+            ),
+            source,
+            use_case="academic_research",
+        )
+
+
+def test_provider_response_must_match_registered_source():
+    source = make_source()
+    provider = FakeProvider([make_bar(source)])
+    provider.source_code = "OTHER_SOURCE"
+    registry = MarketDataProviderRegistry()
+    registry.register(provider)
+
+    with pytest.raises(MarketDataProviderNotFound):
+        fetch_authorized_daily_bars(
+            registry,
+            DailyBarQuery(
+                instrument_code="TEST",
+                start_date=date(2026, 12, 1),
+                end_date=date(2026, 12, 7),
+            ),
+            source,
+            use_case="academic_research",
+        )
+
+
+def test_batch_rejects_naive_fetch_timestamp():
+    with pytest.raises(ValidationError, match="timezone"):
+        DailyBarBatch(
+            source_code="DSE_OFFICIAL",
+            fetched_at=datetime(2026, 12, 7, 12, 0),
+            request_reference="fixture",
+            records=(),
+        )
