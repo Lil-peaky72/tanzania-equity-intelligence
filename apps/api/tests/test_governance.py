@@ -121,6 +121,22 @@ def test_validator_cannot_make_final_decision() -> None:
         )
 
 
+def test_final_decision_requires_recorded_validator() -> None:
+    candidate = make_candidate()
+    report = validate_candidate(candidate, checked_at=NOW)
+
+    with pytest.raises(ReviewTransitionError, match="recorded validator is required"):
+        decide_review(
+            candidate,
+            report,
+            reviewer_id="reviewer-03",
+            validated_by=None,
+            current_status=ReviewStatus.VALIDATED,
+            decision=ReviewStatus.APPROVED,
+            decided_at=NOW,
+        )
+
+
 def test_rejection_requires_reason() -> None:
     candidate = make_candidate()
     report = validate_candidate(candidate, checked_at=NOW)
