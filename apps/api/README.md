@@ -2,6 +2,13 @@
 
 The API is a FastAPI application. Domain modules will be added behind explicit service and repository boundaries as the data-governance model is approved.
 
+The governance package currently contains framework-independent evidence, candidate,
+validation, review, and versioned-correction rules. There are no issuer-report write
+endpoints, authentication dependencies, persistence adapters, or audit transactions.
+Do not expose these domain functions as unauthenticated write routes. Production API
+integration is blocked on the identity, authorization, evidence-storage, persistence,
+and transaction decisions described in the Phase 3 workflow design.
+
 ## Local development
 
 From the repository root:

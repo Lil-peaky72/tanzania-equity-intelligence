@@ -107,6 +107,7 @@ class ValidationIssue(EvidenceModel):
 class ValidationReport(EvidenceModel):
     id: UUID = Field(default_factory=uuid4)
     candidate_id: UUID
+    observation_revision_id: UUID | None = None
     checked_at: datetime
     ruleset_version: Annotated[str, Field(min_length=1, max_length=40)]
     issues: tuple[ValidationIssue, ...] = ()
@@ -125,6 +126,7 @@ class ValidationReport(EvidenceModel):
 
 class ReviewDecision(EvidenceModel):
     candidate_id: UUID
+    observation_revision_id: UUID | None = None
     decision: ReviewStatus
     actor_id: Annotated[str, Field(min_length=1, max_length=200)]
     decided_at: datetime
