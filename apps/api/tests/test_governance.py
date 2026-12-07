@@ -86,13 +86,15 @@ def test_independent_reviewer_can_validate_and_approve() -> None:
     candidate = make_candidate()
     report = validate_candidate(candidate, checked_at=NOW)
 
-    outcome = submit_for_review(candidate, report, actor_id="reviewer-02", decided_at=NOW)
-    assert outcome.status is ReviewStatus.VALIDATED
+    validation = submit_for_review(candidate, report, actor_id="reviewer-02", decided_at=NOW)
+    assert validation.status is ReviewStatus.VALIDATED
+    assert validation.validated_by == "reviewer-02"
 
     approved = decide_review(
         candidate,
         report,
         reviewer_id="reviewer-03",
+        validated_by=validation.validated_by,
         current_status=ReviewStatus.VALIDATED,
         decision=ReviewStatus.APPROVED,
         decided_at=NOW,
@@ -100,6 +102,23 @@ def test_independent_reviewer_can_validate_and_approve() -> None:
     assert approved.status is ReviewStatus.APPROVED
     assert approved.decision is not None
     assert approved.decision.validation_report_id == report.id
+
+
+def test_validator_cannot_make_final_decision() -> None:
+    candidate = make_candidate()
+    report = validate_candidate(candidate, checked_at=NOW)
+    validation = submit_for_review(candidate, report, actor_id="reviewer-02", decided_at=NOW)
+
+    with pytest.raises(ReviewTransitionError, match="validator cannot make the final decision"):
+        decide_review(
+            candidate,
+            report,
+            reviewer_id="reviewer-02",
+            validated_by=validation.validated_by,
+            current_status=ReviewStatus.VALIDATED,
+            decision=ReviewStatus.APPROVED,
+            decided_at=NOW,
+        )
 
 
 def test_rejection_requires_reason() -> None:
@@ -110,7 +129,8 @@ def test_rejection_requires_reason() -> None:
         decide_review(
             candidate,
             report,
-            reviewer_id="reviewer-02",
+            reviewer_id="reviewer-03",
+            validated_by="reviewer-02",
             current_status=ReviewStatus.VALIDATED,
             decision=ReviewStatus.REJECTED,
             decided_at=NOW,
@@ -138,7 +158,8 @@ def test_error_level_validation_issue_blocks_approval() -> None:
         decide_review(
             candidate,
             report,
-            reviewer_id="reviewer-02",
+            reviewer_id="reviewer-03",
+            validated_by="reviewer-02",
             current_status=ReviewStatus.VALIDATED,
             decision=ReviewStatus.APPROVED,
             decided_at=NOW,
@@ -154,6 +175,7 @@ def test_final_decision_requires_validated_state() -> None:
             candidate,
             report,
             reviewer_id="reviewer-02",
+            validated_by="reviewer-01",
             current_status=ReviewStatus.PENDING,
             decision=ReviewStatus.APPROVED,
             decided_at=NOW,
