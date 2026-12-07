@@ -72,6 +72,10 @@ def calculate_credit_spread_risk(
     """
     reference = _finite_decimal("reference_yield", reference_yield)
     spread = _finite_decimal("credit_spread", credit_spread)
+    if reference <= Decimal("-1"):
+        raise CalculationInputError("Reference yield must be greater than -1.")
+    if spread <= Decimal("-1"):
+        raise CalculationInputError("Credit spread must be greater than -1.")
     base_yield = reference + spread
     if base_yield <= Decimal("-1"):
         raise CalculationInputError("Reference yield plus credit spread must be greater than -1.")
