@@ -26,6 +26,10 @@ from .cost_of_capital import (
     calculate_capm,
     calculate_wacc,
 )
+from .benchmark_performance import (
+    BenchmarkPerformanceResult,
+    calculate_benchmark_performance,
+)
 from .portfolio_analytics import (
     AnnualizedRiskResult,
     CovarianceAnalysis,
@@ -59,6 +63,8 @@ __all__ = [
     "calculate_ddm_scenarios",
     "calculate_gordon_growth_ddm_sensitivity",
     "calculate_multistage_ddm_sensitivity",
+    "BenchmarkPerformanceResult",
+    "calculate_benchmark_performance",
     "AnnualizedRiskResult",
     "CovarianceAnalysis",
     "PortfolioRiskResult",
