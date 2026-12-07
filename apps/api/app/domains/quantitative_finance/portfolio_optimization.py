@@ -17,7 +17,10 @@ from ._portfolio_common import (
 )
 from .cost_of_capital import CalculationInputError, _finite_decimal
 from .portfolio_covariance import CovarianceMatrixResult
-from .portfolio_risk import PortfolioRiskResult, calculate_portfolio_risk
+from .portfolio_analytics import (
+    PortfolioRiskResult,
+    calculate_portfolio_risk_from_covariance,
+)
 
 OPTIMIZATION_RESIDUAL_TOLERANCE = Decimal("1e-40")
 
@@ -74,19 +77,21 @@ def calculate_minimum_variance_portfolio(
     with _calculation_context():
         solution = _solve_kkt_system(covariance, means, target)
     weights = solution[: len(asset_ids)]
-    risk = calculate_portfolio_risk(
-        weights=dict(zip(asset_ids, weights, strict=True)),
-        expected_returns=dict(zip(asset_ids, means, strict=True)),
+    risk = calculate_portfolio_risk_from_covariance(
+        weights=weights,
+        expected_returns=means,
         covariance_matrix=covariance_matrix,
+        allow_short_selling=True,
+        allow_zero_variance=True,
     )
     if target is not None:
         with _calculation_context():
-            residual = abs(risk.expected_return - target)
+            residual = abs(risk.expected_period_return - target)
         if residual > OPTIMIZATION_RESIDUAL_TOLERANCE:
             raise CalculationInputError(
                 "Optimization did not satisfy the requested expected-return constraint."
             )
-    return _result_from_risk(risk, requested_target)
+    return _result_from_risk(risk, covariance_matrix, requested_target)
 
 
 def calculate_global_minimum_variance_portfolio(
@@ -190,15 +195,18 @@ def _solve_kkt_system(
 
 def _result_from_risk(
     risk: PortfolioRiskResult,
+    covariance_matrix: CovarianceMatrixResult,
     target_return: Decimal | None,
 ) -> MinimumVariancePortfolioResult:
     return MinimumVariancePortfolioResult(
-        asset_ids=risk.asset_ids,
-        weights=risk.weights,
-        expected_asset_returns=risk.expected_asset_returns,
-        covariance_matrix=risk.covariance_matrix,
-        expected_return=risk.expected_return,
+        asset_ids=covariance_matrix.asset_ids,
+        weights=tuple(zip(covariance_matrix.asset_ids, risk.asset_weights, strict=True)),
+        expected_asset_returns=tuple(
+            zip(covariance_matrix.asset_ids, risk.asset_expected_returns, strict=True)
+        ),
+        covariance_matrix=covariance_matrix,
+        expected_return=risk.expected_period_return,
         target_return=target_return,
-        variance=risk.variance,
-        standard_deviation=risk.standard_deviation,
+        variance=risk.portfolio_variance,
+        standard_deviation=risk.portfolio_standard_deviation,
     )

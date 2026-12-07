@@ -1,4 +1,4 @@
-from decimal import Decimal
+from decimal import Decimal, localcontext
 
 import pytest
 
@@ -65,6 +65,42 @@ def test_unrestricted_frontier_allows_short_positions_and_leverage() -> None:
     assert weights["B"] == D("1.5")
     assert result.expected_return == D("0.20")
     assert result.target_return == D("0.20")
+
+
+def test_three_asset_target_solution_preserves_constraints_and_direct_variance() -> None:
+    covariance = covariance_matrix_from_values(
+        ("A", "B", "C"),
+        (
+            (D("0.04"), D("0.01"), D("0.005")),
+            (D("0.01"), D("0.09"), D("0.015")),
+            (D("0.005"), D("0.015"), D("0.025")),
+        ),
+    )
+    result = calculate_minimum_variance_portfolio(
+        expected_returns={"A": D("0.05"), "B": D("0.12"), "C": D("0.20")},
+        covariance_matrix=covariance,
+        target_return=D("0.13"),
+    )
+    weights = tuple(weight for _, weight in result.weights)
+    means = (D("0.05"), D("0.12"), D("0.20"))
+    assert sum(weights, D("0")) == D("1")
+    assert sum(
+        (weight * mean for weight, mean in zip(weights, means, strict=True)),
+        D("0"),
+    ) == D("0.13")
+    with localcontext() as context:
+        context.prec = 50
+        direct_variance = sum(
+            (
+                weights[row]
+                * covariance.values[row][column]
+                * weights[column]
+                for row in range(3)
+                for column in range(3)
+            ),
+            D("0"),
+        )
+    assert abs(result.variance - direct_variance) < D("1e-48")
 
 
 def test_singular_psd_covariance_supports_a_unique_zero_variance_minimum() -> None:

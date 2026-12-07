@@ -16,6 +16,7 @@ from ._portfolio_common import (
     _return_value,
 )
 from .cost_of_capital import CalculationInputError
+from .portfolio_analytics import _validated_returns
 
 
 class ReturnAlignmentPolicy(StrEnum):
@@ -186,7 +187,7 @@ def calculate_cumulative_return(
     returns: Sequence[Decimal],
 ) -> ReturnScalarResult:
     """Calculate compounded cumulative simple return over the supplied periods."""
-    values = _validated_returns(returns, name="returns")
+    values = _validated_returns("returns", returns, minimum_count=1)
     with _calculation_context():
         wealth = _terminal_wealth(values)
     return ReturnScalarResult(
@@ -200,7 +201,7 @@ def calculate_geometric_mean_return(
     returns: Sequence[Decimal],
 ) -> ReturnScalarResult:
     """Calculate the per-observation geometric mean of simple returns."""
-    values = _validated_returns(returns, name="returns")
+    values = _validated_returns("returns", returns, minimum_count=1)
     with _calculation_context():
         wealth = _terminal_wealth(values)
         mean = Decimal("-1") if wealth == 0 else (wealth.ln() / Decimal(len(values))).exp() - 1
@@ -217,7 +218,7 @@ def calculate_annualised_return(
     periods_per_year: int,
 ) -> ReturnScalarResult:
     """Compound the observed return over an explicitly stated annual frequency."""
-    values = _validated_returns(returns, name="returns")
+    values = _validated_returns("returns", returns, minimum_count=1)
     frequency = _positive_integer("periods_per_year", periods_per_year)
     with _calculation_context():
         wealth = _terminal_wealth(values)
@@ -232,19 +233,6 @@ def calculate_annualised_return(
         observation_count=len(values),
         measure=ReturnMeasure.ANNUALISED,
         periods_per_year=frequency,
-    )
-
-
-def _validated_returns(
-    returns: Sequence[Decimal], *, name: str
-) -> tuple[Decimal, ...]:
-    if isinstance(returns, (str, bytes)) or not isinstance(returns, Sequence):
-        raise CalculationInputError(f"{name} must be supplied as a sequence of Decimals.")
-    if not returns:
-        raise CalculationInputError(f"{name} must contain at least one observation.")
-    return tuple(
-        _return_value(f"{name}[{index}]", value)
-        for index, value in enumerate(returns)
     )
 
 

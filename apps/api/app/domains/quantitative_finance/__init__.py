@@ -1,30 +1,27 @@
 """Deterministic quantitative finance calculations for TEI."""
 
+from .cost_of_capital import (
+    CAPMResult,
+    WACCResult,
+    calculate_capm,
+    calculate_wacc,
+)
 from .discounted_cash_flow import DCFResult, calculate_dcf
 from .dividend_discount import (
     DDMResult,
     calculate_gordon_growth_ddm,
     calculate_multistage_ddm,
 )
-from .valuation_analysis import (
-    DCFScenario,
-    DCFScenarioResult,
-    DCFValuationSensitivity,
-    DDMScenarioResult,
-    DDMValuationSensitivity,
-    GordonDDMScenario,
-    MultistageDDMScenario,
-    calculate_dcf_scenarios,
-    calculate_dcf_sensitivity,
-    calculate_ddm_scenarios,
-    calculate_gordon_growth_ddm_sensitivity,
-    calculate_multistage_ddm_sensitivity,
-)
-from .cost_of_capital import (
-    CAPMResult,
-    WACCResult,
-    calculate_capm,
-    calculate_wacc,
+from .portfolio_analytics import (
+    AnnualizedRiskResult,
+    CovarianceAnalysis,
+    PortfolioRiskResult,
+    ReturnStatistics,
+    annualize_risk_statistics,
+    calculate_covariance_analysis,
+    calculate_portfolio_risk,
+    calculate_portfolio_risk_from_covariance,
+    calculate_return_statistics,
 )
 from .portfolio_covariance import (
     CorrelationMatrixResult,
@@ -46,8 +43,8 @@ from .portfolio_returns import (
     DatedPortfolioReturnsResult,
     PortfolioPeriodReturnResult,
     ReturnAlignmentPolicy,
-    ReturnObservation,
     ReturnMeasure,
+    ReturnObservation,
     ReturnScalarResult,
     calculate_annualised_return,
     calculate_arithmetic_portfolio_return,
@@ -56,11 +53,19 @@ from .portfolio_returns import (
     calculate_geometric_mean_return,
     calculate_weighted_portfolio_return,
 )
-from .portfolio_risk import (
-    PortfolioRiskResult,
-    ReturnRiskStatistics,
-    calculate_portfolio_risk,
-    calculate_return_risk_statistics,
+from .valuation_analysis import (
+    DCFScenario,
+    DCFScenarioResult,
+    DCFValuationSensitivity,
+    DDMScenarioResult,
+    DDMValuationSensitivity,
+    GordonDDMScenario,
+    MultistageDDMScenario,
+    calculate_dcf_scenarios,
+    calculate_dcf_sensitivity,
+    calculate_ddm_scenarios,
+    calculate_gordon_growth_ddm_sensitivity,
+    calculate_multistage_ddm_sensitivity,
 )
 
 __all__ = [
@@ -85,6 +90,15 @@ __all__ = [
     "calculate_ddm_scenarios",
     "calculate_gordon_growth_ddm_sensitivity",
     "calculate_multistage_ddm_sensitivity",
+    "ReturnStatistics",
+    "CovarianceAnalysis",
+    "AnnualizedRiskResult",
+    "PortfolioRiskResult",
+    "calculate_return_statistics",
+    "calculate_covariance_analysis",
+    "calculate_portfolio_risk",
+    "calculate_portfolio_risk_from_covariance",
+    "annualize_risk_statistics",
     "AssetReturnSeries",
     "ReturnObservation",
     "ReturnAlignmentPolicy",
@@ -98,16 +112,12 @@ __all__ = [
     "calculate_cumulative_return",
     "calculate_geometric_mean_return",
     "calculate_annualised_return",
-    "ReturnRiskStatistics",
-    "calculate_return_risk_statistics",
     "CovarianceAlignment",
     "CovarianceMatrixResult",
     "CorrelationMatrixResult",
     "calculate_covariance_matrix",
     "calculate_correlation_matrix",
     "covariance_matrix_from_values",
-    "PortfolioRiskResult",
-    "calculate_portfolio_risk",
     "MinimumVariancePortfolioResult",
     "EfficientFrontierResult",
     "calculate_minimum_variance_portfolio",

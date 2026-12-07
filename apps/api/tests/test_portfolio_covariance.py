@@ -100,7 +100,7 @@ def test_common_date_alignment_excludes_any_date_missing_an_asset_observation() 
 
 
 def test_covariance_rejects_insufficient_aligned_observations() -> None:
-    with pytest.raises(CalculationInputError, match="At least two aligned"):
+    with pytest.raises(CalculationInputError, match="at least 2 observations"):
         calculate_covariance_matrix(
             (
                 series("A", (D("0.1"), D("0.2"))),
@@ -112,14 +112,16 @@ def test_covariance_rejects_insufficient_aligned_observations() -> None:
         )
 
 
-def test_correlation_is_undefined_for_zero_variance_assets() -> None:
-    with pytest.raises(CalculationInputError, match="zero-variance"):
-        calculate_correlation_matrix(
-            (
-                series("A", (D("0.1"), D("0.1"), D("0.1"))),
-                series("B", (D("0.1"), D("0.2"), D("0.3"))),
-            )
+def test_zero_variance_correlation_reuses_existing_null_convention() -> None:
+    result = calculate_correlation_matrix(
+        (
+            series("A", (D("0.1"), D("0.1"), D("0.1"))),
+            series("B", (D("0.1"), D("0.2"), D("0.3"))),
         )
+    )
+    assert result.values[0][0] is None
+    assert result.values[0][1] is None
+    assert result.is_positive_semidefinite is None
 
 
 def test_explicit_covariance_matrix_is_checked_not_repaired() -> None:

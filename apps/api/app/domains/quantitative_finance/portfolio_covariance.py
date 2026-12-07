@@ -17,6 +17,8 @@ from ._portfolio_common import (
 from .cost_of_capital import CalculationInputError
 from .portfolio_returns import AssetReturnSeries, _series_maps
 
+CorrelationMatrix = tuple[tuple[Decimal | None, ...], ...]
+
 
 class CovarianceAlignment(StrEnum):
     PAIRWISE = "pairwise"
@@ -38,11 +40,11 @@ class CovarianceMatrixResult:
 @dataclass(frozen=True, slots=True)
 class CorrelationMatrixResult:
     asset_ids: tuple[str, ...]
-    values: Matrix
+    values: CorrelationMatrix
     observation_counts: tuple[tuple[int, ...], ...]
     aligned_dates: tuple[tuple[tuple[date, ...], ...], ...]
     alignment: CovarianceAlignment
-    is_positive_semidefinite: bool
+    is_positive_semidefinite: bool | None
     method_version: str = METHOD_VERSION
 
 
@@ -66,43 +68,16 @@ def calculate_covariance_matrix(
         )
     series_maps = _series_maps(asset_series)
     asset_ids = tuple(series_maps)
-    common_dates = _common_valid_dates(series_maps, asset_ids)
-    size = len(asset_ids)
-    matrix = [[Decimal("0") for _ in range(size)] for _ in range(size)]
-    counts = [[0 for _ in range(size)] for _ in range(size)]
-    aligned_dates = [[() for _ in range(size)] for _ in range(size)]
-
-    with _calculation_context():
-        for row in range(size):
-            for column in range(row, size):
-                dates = (
-                    common_dates
-                    if alignment is CovarianceAlignment.COMMON_DATES
-                    else _pair_valid_dates(
-                        series_maps[asset_ids[row]],
-                        series_maps[asset_ids[column]],
-                    )
-                )
-                left_values = tuple(series_maps[asset_ids[row]][item] for item in dates)
-                right_values = tuple(series_maps[asset_ids[column]][item] for item in dates)
-                covariance, _, _ = _sample_pair_moments(
-                    left_values,
-                    right_values,
-                    label=f"{asset_ids[row]}/{asset_ids[column]}",
-                )
-                matrix[row][column] = covariance
-                matrix[column][row] = covariance
-                counts[row][column] = len(dates)
-                counts[column][row] = len(dates)
-                aligned_dates[row][column] = dates
-                aligned_dates[column][row] = dates
-
-    values = _matrix_values(matrix, size)
+    values, _, counts, aligned_dates = _aligned_matrices(
+        series_maps,
+        asset_ids,
+        alignment,
+    )
     return CovarianceMatrixResult(
         asset_ids=asset_ids,
         values=values,
-        observation_counts=tuple(tuple(row) for row in counts),
-        aligned_dates=tuple(tuple(row) for row in aligned_dates),
+        observation_counts=counts,
+        aligned_dates=aligned_dates,
         alignment=alignment,
         is_positive_semidefinite=_is_positive_semidefinite(values),
     )
@@ -123,51 +98,18 @@ def calculate_correlation_matrix(
         )
     series_maps = _series_maps(asset_series)
     asset_ids = tuple(series_maps)
-    common_dates = _common_valid_dates(series_maps, asset_ids)
-    size = len(asset_ids)
-    matrix = [[Decimal("0") for _ in range(size)] for _ in range(size)]
-    counts = [[0 for _ in range(size)] for _ in range(size)]
-    aligned_dates = [[() for _ in range(size)] for _ in range(size)]
-
-    with _calculation_context():
-        for row in range(size):
-            for column in range(row, size):
-                dates = (
-                    common_dates
-                    if alignment is CovarianceAlignment.COMMON_DATES
-                    else _pair_valid_dates(
-                        series_maps[asset_ids[row]],
-                        series_maps[asset_ids[column]],
-                    )
-                )
-                left_values = tuple(series_maps[asset_ids[row]][item] for item in dates)
-                right_values = tuple(series_maps[asset_ids[column]][item] for item in dates)
-                covariance, left_variance, right_variance = _sample_pair_moments(
-                    left_values,
-                    right_values,
-                    label=f"{asset_ids[row]}/{asset_ids[column]}",
-                )
-                if left_variance == 0 or right_variance == 0:
-                    raise CalculationInputError(
-                        f"Correlation is undefined for zero-variance pair "
-                        f"{asset_ids[row]}/{asset_ids[column]}."
-                    )
-                correlation = covariance / (left_variance * right_variance).sqrt()
-                matrix[row][column] = correlation
-                matrix[column][row] = correlation
-                counts[row][column] = len(dates)
-                counts[column][row] = len(dates)
-                aligned_dates[row][column] = dates
-                aligned_dates[column][row] = dates
-
-    values = _matrix_values(matrix, size, name="correlation_matrix")
+    _, values, counts, aligned_dates = _aligned_matrices(
+        series_maps,
+        asset_ids,
+        alignment,
+    )
     return CorrelationMatrixResult(
         asset_ids=asset_ids,
         values=values,
-        observation_counts=tuple(tuple(row) for row in counts),
-        aligned_dates=tuple(tuple(row) for row in aligned_dates),
+        observation_counts=counts,
+        aligned_dates=aligned_dates,
         alignment=alignment,
-        is_positive_semidefinite=_is_positive_semidefinite(values),
+        is_positive_semidefinite=_correlation_is_positive_semidefinite(values),
     )
 
 
@@ -220,35 +162,80 @@ def _pair_valid_dates(
     )
 
 
-def _sample_pair_moments(
-    left: tuple[Decimal | None, ...],
-    right: tuple[Decimal | None, ...],
-    *,
-    label: str,
-) -> tuple[Decimal, Decimal, Decimal]:
-    if len(left) != len(right) or len(left) < 2:
-        raise CalculationInputError(
-            f"At least two aligned observations are required for {label}."
-        )
-    if any(value is None for value in left + right):
-        raise CalculationInputError("Missing values must be aligned out before calculation.")
-    left_present = tuple(value for value in left if value is not None)
-    right_present = tuple(value for value in right if value is not None)
-    count = Decimal(len(left_present))
-    left_mean = sum(left_present, Decimal("0")) / count
-    right_mean = sum(right_present, Decimal("0")) / count
-    covariance_sum = Decimal("0")
-    left_variance_sum = Decimal("0")
-    right_variance_sum = Decimal("0")
-    for left_value, right_value in zip(left_present, right_present, strict=True):
-        left_difference = left_value - left_mean
-        right_difference = right_value - right_mean
-        covariance_sum += left_difference * right_difference
-        left_variance_sum += left_difference * left_difference
-        right_variance_sum += right_difference * right_difference
-    denominator = Decimal(len(left_present) - 1)
+def _aligned_matrices(
+    series_maps: dict[str, dict[date, Decimal | None]],
+    asset_ids: tuple[str, ...],
+    alignment: CovarianceAlignment,
+) -> tuple[
+    Matrix,
+    CorrelationMatrix,
+    tuple[tuple[int, ...], ...],
+    tuple[tuple[tuple[date, ...], ...], ...],
+]:
+    size = len(asset_ids)
+    covariance = [[Decimal("0") for _ in range(size)] for _ in range(size)]
+    correlation: list[list[Decimal | None]] = [
+        [Decimal("0") for _ in range(size)] for _ in range(size)
+    ]
+    counts = [[0 for _ in range(size)] for _ in range(size)]
+    aligned_dates: list[list[tuple[date, ...]]] = [
+        [() for _ in range(size)] for _ in range(size)
+    ]
+    common_dates = _common_valid_dates(series_maps, asset_ids)
+
+    from .portfolio_analytics import calculate_covariance_analysis
+
+    with _calculation_context():
+        for row in range(size):
+            for column in range(row, size):
+                dates = (
+                    common_dates
+                    if alignment is CovarianceAlignment.COMMON_DATES
+                    else _pair_valid_dates(
+                        series_maps[asset_ids[row]],
+                        series_maps[asset_ids[column]],
+                    )
+                )
+                left_values = tuple(
+                    series_maps[asset_ids[row]][item] for item in dates
+                )
+                right_values = tuple(
+                    series_maps[asset_ids[column]][item] for item in dates
+                )
+                if any(value is None for value in left_values + right_values):
+                    raise CalculationInputError(
+                        "Missing values must be aligned out before calculation."
+                    )
+                pair_analysis = calculate_covariance_analysis(
+                    (
+                        tuple(value for value in left_values if value is not None),
+                        tuple(value for value in right_values if value is not None),
+                    )
+                )
+                pair_covariance = pair_analysis.covariance_matrix[0][1]
+                pair_correlation = pair_analysis.correlation_matrix[0][1]
+                covariance[row][column] = pair_covariance
+                covariance[column][row] = pair_covariance
+                correlation[row][column] = pair_correlation
+                correlation[column][row] = pair_correlation
+                counts[row][column] = len(dates)
+                counts[column][row] = len(dates)
+                aligned_dates[row][column] = dates
+                aligned_dates[column][row] = dates
+
+    covariance_values = _matrix_values(covariance, size)
     return (
-        covariance_sum / denominator,
-        left_variance_sum / denominator,
-        right_variance_sum / denominator,
+        covariance_values,
+        tuple(tuple(row) for row in correlation),
+        tuple(tuple(row) for row in counts),
+        tuple(tuple(row) for row in aligned_dates),
     )
+
+
+def _correlation_is_positive_semidefinite(values: CorrelationMatrix) -> bool | None:
+    if any(value is None for row in values for value in row):
+        return None
+    numeric_values = tuple(
+        tuple(value for value in row if value is not None) for row in values
+    )
+    return _is_positive_semidefinite(numeric_values)

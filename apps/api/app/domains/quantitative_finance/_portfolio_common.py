@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping, Sequence
 from contextlib import contextmanager
-from decimal import Decimal, ROUND_HALF_EVEN, localcontext
+from decimal import Context, Decimal, ROUND_HALF_EVEN, localcontext
 from fractions import Fraction
 from typing import Iterator, TypeAlias
 
@@ -14,13 +14,15 @@ Matrix: TypeAlias = tuple[tuple[Decimal, ...], ...]
 METHOD_VERSION = "1.0.0"
 CALCULATION_PRECISION = 50
 WEIGHT_SUM_TOLERANCE = Decimal("1e-40")
+_CALCULATION_CONTEXT = Context(
+    prec=CALCULATION_PRECISION,
+    rounding=ROUND_HALF_EVEN,
+)
 
 
 @contextmanager
 def _calculation_context() -> Iterator[None]:
-    with localcontext() as context:
-        context.prec = CALCULATION_PRECISION
-        context.rounding = ROUND_HALF_EVEN
+    with localcontext(_CALCULATION_CONTEXT):
         yield
 
 
@@ -156,10 +158,6 @@ def _is_positive_semidefinite(matrix: Matrix) -> bool:
                 work[row_index][column_index] = updated
                 work[column_index][row_index] = updated
     return True
-
-
-def _fraction_to_decimal(value: Fraction) -> Decimal:
-    return Decimal(value.numerator) / Decimal(value.denominator)
 
 
 def _solve_linear_system(

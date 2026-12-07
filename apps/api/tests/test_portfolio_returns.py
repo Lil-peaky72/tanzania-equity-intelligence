@@ -1,5 +1,5 @@
 from datetime import date
-from decimal import Decimal, ROUND_DOWN, ROUND_HALF_EVEN, localcontext
+from decimal import Decimal, Inexact, ROUND_DOWN, ROUND_HALF_EVEN, localcontext
 
 import pytest
 
@@ -124,6 +124,7 @@ def test_decimal_results_ignore_callers_precision_and_rounding_mode() -> None:
     with localcontext() as context:
         context.prec = 6
         context.rounding = ROUND_DOWN
+        context.traps[Inexact] = True
         result = calculate_weighted_portfolio_return(
             weights=weights,
             asset_returns={"A": D("0.1"), "B": D("0.2")},
