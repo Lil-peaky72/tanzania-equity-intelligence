@@ -142,3 +142,21 @@ __all__ += [
     "calculate_global_minimum_variance_portfolio",
     "calculate_efficient_frontier",
 ]
+
+from .academic_statistics import (
+    DescriptiveStatisticsResult,
+    PearsonCorrelationResult,
+    SimpleLinearRegressionResult,
+    calculate_descriptive_statistics,
+    calculate_pearson_correlation,
+    calculate_simple_linear_regression,
+)
+
+__all__ += [
+    "DescriptiveStatisticsResult",
+    "PearsonCorrelationResult",
+    "SimpleLinearRegressionResult",
+    "calculate_descriptive_statistics",
+    "calculate_pearson_correlation",
+    "calculate_simple_linear_regression",
+]
