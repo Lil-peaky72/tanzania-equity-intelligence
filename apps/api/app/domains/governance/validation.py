@@ -1,6 +1,5 @@
 from datetime import UTC, datetime
 from decimal import Decimal
-from uuid import UUID
 
 from .models import (
     IssueSeverity,
@@ -55,8 +54,3 @@ def validate_candidate(
         ruleset_version=RULESET_VERSION,
         issues=tuple(issues),
     )
-
-
-def validation_report_id(report: ValidationReport) -> UUID:
-    """Stable identity is intentionally not inferred from report contents."""
-    return report.candidate_id
