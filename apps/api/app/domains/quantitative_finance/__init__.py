@@ -1,6 +1,11 @@
 """Deterministic quantitative finance calculations for TEI."""
 
 from .discounted_cash_flow import DCFResult, calculate_dcf
+from .dividend_discount import (
+    DDMResult,
+    calculate_gordon_growth_ddm,
+    calculate_multistage_ddm,
+)
 
 from .cost_of_capital import (
     CAPMResult,
@@ -16,4 +21,7 @@ __all__ = [
     "calculate_wacc",
     "DCFResult",
     "calculate_dcf",
+    "DDMResult",
+    "calculate_gordon_growth_ddm",
+    "calculate_multistage_ddm",
 ]
