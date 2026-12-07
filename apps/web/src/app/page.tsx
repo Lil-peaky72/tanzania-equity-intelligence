@@ -17,25 +17,27 @@ import {
   Search,
   ShieldCheck,
   Wallet,
+  BookOpenText,
 } from "lucide-react";
 
 const navigation = [
   { label: "Overview", href: "#overview", icon: Activity, active: true },
-  { label: "Market intelligence", href: "#market", icon: ChartNoAxesCombined },
+  { label: "Market intelligence", href: "/market", icon: ChartNoAxesCombined },
   { label: "Company intelligence", href: "/issuer-reports", icon: Building2 },
-  { label: "Equity valuation", href: "#equity", icon: Calculator },
-  { label: "Fixed income", href: "#fixed-income", icon: Landmark },
-  { label: "Portfolio & risk", href: "#portfolio", icon: Wallet },
-  { label: "Academic research", href: "#research", icon: FlaskConical },
-  { label: "Research library", href: "#library", icon: BookOpen },
+  { label: "Equity valuation", href: "/valuation", icon: Calculator },
+  { label: "Fixed income", href: "/fixed-income", icon: Landmark },
+  { label: "Portfolio & risk", href: "/portfolio-risk", icon: Wallet },
+  { label: "Academic research", href: "/research", icon: FlaskConical },
+  { label: "Thesis ledger", href: "/thesis-ledger", icon: BookOpenText },
+  { label: "Learning centre", href: "/learning", icon: BookOpen },
 ];
 
 const modules = [
   {
     title: "Market intelligence",
-    description: "Explore DSE securities, market activity, indices and verified price history.",
+    description: "Review DSE source coverage and search for verified prices when observations are available.",
     icon: ChartNoAxesCombined,
-    href: "#market",
+    href: "/market",
     tag: "DSE",
   },
   {
@@ -47,31 +49,45 @@ const modules = [
   },
   {
     title: "Equity valuation lab",
-    description: "Build DCF, DDM, CAPM and WACC models with transparent assumptions.",
+    description: "Prepare DCF, DDM, CAPM and WACC inputs with transparent assumptions.",
     icon: Calculator,
-    href: "#equity",
+    href: "/valuation",
     tag: "VALUATION",
   },
   {
     title: "Fixed income lab",
-    description: "Analyse bond cash flows, yields, duration, convexity and DV01.",
+    description: "Prepare explicit bond cash flows and day-count conventions before analysis.",
     icon: Landmark,
-    href: "#fixed-income",
+    href: "/fixed-income",
     tag: "BONDS",
   },
   {
     title: "Portfolio & risk lab",
     description: "Study returns, covariance, diversification, beta and portfolio risk.",
     icon: Wallet,
-    href: "#portfolio",
+    href: "/portfolio-risk",
     tag: "RISK",
   },
   {
     title: "Academic research lab",
-    description: "Prepare reproducible datasets, statistical analysis and research outputs.",
+    description: "Create reproducible research plans with source, variable and date metadata.",
     icon: FlaskConical,
-    href: "#research",
+    href: "/research",
     tag: "RESEARCH",
+  },
+  {
+    title: "Investment thesis & prediction ledger",
+    description: "Register auditable theses, evidence, predictions, decisions and outcome feedback.",
+    icon: BookOpenText,
+    href: "/thesis-ledger",
+    tag: "LEDGER",
+  },
+  {
+    title: "Learning centre",
+    description: "Build practical fluency in evidence-first financial research and transparent methods.",
+    icon: BookOpen,
+    href: "/learning",
+    tag: "LEARNING",
   },
 ];
 
@@ -209,7 +225,7 @@ export default function HomePage() {
               <h2>Explore the laboratories</h2>
               <p>Purpose-built tools for Tanzanian financial research.</p>
             </div>
-            <span className="section-count">06 MODULES</span>
+            <span className="section-count">08 MODULES</span>
           </section>
 
           <section className="module-grid">
@@ -223,11 +239,9 @@ export default function HomePage() {
                   </div>
                   <h3>{module.title}</h3>
                   <p>{module.description}</p>
-                  {module.href === "/issuer-reports" ? (
-                    <Link className="module-link" href={module.href}>Open report workspace</Link>
-                  ) : (
-                    <div className="module-link">Workspace planned</div>
-                  )}
+                  <Link className="module-link" href={module.href}>
+                    Open {module.title}
+                  </Link>
                 </article>
               );
             })}
