@@ -41,7 +41,7 @@ For aligned asset returns (r_{i,t}), the sample covariance is:
 \operatorname{Cov}(i,j)=\frac{1}{n-1}\sum_{t=1}^{n}(r_{i,t}-\bar r_i)(r_{j,t}-\bar r_j)
 \]
 
-Pearson correlation is covariance divided by the product of sample standard deviations. Correlation is undefined when either asset has zero sample variance; the engine rejects that case rather than returning a fabricated zero.
+Pearson correlation is covariance divided by the product of sample standard deviations. Correlation is undefined when either asset has zero sample variance; the corresponding matrix cell is represented as null rather than a fabricated zero. Covariance remains available.
 
 All series must contain the same number of observations. Pairwise deletion and automatic date alignment are not implemented because they can produce inconsistent samples and non-positive-semidefinite covariance matrices.
 

@@ -138,3 +138,15 @@ def test_annualization_rejects_invalid_inputs() -> None:
             standard_deviation=D("0.02"),
             periods_per_year=12.5,  # type: ignore[arg-type]
         )
+
+def test_portfolio_risk_can_use_zero_variance_asset_without_fabricating_correlation() -> None:
+    result = calculate_portfolio_risk(
+        asset_returns=(
+            (D("0.01"), D("0.01"), D("0.01")),
+            (D("0.02"), D("0.04"), D("0.06")),
+        ),
+        weights=(D("0.5"), D("0.5")),
+    )
+    assert result.asset_expected_returns == (D("0.01"), D("0.04"))
+    assert result.portfolio_variance == D("0.0001")
+    assert result.covariance_matrix[0][0] == D("0")
