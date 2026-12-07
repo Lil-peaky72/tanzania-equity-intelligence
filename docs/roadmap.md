@@ -24,6 +24,7 @@ The roadmap is gated by evidence and review, not by a fixed number of coding pha
 - [ ] Implement persistence, migrations, migration tests, and database security review
 
 ## Phase 3 — First vertical workflow
+- [x] Implement an isolated frontend demonstration workspace for issuer report intake, extraction review, provenance, and validation (no API or persistence)
 - Import one issuer annual report as preserved source evidence
 - Extract a small, explicitly scoped set of statement values
 - Run deterministic validation checks
