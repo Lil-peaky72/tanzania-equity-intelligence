@@ -9,14 +9,18 @@ The roadmap is gated by evidence and review, not by a fixed number of coding pha
 - [x] Document data provenance and financial calculation standards
 - [x] Review architecture baseline and identify unresolved database decisions
 - [x] Add initial web/API application scaffold and CI quality gates
-- [ ] Validate local web build, lint, API tests and CI on the feature branch
+- [x] Validate web lint, typecheck, production build and API tests in GitHub Actions
+- [ ] Complete local laptop smoke test
 - [ ] Approve initial database model before migrations
 
 ## Phase 2 — Data governance foundation
-- Design issuer, security, source, observation, validation, review, and audit entities
-- Define roles and maker-checker permissions
-- Implement immutable raw capture and versioned approved observations
-- Add migration tests and database security review
+- [x] Implement immutable evidence and observation-candidate domain models
+- [x] Require explicit missing-value reasons and preserve reported zero values
+- [x] Add deterministic, versioned validation reports
+- [x] Add domain-level human review and maker-checker transition rules
+- [ ] Finalise issuer, security, source, observation, validation, review, and audit schema
+- [ ] Approve roles, identity mapping, RLS, audit retention, and correction/version semantics
+- [ ] Implement persistence, migrations, migration tests, and database security review
 
 ## Phase 3 — First vertical workflow
 - Import one issuer annual report as preserved source evidence
