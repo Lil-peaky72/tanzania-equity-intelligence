@@ -33,7 +33,7 @@ class CovarianceAnalysis:
     observation_count: int
     asset_means: tuple[Decimal, ...]
     covariance_matrix: tuple[tuple[Decimal, ...], ...]
-    correlation_matrix: tuple[tuple[Decimal, ...], ...]
+    correlation_matrix: tuple[tuple[Decimal | None, ...], ...]
     method_version: str = METHOD_VERSION
 
 
@@ -138,11 +138,9 @@ def calculate_covariance_analysis(
         row = []
         for right in range(asset_count):
             denominator = standard_deviations[left] * standard_deviations[right]
-            if denominator == _ZERO:
-                raise CalculationInputError(
-                    "Correlation is undefined for an asset with zero sample variance."
-                )
-            row.append(covariance[left][right] / denominator)
+            row.append(
+                None if denominator == _ZERO else covariance[left][right] / denominator
+            )
         correlation_rows.append(tuple(row))
     return CovarianceAnalysis(
         observation_count=observation_count,

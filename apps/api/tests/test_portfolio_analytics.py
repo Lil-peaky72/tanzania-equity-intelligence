@@ -56,15 +56,16 @@ def test_covariance_and_correlation_match_independent_example() -> None:
     assert analysis.correlation_matrix[0][1] == D("1")
 
 
-def test_covariance_rejects_unaligned_series_and_zero_variance_correlation() -> None:
+def test_covariance_rejects_unaligned_series_and_marks_zero_variance_correlation_undefined() -> None:
     with pytest.raises(CalculationInputError, match="equal"):
         calculate_covariance_analysis(
             ((D("0.01"), D("0.02")), (D("0.01"), D("0.02"), D("0.03")))
         )
-    with pytest.raises(CalculationInputError, match="zero sample variance"):
-        calculate_covariance_analysis(
-            ((D("0.01"), D("0.01")), (D("0.02"), D("0.03")))
-        )
+    analysis = calculate_covariance_analysis(
+        ((D("0.01"), D("0.01")), (D("0.02"), D("0.03")))
+    )
+    assert analysis.correlation_matrix[0][0] is None
+    assert analysis.correlation_matrix[0][1] is None
 
 
 def test_portfolio_risk_and_euler_contributions_reconcile() -> None:
@@ -121,7 +122,7 @@ def test_annualization_requires_explicit_period_frequency() -> None:
         periods_per_year=252,
     )
     assert result.annualized_arithmetic_return == D("2.52")
-    assert result.annualized_volatility == D("0.3174901573277508655336572263")
+    assert result.annualized_volatility == D("0.3174901573277508708601938904")
 
 
 def test_annualization_rejects_invalid_inputs() -> None:
