@@ -1,0 +1,1180 @@
+"use client";
+
+import Link from "next/link";
+import {
+  Activity,
+  ArrowDownRight,
+  ArrowUpRight,
+  BarChart3,
+  Clock3,
+  Copy,
+  Info,
+  Layers3,
+  LockKeyhole,
+  Play,
+  Plus,
+  Save,
+  ShieldCheck,
+  Wallet,
+} from "lucide-react";
+import { useMemo, useState, useSyncExternalStore } from "react";
+import { TEILineChart } from "../../components/tei-line-chart";
+import {
+  formatPercent as formatPercentValue,
+  formatTzs as formatTzsValue,
+} from "../../lib/format-financial";
+
+import { runStressTest } from "./api";
+import {
+  CORRELATION_MATRIX,
+  DEMO_PORTFOLIO,
+  DEMO_STRESS_RESULT,
+  HOLDINGS,
+  PERFORMANCE_SERIES,
+  SCENARIO_PRESETS,
+  SECTOR_EXPOSURES,
+} from "./demo-data";
+import type { ScenarioKind, StressScenario, StressScenarioResult } from "./types";
+
+const STORAGE_KEY = "tei.portfolio-risk.scenarios.v1";
+const STORAGE_EVENT = "tei-portfolio-risk-storage";
+const STORAGE_READ_ERROR = "!tei-portfolio-risk-storage-error";
+const RANGE_OPTIONS = ["3M", "6M", "1Y", "ALL"] as const;
+const RANGE_LENGTH: Record<(typeof RANGE_OPTIONS)[number], number> = {
+  "3M": 4,
+  "6M": 7,
+  "1Y": 14,
+  ALL: PERFORMANCE_SERIES.length,
+};
+
+const SCENARIO_LABELS: Record<ScenarioKind, string> = {
+  market_decline: "Market-wide equity decline",
+  rates_up: "Interest-rate increase",
+  rates_down: "Interest-rate decrease",
+  inflation: "Inflation shock",
+  currency: "Currency depreciation",
+  sector: "Sector-specific shock",
+  instrument: "Individual instrument shock",
+  combined: "Combined hypothetical shocks",
+};
+
+const NAVIGATION = [
+  { label: "Overview", href: "/", icon: Activity },
+  { label: "Issuer reports", href: "/issuer-reports", icon: Layers3 },
+  { label: "Portfolio risk", href: "/portfolio-risk", icon: Wallet },
+];
+
+const initialDemoResult: StressScenarioResult = {
+  ...DEMO_STRESS_RESULT,
+  assetContributions: DEMO_STRESS_RESULT.assetContributions.map((item) => ({
+    assetId: item.assetId,
+    estimatedImpactTzs: item.estimatedImpactTzs,
+  })),
+};
+
+function isScenarioKind(value: unknown): value is ScenarioKind {
+  return (
+    typeof value === "string" &&
+    Object.prototype.hasOwnProperty.call(SCENARIO_LABELS, value)
+  );
+}
+
+function isStressScenario(value: unknown): value is StressScenario {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return false;
+  }
+  const scenario = value as Record<string, unknown>;
+  const shocks = scenario.assetShockPercent;
+  return (
+    typeof scenario.id === "string" &&
+    typeof scenario.name === "string" &&
+    isScenarioKind(scenario.kind) &&
+    typeof scenario.assumption === "string" &&
+    typeof shocks === "object" &&
+    shocks !== null &&
+    !Array.isArray(shocks) &&
+    Object.values(shocks).every((shock) => typeof shock === "string")
+  );
+}
+
+function getScenarioSnapshot(): string | null {
+  try {
+    return typeof window === "undefined"
+      ? null
+      : window.localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return STORAGE_READ_ERROR;
+  }
+}
+
+function getServerScenarioSnapshot(): null {
+  return null;
+}
+
+function subscribeToScenarioStorage(onChange: () => void): () => void {
+  if (typeof window === "undefined") {
+    return () => undefined;
+  }
+
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === STORAGE_KEY) {
+      onChange();
+    }
+  };
+  window.addEventListener("storage", onStorage);
+  window.addEventListener(STORAGE_EVENT, onChange);
+  return () => {
+    window.removeEventListener("storage", onStorage);
+    window.removeEventListener(STORAGE_EVENT, onChange);
+  };
+}
+
+function parseSavedScenarios(snapshot: string | null): {
+  scenarios: StressScenario[];
+  error: string | null;
+} {
+  if (snapshot === null) {
+    return { scenarios: [], error: null };
+  }
+  if (snapshot === STORAGE_READ_ERROR) {
+    return { scenarios: [], error: "This browser does not allow access to local storage." };
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(snapshot);
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) {
+      throw error;
+    }
+    return { scenarios: [], error: "Saved scenarios contain invalid JSON." };
+  }
+
+  if (!Array.isArray(parsed) || !parsed.every(isStressScenario)) {
+    return { scenarios: [], error: "Saved scenarios have an invalid format." };
+  }
+  return { scenarios: parsed, error: null };
+}
+
+function mergeSavedScenarios(savedScenarios: readonly StressScenario[]): StressScenario[] {
+  const byId = new Map(savedScenarios.map((scenario) => [scenario.id, scenario]));
+  const mergedPresets = SCENARIO_PRESETS.map(
+    (scenario) => byId.get(scenario.id) ?? scenario,
+  );
+  const presetIds = new Set(SCENARIO_PRESETS.map((scenario) => scenario.id));
+  return [
+    ...mergedPresets,
+    ...savedScenarios.filter((scenario) => !presetIds.has(scenario.id)),
+  ];
+}
+
+function publishScenarioStorageChange(): void {
+  window.dispatchEvent(new Event(STORAGE_EVENT));
+}
+
+function formatCurrency(value: number): string {
+  return formatTzsValue(value);
+}
+
+function formatPercent(value: number, digits = 1): string {
+  return formatPercentValue(value, digits);
+}
+
+function shortDate(value: string): string {
+  const [year, month] = value.split("-");
+  return new Date(Date.UTC(Number(year), Number(month) - 1, 1)).toLocaleDateString(
+    "en-GB",
+    { month: "short", year: "2-digit", timeZone: "UTC" },
+  );
+}
+
+function chartCoordinates(
+  values: readonly number[],
+  width: number,
+  height: number,
+  minimum: number,
+  maximum: number,
+): Array<{ x: number; y: number }> {
+  const range = maximum - minimum || 1;
+  return values.map((value, index) => ({
+    x: 46 + (index / Math.max(values.length - 1, 1)) * (width - 72),
+    y: 16 + ((maximum - value) / range) * (height - 46),
+  }));
+}
+
+function PerformanceChart({
+  range,
+  onRangeChange,
+}: {
+  range: (typeof RANGE_OPTIONS)[number];
+  onRangeChange: (range: (typeof RANGE_OPTIONS)[number]) => void;
+}) {
+  const points = PERFORMANCE_SERIES.slice(-RANGE_LENGTH[range]);
+  const chartData = points.map((point) => ({
+    time: `${point.date}-01` as const,
+    value: point.value,
+  }));
+
+  return (
+    <figure className="risk-chart-figure">
+      <div className="risk-chart-controls" role="group" aria-label="Performance date range">
+        <span>Sample period</span>
+        <div className="risk-range-switch">
+          {RANGE_OPTIONS.map((option) => (
+            <button
+              aria-pressed={range === option}
+              className={range === option ? "selected" : ""}
+              key={option}
+              onClick={() => onRangeChange(option)}
+              type="button"
+            >
+              {option}
+            </button>
+          ))}
+        </div>
+      </div>
+      <TEILineChart
+        data={chartData}
+        ariaLabel="Interactive fictional portfolio performance index"
+        height={230}
+        unavailableMessage="Performance series unavailable"
+        valueFormatter={(value) => value.toFixed(1)}
+      />
+      <figcaption className="risk-chart-caption">
+        Normalised index · start = 100 · sample values only
+      </figcaption>
+    </figure>
+  );
+}
+
+function DrawdownChart({
+  range,
+}: {
+  range: (typeof RANGE_OPTIONS)[number];
+}) {
+  const points = PERFORMANCE_SERIES.slice(-RANGE_LENGTH[range]);
+  const values = points.map((point) => point.drawdown);
+  const coordinates = chartCoordinates(values, 760, 150, -10, 0);
+  const path = coordinates
+    .map((point, index) => `${index === 0 ? "M" : "L"} ${point.x} ${point.y}`)
+    .join(" ");
+
+  return (
+    <figure className="risk-chart-figure risk-drawdown-figure">
+      <svg
+        aria-describedby="risk-drawdown-chart-description"
+        aria-label="Illustrative portfolio drawdown"
+        className="risk-chart risk-drawdown-chart"
+        role="img"
+        viewBox="0 0 760 150"
+      >
+        <title>Illustrative portfolio drawdown</title>
+        <desc id="risk-drawdown-chart-description">
+          Fictional sample drawdown percentages from a prior peak; zero means at a new
+          high. This is not observed market history.
+        </desc>
+        {[0, 1, 2].map((line) => {
+          const y = 16 + line * 42;
+          const label = `${-line * 5}%`;
+          return (
+            <g key={line}>
+              <line className="risk-chart-grid" x1="46" x2="734" y1={y} y2={y} />
+              <text className="risk-chart-axis" x="4" y={y + 4}>{label}</text>
+            </g>
+          );
+        })}
+        <path className="risk-drawdown-area" d={`${path} L 734 16 L 46 16 Z`} />
+        <path className="risk-drawdown-line" d={path} />
+        {coordinates.map((point, index) => (
+          <g
+            aria-label={`${shortDate(points[index].date)} · drawdown ${points[index].drawdown.toFixed(1)}%`}
+            key={points[index].date}
+            role="img"
+          >
+            <circle className="risk-drawdown-point" cx={point.x} cy={point.y} r="3" />
+          </g>
+        ))}
+      </svg>
+      <figcaption className="risk-chart-caption">
+        Drawdown is shown as the decline from the previous peak
+      </figcaption>
+    </figure>
+  );
+}
+
+function MetricCard({
+  label,
+  value,
+  detail,
+  description,
+  tone = "neutral",
+}: {
+  label: string;
+  value: string;
+  detail: string;
+  description: string;
+  tone?: "neutral" | "positive" | "negative";
+}) {
+  return (
+    <article className="risk-metric-card">
+      <div className="risk-metric-label">
+        <span>{label}</span>
+        <span className="risk-help" title={description} aria-label={description}>
+          <Info size={14} />
+        </span>
+      </div>
+      <strong className={`risk-metric-value ${tone}`}>{value}</strong>
+      <span className="risk-metric-detail">{detail}</span>
+    </article>
+  );
+}
+
+export function PortfolioRiskWorkspace() {
+  const [range, setRange] = useState<(typeof RANGE_OPTIONS)[number]>("1Y");
+  const storedScenarioText = useSyncExternalStore(
+    subscribeToScenarioStorage,
+    getScenarioSnapshot,
+    getServerScenarioSnapshot,
+  );
+  const storedScenarioState = useMemo(
+    () => parseSavedScenarios(storedScenarioText),
+    [storedScenarioText],
+  );
+  const [scenarioOverride, setScenarioOverride] = useState<StressScenario[] | null>(null);
+  const [activeScenarioId, setActiveScenarioId] = useState(SCENARIO_PRESETS[0].id);
+  const [comparisonIds, setComparisonIds] = useState<string[]>([
+    DEMO_STRESS_RESULT.scenarioId,
+  ]);
+  const [scenarioResults, setScenarioResults] = useState<
+    Record<string, StressScenarioResult>
+  >({ [initialDemoResult.scenarioId]: initialDemoResult });
+  const [isRunning, setIsRunning] = useState(false);
+  const [runError, setRunError] = useState<string | null>(null);
+  const [storageMessage, setStorageMessage] = useState<string | null>(null);
+  const [storageWriteError, setStorageWriteError] = useState<string | null>(null);
+  const scenarios =
+    scenarioOverride ?? mergeSavedScenarios(storedScenarioState.scenarios);
+  const savedScenarioIds = storedScenarioState.scenarios.map((scenario) => scenario.id);
+  const storageError = storageWriteError ?? storedScenarioState.error;
+
+  const activeScenario =
+    scenarios.find((scenario) => scenario.id === activeScenarioId) ?? scenarios[0];
+  const activeResult = scenarioResults[activeScenario.id];
+  const selectedComparisonScenarios = useMemo(
+    () => scenarios.filter((scenario) => comparisonIds.includes(scenario.id)),
+    [comparisonIds, scenarios],
+  );
+
+  function updateScenarioList(
+    update: (current: StressScenario[]) => StressScenario[],
+  ): void {
+    setScenarioOverride((current) =>
+      update(current ?? mergeSavedScenarios(storedScenarioState.scenarios)),
+    );
+  }
+
+  function updateActiveScenario(update: Partial<StressScenario>) {
+    updateScenarioList((current) =>
+      current.map((scenario) =>
+        scenario.id === activeScenario.id ? { ...scenario, ...update } : scenario,
+      ),
+    );
+    setScenarioResults((current) => {
+      const next = { ...current };
+      delete next[activeScenario.id];
+      return next;
+    });
+    setRunError(null);
+    setStorageMessage(null);
+  }
+
+  function createScenario() {
+    const id = `custom-${Date.now()}`;
+    const nextScenario: StressScenario = {
+      id,
+      name: "New hypothetical scenario",
+      kind: "combined",
+      assumption: "Describe the hypothetical macro or market conditions and their source.",
+      assetShockPercent: Object.fromEntries(HOLDINGS.map((holding) => [holding.id, "0"])),
+    };
+    updateScenarioList((current) => [...current, nextScenario]);
+    setActiveScenarioId(id);
+    setRunError(null);
+    setStorageMessage(null);
+  }
+
+  function duplicateScenario() {
+    const id = `copy-${Date.now()}`;
+    const duplicate: StressScenario = {
+      ...activeScenario,
+      id,
+      name: `${activeScenario.name} · copy`,
+      assetShockPercent: { ...activeScenario.assetShockPercent },
+    };
+    updateScenarioList((current) => [...current, duplicate]);
+    setActiveScenarioId(id);
+    setRunError(null);
+    setStorageMessage(null);
+  }
+
+  function saveScenario() {
+    const nextSavedIds = [...new Set([...savedScenarioIds, activeScenario.id])];
+    const scenariosToSave = scenarios.filter((scenario) =>
+      nextSavedIds.includes(scenario.id),
+    );
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(scenariosToSave));
+      setStorageWriteError(null);
+      setStorageMessage("Scenario saved in this browser.");
+      publishScenarioStorageChange();
+    } catch (error) {
+      console.error("[portfolio risk] local scenario could not be saved", error);
+      setStorageWriteError("This browser could not save the scenario. It remains available for this session.");
+      setStorageMessage(null);
+    }
+  }
+
+  async function runScenario() {
+    const assetShocks: Record<string, number> = {};
+    for (const holding of HOLDINGS) {
+      const rawValue = activeScenario.assetShockPercent[holding.id];
+      const percentage = Number(rawValue);
+      if (
+        rawValue === undefined ||
+        rawValue.trim() === "" ||
+        !Number.isFinite(percentage) ||
+        percentage < -100 ||
+        percentage > 100
+      ) {
+        setRunError(
+          `Enter a valid simple-return shock from -100% to +100% for ${holding.name}.`,
+        );
+        return;
+      }
+      assetShocks[holding.id] = percentage / 100;
+    }
+
+    setIsRunning(true);
+    setRunError(null);
+    try {
+      const result = await runStressTest({
+        portfolioValueTzs: DEMO_PORTFOLIO.marketValueTzs,
+        weights: Object.fromEntries(HOLDINGS.map((holding) => [holding.id, holding.weight])),
+        assetShocks,
+      });
+      const scenarioResult: StressScenarioResult = {
+        scenarioId: activeScenario.id,
+        ...result,
+        source: "engine",
+      };
+      setScenarioResults((current) => ({
+        ...current,
+        [activeScenario.id]: scenarioResult,
+      }));
+      setRunError(null);
+    } catch (error) {
+      const detail =
+        error instanceof Error ? error.message : "The scenario could not be calculated.";
+      console.error("[portfolio risk] stress test failed", error);
+      setRunError(detail);
+    } finally {
+      setIsRunning(false);
+    }
+  }
+
+  function toggleComparison(scenarioId: string, checked: boolean) {
+    setComparisonIds((current) =>
+      checked
+        ? [...new Set([...current, scenarioId])]
+        : current.filter((id) => id !== scenarioId),
+    );
+  }
+
+  return (
+    <main className="app-shell" id="overview">
+      <aside className="sidebar">
+        <Link className="brand" href="/" aria-label="TEI home">
+          <span className="brand-mark" aria-hidden="true"><span /><span /><span /></span>
+          <span className="brand-copy">
+            <strong>TEI</strong>
+            <small>TANZANIA EQUITY INTELLIGENCE</small>
+          </span>
+        </Link>
+
+        <div className="workspace-switcher">
+          <div className="workspace-icon"><Layers3 size={17} /></div>
+          <div>
+            <strong>Research workspace</strong>
+            <span>Academic edition</span>
+          </div>
+          <Layers3 size={15} className="muted-icon" />
+        </div>
+
+        <div className="nav-label">WORKSPACE</div>
+        <nav className="main-nav" aria-label="Main navigation">
+          {NAVIGATION.map((item) => {
+            const Icon = item.icon;
+            const active = item.href === "/portfolio-risk";
+            return (
+              <Link
+                aria-current={active ? "page" : undefined}
+                className={active ? "nav-item active" : "nav-item"}
+                href={item.href}
+                key={item.href}
+                title={item.label}
+              >
+                <Icon size={17} strokeWidth={1.8} />
+                <span>{item.label}</span>
+                {active ? <span className="active-dot" /> : null}
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="sidebar-bottom">
+          <div className="integrity-mini">
+            <div className="integrity-icon"><ShieldCheck size={17} /></div>
+            <div>
+              <strong>Evidence first</strong>
+              <span>Traceable research data</span>
+            </div>
+          </div>
+          <div className="sidebar-foot">
+            <span>TEI FOUNDATION</span>
+            <span>v0.1.0 · DEVELOPMENT</span>
+          </div>
+        </div>
+      </aside>
+
+      <section className="main-area">
+        <header className="topbar">
+          <div className="breadcrumb">
+            <span>Workspace</span>
+            <span className="crumb-separator">/</span>
+            <strong>Portfolio risk</strong>
+          </div>
+          <div className="topbar-actions">
+            <div className="environment-pill"><span /> DEMO DATA</div>
+            <div className="avatar" aria-label="Guest workspace">G</div>
+          </div>
+        </header>
+
+        <div className="content risk-content">
+          <section className="risk-page-heading">
+            <div>
+              <div className="eyebrow"><span className="eyebrow-line" /> PORTFOLIO &amp; RISK LAB</div>
+              <h1>Portfolio risk <em>workspace.</em></h1>
+              <p className="welcome-copy">
+                Explore portfolio exposures, drawdowns and transparent hypothetical shocks.
+              </p>
+            </div>
+            <div className="risk-asof">
+              <span>PORTFOLIO</span>
+              <strong>{DEMO_PORTFOLIO.name}</strong>
+              <small>Illustrative data · TZS</small>
+            </div>
+          </section>
+
+          <section className="risk-integrity-banner" aria-label="Sample data notice">
+            <div className="risk-integrity-icon"><LockKeyhole size={17} /></div>
+            <div>
+              <strong>Demonstration portfolio · no live or verified DSE data</strong>
+              <p>{DEMO_PORTFOLIO.sampleNotice}</p>
+            </div>
+            <span className="risk-integrity-status"><ShieldCheck size={14} /> EXAMPLE ONLY</span>
+          </section>
+
+          <section aria-labelledby="portfolio-overview-title" className="risk-section" id="portfolio-overview">
+            <div className="risk-section-heading">
+              <div>
+                <span className="eyebrow">01 · PORTFOLIO OVERVIEW</span>
+                <h2 id="portfolio-overview-title">At a glance</h2>
+              </div>
+              <span className="risk-source-chip">Sample snapshot · not an investment recommendation</span>
+            </div>
+
+            <div className="risk-value-card">
+              <div>
+                <span className="risk-overline">PORTFOLIO MARKET VALUE</span>
+                <strong>{formatCurrency(DEMO_PORTFOLIO.marketValueTzs)}</strong>
+                <span className="risk-value-sub">Invested capital {formatCurrency(DEMO_PORTFOLIO.investedCapitalTzs)}</span>
+              </div>
+              <div className="risk-value-return">
+                <span>Total return</span>
+                <strong><ArrowUpRight size={17} /> {formatPercent(DEMO_PORTFOLIO.totalReturnPercent)}</strong>
+                <small>Fictional example period</small>
+              </div>
+              <div className="risk-value-composition">
+                <div className="risk-overline">CAPITAL ALLOCATION</div>
+                <div
+                  aria-label="Fictional portfolio composition: 73 percent equity, 17 percent fixed income, and 10 percent cash"
+                  className="risk-allocation-bar"
+                  role="img"
+                >
+                  {SECTOR_EXPOSURES.filter((item) => item.sector !== "Cash" && item.sector !== "Fixed income")
+                    .map((item) => (
+                      <span key={item.sector} style={{ width: `${item.weightPercent}%`, backgroundColor: item.color }} />
+                    ))}
+                  <span className="fixed-income" />
+                  <span className="cash" />
+                </div>
+                <div className="risk-allocation-legend">
+                  <span><i className="equity" /> Equity 73%</span>
+                  <span><i className="fixed-income" /> Fixed income 17%</span>
+                  <span><i className="cash" /> Cash 10%</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="risk-metric-grid">
+              <MetricCard
+                description="Change in the sample portfolio value over its stated demonstration period."
+                detail="Fictional sample period"
+                label="Total return"
+                tone="positive"
+                value={formatPercent(DEMO_PORTFOLIO.totalReturnPercent)}
+              />
+              <MetricCard
+                description="One-period portfolio return from the fictional latest sample observation."
+                detail="Illustrative daily move"
+                label="Daily return"
+                tone="positive"
+                value={formatPercent(DEMO_PORTFOLIO.dailyReturnPercent, 2)}
+              />
+              <MetricCard
+                description="Annualised dispersion of sample returns. The annualisation frequency and observation schedule must be verified for real data."
+                detail="Sample annualisation"
+                label="Annualised volatility"
+                value={formatPercent(DEMO_PORTFOLIO.annualisedVolatilityPercent)}
+              />
+              <MetricCard
+                description="Largest peak-to-trough decline in the fictional sample series."
+                detail="Peak-to-trough"
+                label="Maximum drawdown"
+                tone="negative"
+                value={formatPercent(DEMO_PORTFOLIO.maximumDrawdownPercent)}
+              />
+              <MetricCard
+                description="Risk-adjusted return ratio shown only as an illustrative sample statistic; a risk-free-rate assumption is not available in this demo."
+                detail="Risk-free input not sourced"
+                label="Sharpe ratio"
+                value={DEMO_PORTFOLIO.sharpeRatio.toFixed(2)}
+              />
+              <MetricCard
+                description="Beta requires an aligned, valid benchmark return series. None is available in this demonstration workspace."
+                detail="No valid benchmark series"
+                label="Beta"
+                value="—"
+              />
+            </div>
+          </section>
+
+          <section aria-labelledby="risk-decomposition-title" className="risk-section" id="composition">
+            <div className="risk-section-heading">
+              <div>
+                <span className="eyebrow">02 · RISK DECOMPOSITION</span>
+                <h2 id="risk-decomposition-title">Understand the exposures</h2>
+                <p>Allocation describes value; risk contribution describes each holding’s share of total portfolio volatility.</p>
+              </div>
+              <span className="risk-source-chip">6 illustrative positions</span>
+            </div>
+
+            <div className="risk-two-column">
+              <article className="risk-panel">
+                <div className="risk-panel-heading">
+                  <div>
+                    <h3>Sector exposure</h3>
+                    <p>Portfolio value by illustrative sector</p>
+                  </div>
+                  <Layers3 size={17} />
+                </div>
+                <div className="risk-sector-list">
+                  {SECTOR_EXPOSURES.map((sector) => (
+                    <div className="risk-sector-row" key={sector.sector}>
+                      <div className="risk-sector-label">
+                        <span><i style={{ backgroundColor: sector.color }} />{sector.sector}</span>
+                        <strong>{sector.weightPercent}%</strong>
+                      </div>
+                      <div className="risk-progress-track">
+                        <span style={{ width: `${sector.weightPercent}%`, backgroundColor: sector.color }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </article>
+
+              <article className="risk-panel">
+                <div className="risk-panel-heading">
+                  <div>
+                    <h3>Diversification indicators</h3>
+                    <p>Quick concentration checks for this sample</p>
+                  </div>
+                  <Activity size={17} />
+                </div>
+                <div className="risk-diversification-grid">
+                  <div><strong>{DEMO_PORTFOLIO.holdingCount}</strong><span>Positions</span></div>
+                  <div><strong>24%</strong><span>Largest holding</span></div>
+                  <div><strong>{DEMO_PORTFOLIO.topThreeConcentrationPercent}%</strong><span>Top 3 by value</span></div>
+                  <div><strong>{DEMO_PORTFOLIO.averagePairwiseCorrelation.toFixed(2)}</strong><span>Avg. pairwise correlation</span></div>
+                </div>
+                <p className="risk-insight">
+                  <Info size={14} />
+                  Lower pairwise correlation can improve diversification, but does not remove loss risk.
+                </p>
+              </article>
+            </div>
+
+            <article className="risk-panel risk-holdings-panel">
+              <div className="risk-panel-heading">
+                <div>
+                  <h3>Instrument concentration &amp; risk contribution</h3>
+                  <p>Illustrative asset-level attribution; contributions are not independently recalculated in this demo.</p>
+                </div>
+                <BarChart3 size={17} />
+              </div>
+              <div className="risk-table-scroll">
+                <table className="risk-table">
+                  <caption className="sr-only">Sample portfolio holdings and risk contributions</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Instrument</th>
+                      <th scope="col">Sector / class</th>
+                      <th scope="col">Weight</th>
+                      <th scope="col">Market value</th>
+                      <th scope="col">Risk contribution</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {HOLDINGS.map((holding) => (
+                      <tr key={holding.id}>
+                        <th scope="row">
+                          <span className="risk-instrument-name">{holding.name}</span>
+                          <span className="risk-instrument-symbol">{holding.symbol}</span>
+                        </th>
+                        <td>{holding.sector}</td>
+                        <td>{(holding.weight * 100).toFixed(0)}%</td>
+                        <td>{formatCurrency(holding.marketValueTzs)}</td>
+                        <td>
+                          <div className="risk-contribution-cell">
+                            <span>{holding.riskContributionPercent}%</span>
+                            <div className="risk-progress-track">
+                              <span style={{ width: `${holding.riskContributionPercent}%` }} />
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </article>
+
+            <article className="risk-panel risk-correlation-panel">
+              <div className="risk-panel-heading">
+                <div>
+                  <h3>Correlation matrix</h3>
+                  <p>Pairwise sample correlations · values are illustrative and not calculated from market observations</p>
+                </div>
+                <div className="risk-correlation-legend"><i /> lower <i className="high" /> higher</div>
+              </div>
+              <div className="risk-correlation-scroll">
+                <table className="risk-correlation-table">
+                  <caption className="sr-only">Illustrative holding return correlation matrix</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Asset</th>
+                      {HOLDINGS.map((holding) => <th scope="col" key={holding.id}>{holding.symbol.split(" ")[0]}</th>)}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {HOLDINGS.map((holding, rowIndex) => (
+                      <tr key={holding.id}>
+                        <th scope="row">{holding.symbol.split(" ")[0]}</th>
+                        {CORRELATION_MATRIX[rowIndex].map((correlation, columnIndex) => (
+                          <td
+                            aria-label={`${holding.name} and ${HOLDINGS[columnIndex].name}: correlation ${correlation.toFixed(2)}`}
+                            key={HOLDINGS[columnIndex].id}
+                            style={{
+                              backgroundColor: `rgba(36, 126, 112, ${0.08 + Math.abs(correlation) * 0.3})`,
+                            }}
+                          >
+                            {correlation.toFixed(2)}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </article>
+          </section>
+
+          <section aria-labelledby="drawdown-title" className="risk-section" id="performance">
+            <div className="risk-section-heading">
+              <div>
+                <span className="eyebrow">03 · DRAWDOWN ANALYSIS</span>
+                <h2 id="drawdown-title">Performance through the cycle</h2>
+                <p>Explore the sample portfolio index and its peak-to-trough declines.</p>
+              </div>
+              <span className="risk-source-chip">Synthetic monthly path</span>
+            </div>
+
+            <div className="risk-performance-grid">
+              <article className="risk-panel risk-performance-panel">
+                <div className="risk-panel-heading">
+                  <div>
+                    <h3>Portfolio performance</h3>
+                    <p>Illustrative cumulative performance, normalised to 100</p>
+                  </div>
+                  <TrendingUpIcon />
+                </div>
+                <PerformanceChart range={range} onRangeChange={setRange} />
+              </article>
+
+              <article className="risk-panel risk-drawdown-panel">
+                <div className="risk-panel-heading">
+                  <div>
+                    <h3>Drawdown profile</h3>
+                    <p>Distance below the preceding peak</p>
+                  </div>
+                  <ArrowDownRight size={17} />
+                </div>
+                <DrawdownChart range={range} />
+                <div className="risk-peak-summary">
+                  <div><span>Peak</span><strong>{DEMO_PORTFOLIO.drawdownPeak}</strong></div>
+                  <div><span>Trough</span><strong>{DEMO_PORTFOLIO.drawdownTrough}</strong></div>
+                  <div><span>Recovery</span><strong>{DEMO_PORTFOLIO.recovery}</strong></div>
+                </div>
+              </article>
+            </div>
+          </section>
+
+          <section aria-labelledby="stress-title" className="risk-section" id="stress">
+            <div className="risk-section-heading">
+              <div>
+                <span className="eyebrow">04 · STRESS-TESTING LABORATORY</span>
+                <h2 id="stress-title">Build a hypothetical scenario</h2>
+                <p>Choose an economic narrative, document assumptions, and enter direct per-holding return shocks.</p>
+              </div>
+              <span className="risk-hypothetical-badge"><ShieldCheck size={14} /> HYPOTHETICAL · NOT HISTORICAL</span>
+            </div>
+
+            <div className="risk-stress-grid">
+              <article className="risk-panel risk-scenario-editor">
+                <div className="risk-panel-heading risk-editor-heading">
+                  <div>
+                    <h3>Scenario assumptions</h3>
+                    <p>Saved scenarios stay in this browser only</p>
+                  </div>
+                  <div className="risk-scenario-actions">
+                    <button className="risk-icon-button" onClick={createScenario} title="Create scenario" type="button">
+                      <Plus size={16} /><span>New</span>
+                    </button>
+                    <button className="risk-icon-button" onClick={duplicateScenario} title="Duplicate scenario" type="button">
+                      <Copy size={15} /><span>Duplicate</span>
+                    </button>
+                    <button className="risk-icon-button" onClick={saveScenario} title="Save scenario locally" type="button">
+                      <Save size={15} /><span>Save</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="risk-form-grid">
+                  <label className="risk-field">
+                    <span>Scenario</span>
+                    <select
+                      onChange={(event) => {
+                        setActiveScenarioId(event.target.value);
+                        setRunError(null);
+                        setStorageMessage(null);
+                      }}
+                      value={activeScenario.id}
+                    >
+                      {scenarios.map((scenario) => (
+                        <option key={scenario.id} value={scenario.id}>
+                          {scenario.name}{savedScenarioIds.includes(scenario.id) ? " · saved" : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="risk-field">
+                    <span>Scenario category</span>
+                    <select
+                      onChange={(event) =>
+                        updateActiveScenario({ kind: event.target.value as ScenarioKind })
+                      }
+                      value={activeScenario.kind}
+                    >
+                      {Object.entries(SCENARIO_LABELS).map(([kind, label]) => (
+                        <option key={kind} value={kind}>{label}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="risk-field risk-field-wide">
+                    <span>Scenario name</span>
+                    <input
+                      maxLength={70}
+                      onChange={(event) => updateActiveScenario({ name: event.target.value })}
+                      value={activeScenario.name}
+                    />
+                  </label>
+                  <label className="risk-field risk-field-wide">
+                    <span>Assumptions &amp; source notes</span>
+                    <textarea
+                      maxLength={500}
+                      onChange={(event) => updateActiveScenario({ assumption: event.target.value })}
+                      rows={3}
+                      value={activeScenario.assumption}
+                    />
+                  </label>
+                </div>
+
+                <div className="risk-shock-heading">
+                  <div>
+                    <h4>Direct holding impacts</h4>
+                    <p>Simple return per position · -100% to +100%</p>
+                  </div>
+                  <span>Input assumption</span>
+                </div>
+                <div className="risk-shock-list">
+                  {HOLDINGS.map((holding) => (
+                    <div className="risk-shock-row" key={holding.id}>
+                      <div>
+                        <strong>{holding.name}</strong>
+                        <span>{holding.symbol} · {holding.sector}</span>
+                      </div>
+                      <label className="risk-shock-input">
+                        <span className="sr-only">{holding.name} return shock percentage</span>
+                        <input
+                          aria-label={`${holding.name} return shock percentage`}
+                          max="100"
+                          min="-100"
+                          onChange={(event) =>
+                            updateActiveScenario({
+                              assetShockPercent: {
+                                ...activeScenario.assetShockPercent,
+                                [holding.id]: event.target.value,
+                              },
+                            })
+                          }
+                          step="0.5"
+                          type="number"
+                          value={activeScenario.assetShockPercent[holding.id] ?? ""}
+                        />
+                        <span>%</span>
+                      </label>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="risk-scenario-limitation">
+                  <Info size={15} />
+                  <p>
+                    The category and narrative do not infer security sensitivities. Enter your own price-return estimates; this one-period estimate does not model duration, FX exposure, rebalancing, liquidity or second-order effects.
+                  </p>
+                </div>
+                <div className="risk-run-row">
+                  <button
+                    className="risk-run-button"
+                    disabled={isRunning}
+                    onClick={runScenario}
+                    type="button"
+                  >
+                    <Play size={15} fill="currentColor" />
+                    {isRunning ? "Calculating…" : "Run scenario"}
+                  </button>
+                  {storageMessage ? <span className="risk-success-message" role="status">{storageMessage}</span> : null}
+                  {storageError ? <span className="risk-error-message" role="status">{storageError}</span> : null}
+                </div>
+                {runError ? <p className="risk-error-message" role="alert">{runError}</p> : null}
+              </article>
+
+              <article className="risk-panel risk-scenario-output">
+                <div className="risk-panel-heading">
+                  <div>
+                    <h3>Scenario outcome</h3>
+                    <p>{SCENARIO_LABELS[activeScenario.kind]}</p>
+                  </div>
+                  <BarChart3 size={17} />
+                </div>
+                {activeResult ? (
+                  <>
+                    <div className="risk-output-source">
+                      <span className={activeResult.source === "demo" ? "demo" : "engine"} />
+                      {activeResult.source === "demo"
+                        ? "Preloaded illustrative example"
+                        : `TEI engine · method ${activeResult.methodVersion}`}
+                    </div>
+                    <div className="risk-outcome-value">
+                      <span>ESTIMATED STRESSED VALUE</span>
+                      <strong>{formatCurrency(activeResult.stressedValueTzs)}</strong>
+                    </div>
+                    <div className="risk-outcome-stats">
+                      <div>
+                        <span>Initial value</span>
+                        <strong>{formatCurrency(activeResult.initialValueTzs)}</strong>
+                      </div>
+                      <div>
+                        <span>Absolute change</span>
+                        <strong className={activeResult.absoluteChangeTzs <= 0 ? "negative" : "positive"}>
+                          {activeResult.absoluteChangeTzs > 0 ? "+" : ""}
+                          {formatCurrency(activeResult.absoluteChangeTzs)}
+                        </strong>
+                      </div>
+                      <div>
+                        <span>Portfolio impact</span>
+                        <strong className={activeResult.impactPercent <= 0 ? "negative" : "positive"}>
+                          {formatPercent(activeResult.impactPercent, 2)}
+                        </strong>
+                      </div>
+                    </div>
+                    <div className="risk-contribution-heading">
+                      <h4>Asset-level contributions</h4>
+                      <span>TZS impact</span>
+                    </div>
+                    <div className="risk-output-contributions">
+                      {activeResult.assetContributions.map((contribution) => {
+                        const holding = HOLDINGS.find((item) => item.id === contribution.assetId);
+                        if (!holding) {
+                          return null;
+                        }
+                        return (
+                          <div className="risk-output-contribution" key={contribution.assetId}>
+                            <span>{holding.name}</span>
+                            <strong className={contribution.estimatedImpactTzs <= 0 ? "negative" : "positive"}>
+                              {contribution.estimatedImpactTzs > 0 ? "+" : ""}
+                              {formatCurrency(contribution.estimatedImpactTzs)}
+                            </strong>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </>
+                ) : (
+                  <div className="risk-empty-result">
+                    <div><Clock3 size={18} /></div>
+                    <strong>No result for these assumptions yet</strong>
+                    <p>Run the scenario to send its explicit per-asset shocks to the TEI API.</p>
+                  </div>
+                )}
+              </article>
+            </div>
+          </section>
+
+          <section aria-labelledby="comparison-title" className="risk-section" id="comparison">
+            <div className="risk-section-heading">
+              <div>
+                <span className="eyebrow">05 · RISK COMPARISON</span>
+                <h2 id="comparison-title">Current portfolio vs scenarios</h2>
+                <p>Compare value impact for the current sample portfolio and any scenario with a result.</p>
+              </div>
+              <span className="risk-source-chip">No scenario is a forecast</span>
+            </div>
+
+            <article className="risk-panel risk-comparison-panel">
+              <div className="risk-comparison-select">
+                <div>
+                  <h3>Scenarios to compare</h3>
+                  <p>Select any number of scenario runs</p>
+                </div>
+                <div className="risk-comparison-checks">
+                  {scenarios.map((scenario) => (
+                    <label key={scenario.id}>
+                      <input
+                        checked={comparisonIds.includes(scenario.id)}
+                        onChange={(event) => toggleComparison(scenario.id, event.target.checked)}
+                        type="checkbox"
+                      />
+                      <span>{scenario.name}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+              <div className="risk-table-scroll">
+                <table className="risk-table risk-comparison-table">
+                  <caption className="sr-only">Current portfolio and selected hypothetical stress scenarios</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Portfolio / scenario</th>
+                      <th scope="col">Estimated value</th>
+                      <th scope="col">Change vs current</th>
+                      <th scope="col">Impact</th>
+                      <th scope="col">Result status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr className="risk-baseline-row">
+                      <th scope="row">
+                        <span className="risk-instrument-name">Current portfolio</span>
+                        <span className="risk-instrument-symbol">Illustrative baseline</span>
+                      </th>
+                      <td>{formatCurrency(DEMO_PORTFOLIO.marketValueTzs)}</td>
+                      <td>—</td>
+                      <td>0.00%</td>
+                      <td><span className="risk-result-tag baseline">Baseline</span></td>
+                    </tr>
+                    {selectedComparisonScenarios.map((scenario) => {
+                      const result = scenarioResults[scenario.id];
+                      return (
+                        <tr key={scenario.id}>
+                          <th scope="row">
+                            <span className="risk-instrument-name">{scenario.name}</span>
+                            <span className="risk-instrument-symbol">{SCENARIO_LABELS[scenario.kind]}</span>
+                          </th>
+                          <td>{result ? formatCurrency(result.stressedValueTzs) : "—"}</td>
+                          <td className={result && result.absoluteChangeTzs < 0 ? "negative" : ""}>
+                            {result
+                              ? `${result.absoluteChangeTzs > 0 ? "+" : ""}${formatCurrency(result.absoluteChangeTzs)}`
+                              : "Run to compare"}
+                          </td>
+                          <td className={result && result.impactPercent < 0 ? "negative" : ""}>
+                            {result ? formatPercent(result.impactPercent, 2) : "—"}
+                          </td>
+                          <td>
+                            {result ? (
+                              <span className={`risk-result-tag ${result.source}`}>
+                                {result.source === "demo" ? "Illustrative" : "Engine result"}
+                              </span>
+                            ) : (
+                              <span className="risk-result-pending">No result</span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <p className="risk-comparison-footnote">
+                Stressed values use the same initial portfolio value and explicit one-period holding shocks. Historical performance, volatility and Sharpe ratio are not recomputed by a scenario run.
+              </p>
+            </article>
+          </section>
+
+          <section aria-labelledby="method-notes-title" className="risk-method-notes">
+            <div className="risk-method-icon"><Info size={17} /></div>
+            <div>
+              <h2 id="method-notes-title">Assumptions, provenance &amp; limitations</h2>
+              <p>
+                All charts and portfolio statistics are fixed fictional demonstration data. Scenarios are hypothetical, user-editable one-period simple-return shocks, not historical crisis reconstructions or forecasts. Scenario results are a weighted application of the specified asset shocks to the sample portfolio value. Real portfolio analysis requires dated, reviewed prices, verified weights, aligned returns, a documented benchmark and explicit currency and instrument assumptions.
+              </p>
+              <p>
+                Scenario names and notes are stored only in this browser when saved. No portfolio holdings are uploaded to an external provider.
+              </p>
+            </div>
+          </section>
+
+          <footer className="page-footer risk-footer">
+            <span>© 2026 Tanzania Equity Intelligence</span>
+            <span><ShieldCheck size={13} /> Transparent methods · Traceable data · Tested calculations</span>
+            <Link href="/">Back to overview <ArrowUpRight size={13} /></Link>
+          </footer>
+        </div>
+      </section>
+    </main>
+  );
+}
+
+function TrendingUpIcon() {
+  return <ArrowUpRight size={17} aria-hidden="true" />;
+}

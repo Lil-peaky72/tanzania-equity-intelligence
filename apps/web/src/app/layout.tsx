@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import "./globals.css";
 import "../features/issuer-reports/issuer-reports.css";
+import "../features/portfolio-risk/portfolio-risk.css";
 
 export const metadata: Metadata = {
   title: {
