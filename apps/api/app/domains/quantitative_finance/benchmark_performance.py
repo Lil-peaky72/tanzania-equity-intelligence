@@ -22,11 +22,11 @@ class BenchmarkPerformanceResult:
     benchmark_arithmetic_mean: Decimal
     beta: Decimal
     jensen_alpha_per_period: Decimal
-    sharpe_ratio_annualized: Decimal
-    sortino_ratio_annualized: Decimal
-    treynor_ratio_annualized: Decimal
+    sharpe_ratio_annualized: Decimal | None
+    sortino_ratio_annualized: Decimal | None
+    treynor_ratio_annualized: Decimal | None
     tracking_error_annualized: Decimal
-    information_ratio_annualized: Decimal
+    information_ratio_annualized: Decimal | None
     method_version: str = METHOD_VERSION
 
 
@@ -81,22 +81,7 @@ def calculate_benchmark_performance(
     downside_deviation = (
         sum((min(value, _ZERO) ** 2 for value in asset_excess), _ZERO) / count
     ).sqrt()
-    if asset_volatility == _ZERO:
-        raise CalculationInputError(
-            "Asset sample volatility must be positive to calculate Sharpe ratio."
-        )
-    if downside_deviation == _ZERO:
-        raise CalculationInputError(
-            "Downside deviation must be positive to calculate Sortino ratio."
-        )
-    if beta == _ZERO:
-        raise CalculationInputError(
-            "Asset beta must be non-zero to calculate Treynor ratio."
-        )
-    if tracking_error == _ZERO:
-        raise CalculationInputError(
-            "Tracking error must be positive to calculate information ratio."
-        )
+
 
     root_frequency = frequency.sqrt()
     return BenchmarkPerformanceResult(
@@ -106,11 +91,22 @@ def calculate_benchmark_performance(
         benchmark_arithmetic_mean=benchmark_mean,
         beta=beta,
         jensen_alpha_per_period=alpha,
-        sharpe_ratio_annualized=(excess_mean / asset_volatility) * root_frequency,
-        sortino_ratio_annualized=(excess_mean / downside_deviation) * root_frequency,
-        treynor_ratio_annualized=(excess_mean * frequency) / beta,
+        sharpe_ratio_annualized=(
+            None if asset_volatility == _ZERO
+            else (excess_mean / asset_volatility) * root_frequency
+        ),
+        sortino_ratio_annualized=(
+            None if downside_deviation == _ZERO
+            else (excess_mean / downside_deviation) * root_frequency
+        ),
+        treynor_ratio_annualized=(
+            None if beta == _ZERO else (excess_mean * frequency) / beta
+        ),
         tracking_error_annualized=tracking_error * root_frequency,
-        information_ratio_annualized=(active_mean / tracking_error) * root_frequency,
+        information_ratio_annualized=(
+            None if tracking_error == _ZERO
+            else (active_mean / tracking_error) * root_frequency
+        ),
     )
 
 

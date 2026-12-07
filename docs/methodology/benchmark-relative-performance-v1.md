@@ -14,7 +14,7 @@ Sample beta is sample covariance of asset and benchmark returns divided by bench
 
 `alpha = mean(asset - rf) - beta * mean(benchmark - rf)`
 
-Benchmark variance must be positive.
+Benchmark variance must be positive to estimate beta. A zero denominator for an individual ratio (zero asset volatility, zero downside deviation, zero beta, or zero tracking error) yields null for that ratio while preserving other defined outputs.
 
 ## Risk-adjusted ratios
 
