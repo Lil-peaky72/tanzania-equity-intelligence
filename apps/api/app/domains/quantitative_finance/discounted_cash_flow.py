@@ -26,7 +26,7 @@ class DCFPeriodResult:
 @dataclass(frozen=True, slots=True)
 class DCFResult:
     periods: tuple[DCFPeriodResult, ...]
-    terminal_year_free_cash_flow: Decimal
+    next_year_free_cash_flow: Decimal
     terminal_value: Decimal
     terminal_value_present_value: Decimal
     present_value_of_forecast_cash_flows: Decimal
@@ -116,7 +116,7 @@ def calculate_dcf(
 
     return DCFResult(
         periods=tuple(periods),
-        terminal_year_free_cash_flow=terminal_year_fcf,
+        next_year_free_cash_flow=terminal_year_fcf,
         terminal_value=terminal_value,
         terminal_value_present_value=pv_terminal,
         present_value_of_forecast_cash_flows=pv_forecast,
