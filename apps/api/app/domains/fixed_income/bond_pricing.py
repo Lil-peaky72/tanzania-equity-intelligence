@@ -5,7 +5,7 @@ discounting uses (1 + yield) ** year_fraction(settlement, cash-flow date).
 Cash-flow dates and the day-count convention must be supplied explicitly.
 """
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Sequence
 
@@ -195,8 +195,6 @@ def solve_yield_to_maturity(
 
 
 def _validate_settlement_date(value: date) -> None:
-    from datetime import datetime
-
     if not isinstance(value, date) or isinstance(value, datetime):
         raise CalculationInputError("settlement_date must be a datetime.date value.")
 
@@ -219,6 +217,13 @@ def _validate_cash_flows(
     for index, flow in enumerate(cash_flows):
         if not isinstance(flow, BondCashFlow):
             raise CalculationInputError(f"cash_flows[{index}] must be a BondCashFlow.")
+        if (
+            not isinstance(flow.payment_date, date)
+            or isinstance(flow.payment_date, datetime)
+        ):
+            raise CalculationInputError(
+                f"cash_flows[{index}].payment_date must be a datetime.date value."
+            )
         amount = _finite_decimal(f"cash_flows[{index}].amount", flow.amount)
         if flow.payment_date <= previous_date:
             raise CalculationInputError(
