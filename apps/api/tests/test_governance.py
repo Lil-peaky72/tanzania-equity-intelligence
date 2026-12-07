@@ -1,4 +1,4 @@
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -19,6 +19,7 @@ from app.domains.governance.review import (
     submit_for_review,
 )
 from app.domains.governance.revisions import (
+    ObservationRevision,
     RevisionTransitionError,
     create_observation_revision,
 )
@@ -275,6 +276,24 @@ def test_correction_creates_a_new_immutable_revision_without_changing_candidate(
         revision.value = Decimal("1")
 
 
+def test_revision_sequence_requires_a_prior_revision_link_after_revision_one() -> None:
+    candidate = make_candidate()
+    revision = create_observation_revision(
+        candidate,
+        value=Decimal("1200000000"),
+        missing_reason=None,
+        correction_reason="Corrected after checking the source table.",
+        actor_id="analyst-02",
+        created_at=NOW,
+    )
+    invalid_revision = revision.model_dump()
+    invalid_revision["revision_number"] = 2
+    invalid_revision["supersedes_revision_id"] = None
+
+    with pytest.raises(ValidationError, match="Subsequent revisions must identify"):
+        ObservationRevision.model_validate(invalid_revision)
+
+
 def test_correction_requires_a_reason_and_a_changed_value() -> None:
     candidate = make_candidate()
 
@@ -333,6 +352,16 @@ def test_revision_distinguishes_zero_from_missing_and_requires_missing_reason() 
     )
     assert missing_revision.value is None
     assert missing_revision.missing_reason == "Not disclosed in the source report."
+
+    with pytest.raises(ValidationError, match="missing_reason must be absent"):
+        create_observation_revision(
+            candidate,
+            value=Decimal("1200000000"),
+            missing_reason="Not applicable to a reported value.",
+            correction_reason="Corrected after checking the source table.",
+            actor_id="analyst-02",
+            created_at=NOW,
+        )
 
 
 def test_revision_validation_and_review_are_bound_to_exact_revision() -> None:
@@ -532,6 +561,167 @@ def test_review_events_cannot_predate_their_evidence_or_validation() -> None:
             validation=validation,
             decision=ReviewStatus.APPROVED,
             decided_at=datetime(2026, 12, 6, 12, 0, tzinfo=UTC),
+        )
+
+
+def test_validation_cannot_predate_candidate_or_revision() -> None:
+    candidate = make_candidate()
+    before_submission = NOW - timedelta(seconds=1)
+
+    with pytest.raises(ValueError, match="cannot predate its observation candidate"):
+        validate_candidate(candidate, checked_at=before_submission)
+
+    early_candidate_report = ValidationReport(
+        candidate_id=candidate.id,
+        checked_at=before_submission,
+        ruleset_version="test",
+    )
+    with pytest.raises(
+        ReviewTransitionError,
+        match="report cannot predate its observation candidate",
+    ):
+        submit_for_review(
+            candidate,
+            early_candidate_report,
+            actor_id="validator-02",
+            decided_at=NOW,
+        )
+
+    revision = create_observation_revision(
+        candidate,
+        value=Decimal("1200000000"),
+        missing_reason=None,
+        correction_reason="Corrected after checking the source table.",
+        actor_id="analyst-02",
+        created_at=NOW + timedelta(seconds=2),
+    )
+    with pytest.raises(ValueError, match="cannot predate its observation revision"):
+        validate_revision(
+            candidate,
+            revision,
+            checked_at=NOW + timedelta(seconds=1),
+        )
+
+    invalid_revision = revision.model_dump()
+    invalid_revision["created_at"] = before_submission
+    revision_predates_candidate = ObservationRevision.model_validate(invalid_revision)
+    with pytest.raises(ValueError, match="revision cannot predate its observation candidate"):
+        validate_revision(
+            candidate,
+            revision_predates_candidate,
+            checked_at=NOW,
+        )
+
+    early_revision_report = ValidationReport(
+        candidate_id=candidate.id,
+        observation_revision_id=revision.id,
+        checked_at=NOW + timedelta(seconds=1),
+        ruleset_version="test",
+    )
+    with pytest.raises(
+        ReviewTransitionError,
+        match="report cannot predate its observation revision",
+    ):
+        submit_for_review(
+            candidate,
+            early_revision_report,
+            actor_id="validator-03",
+            decided_at=NOW + timedelta(seconds=2),
+            revision=revision,
+        )
+
+
+def test_timezone_naive_revision_validation_and_review_timestamps_are_rejected() -> None:
+    candidate = make_candidate()
+    naive_timestamp = datetime(2026, 12, 7, 12, 0)
+
+    with pytest.raises(RevisionTransitionError, match="include a timezone"):
+        create_observation_revision(
+            candidate,
+            value=Decimal("1200000000"),
+            missing_reason=None,
+            correction_reason="Corrected after checking the source table.",
+            actor_id="analyst-02",
+            created_at=naive_timestamp,
+        )
+
+    with pytest.raises(ValueError, match="checked_at must include a timezone"):
+        validate_candidate(candidate, checked_at=naive_timestamp)
+
+    report = validate_candidate(candidate, checked_at=NOW)
+    with pytest.raises(ReviewTransitionError, match="timestamp must include a timezone"):
+        submit_for_review(
+            candidate,
+            report,
+            actor_id="validator-02",
+            decided_at=naive_timestamp,
+        )
+
+    validation = submit_for_review(
+        candidate,
+        report,
+        actor_id="validator-02",
+        decided_at=NOW,
+    )
+    with pytest.raises(ReviewTransitionError, match="Final review timestamp must include a timezone"):
+        decide_review(
+            candidate,
+            report,
+            reviewer_id="reviewer-03",
+            validation=validation,
+            decision=ReviewStatus.APPROVED,
+            decided_at=naive_timestamp,
+        )
+
+
+def test_final_review_revalidates_revision_validator_independence_and_chronology() -> None:
+    candidate = make_candidate()
+    revision = create_observation_revision(
+        candidate,
+        value=Decimal("1200000000"),
+        missing_reason=None,
+        correction_reason="Corrected after checking the source table.",
+        actor_id="analyst-02",
+        created_at=NOW,
+    )
+    report = validate_revision(candidate, revision, checked_at=NOW)
+
+    forged_validator = ReviewOutcome(
+        candidate_id=candidate.id,
+        status=ReviewStatus.VALIDATED,
+        observation_revision_id=revision.id,
+        validated_by=revision.created_by,
+        validated_at=NOW,
+        validation_report_id=report.id,
+    )
+    with pytest.raises(ReviewTransitionError, match="correction author cannot validate"):
+        decide_review(
+            candidate,
+            report,
+            reviewer_id="reviewer-04",
+            validation=forged_validator,
+            decision=ReviewStatus.APPROVED,
+            decided_at=NOW,
+            revision=revision,
+        )
+
+    early_validation = ReviewOutcome(
+        candidate_id=candidate.id,
+        status=ReviewStatus.VALIDATED,
+        observation_revision_id=revision.id,
+        validated_by="validator-03",
+        validated_at=NOW - timedelta(seconds=1),
+        validation_report_id=report.id,
+    )
+    with pytest.raises(ReviewTransitionError, match="cannot predate its validation report"):
+        decide_review(
+            candidate,
+            report,
+            reviewer_id="reviewer-04",
+            validation=early_validation,
+            decision=ReviewStatus.APPROVED,
+            decided_at=NOW,
+            revision=revision,
         )
 
 

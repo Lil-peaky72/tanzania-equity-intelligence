@@ -47,6 +47,25 @@ def _validate_revision_reference(
         )
 
 
+def _validate_evidence_chronology(
+    candidate: ObservationCandidate,
+    report: ValidationReport,
+    revision: ObservationRevision | None,
+) -> None:
+    if revision is not None and revision.created_at < candidate.submitted_at:
+        raise ReviewTransitionError(
+            "Observation revision cannot predate its observation candidate."
+        )
+    if report.checked_at < candidate.submitted_at:
+        raise ReviewTransitionError(
+            "Validation report cannot predate its observation candidate."
+        )
+    if revision is not None and report.checked_at < revision.created_at:
+        raise ReviewTransitionError(
+            "Validation report cannot predate its observation revision."
+        )
+
+
 def _normalized_actor(actor_id: str, *, role: str) -> str:
     actor = actor_id.strip()
     if not actor:
@@ -70,6 +89,7 @@ def submit_for_review(
     if report.candidate_id != candidate.id:
         raise ReviewTransitionError("Validation report belongs to a different candidate.")
     _validate_revision_reference(candidate, report, revision)
+    _validate_evidence_chronology(candidate, report, revision)
     validator_id = _normalized_actor(actor_id, role="validator")
     _require_timezone_aware(decided_at, action="Validation")
     if decided_at < report.checked_at:
@@ -108,6 +128,7 @@ def decide_review(
     if report.candidate_id != candidate.id:
         raise ReviewTransitionError("Validation report belongs to a different candidate.")
     _validate_revision_reference(candidate, report, revision)
+    _validate_evidence_chronology(candidate, report, revision)
     if validation.candidate_id != candidate.id:
         raise ReviewTransitionError("Validation outcome belongs to a different candidate.")
     if validation.observation_revision_id != (revision.id if revision else None):
@@ -122,10 +143,26 @@ def decide_review(
     reviewer_id = _normalized_actor(reviewer_id, role="reviewer")
     _require_timezone_aware(validation.validated_at, action="Validation")
     _require_timezone_aware(decided_at, action="Final review")
+    if validation.validated_at < report.checked_at:
+        raise ReviewTransitionError(
+            "Validation cannot predate its validation report."
+        )
+    if validation.validated_at < candidate.submitted_at:
+        raise ReviewTransitionError(
+            "Validation cannot predate its observation candidate."
+        )
+    if revision is not None and validation.validated_at < revision.created_at:
+        raise ReviewTransitionError(
+            "Validation cannot predate its observation revision."
+        )
     if decided_at < validation.validated_at:
         raise ReviewTransitionError("Final review cannot predate the validation decision.")
     if validator_id == candidate.submitted_by:
         raise ReviewTransitionError("Maker-checker rule: submitter cannot validate their own record.")
+    if revision is not None and validator_id == revision.created_by:
+        raise ReviewTransitionError(
+            "Maker-checker rule: correction author cannot validate their own revision."
+        )
     if reviewer_id == candidate.submitted_by:
         raise ReviewTransitionError("Maker-checker rule: submitter cannot approve or reject their own record.")
     if revision is not None and reviewer_id == revision.created_by:
