@@ -14,6 +14,7 @@ The roadmap is gated by evidence and review, not by a fixed number of coding pha
 - [ ] Approve initial database model before migrations
 
 ## Phase 2 — Data governance foundation
+- [x] Implement immutable source-artifact metadata and extraction lineage
 - [x] Implement immutable evidence and observation-candidate domain models
 - [x] Require explicit missing-value reasons and preserve reported zero values
 - [x] Add deterministic, versioned validation reports
