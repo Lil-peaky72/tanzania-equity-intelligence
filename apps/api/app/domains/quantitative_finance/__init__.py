@@ -1,5 +1,7 @@
 """Deterministic quantitative finance calculations for TEI."""
 
+from .discounted_cash_flow import DCFResult, calculate_dcf
+
 from .cost_of_capital import (
     CAPMResult,
     WACCResult,
@@ -12,4 +14,6 @@ __all__ = [
     "WACCResult",
     "calculate_capm",
     "calculate_wacc",
+    "DCFResult",
+    "calculate_dcf",
 ]
