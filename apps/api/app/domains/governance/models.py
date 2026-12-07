@@ -11,6 +11,7 @@ from pydantic import (
     ConfigDict,
     Field,
     HttpUrl,
+    field_validator,
     model_validator,
 )
 
@@ -47,6 +48,13 @@ class SourceReference(EvidenceModel):
     locator: Annotated[str, Field(min_length=1, max_length=500)]
     document_sha256: Annotated[str | None, Field(pattern=r"^[a-fA-F0-9]{64}$")] = None
 
+    @field_validator("retrieved_at")
+    @classmethod
+    def retrieved_at_must_be_timezone_aware(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("retrieved_at must include a timezone")
+        return value
+
 
 class ObservationCandidate(EvidenceModel):
     """A sourced, normalised fact awaiting validation/review; not approved data."""
@@ -65,6 +73,13 @@ class ObservationCandidate(EvidenceModel):
     submitted_by: Annotated[str, Field(min_length=1, max_length=200)]
     submitted_at: datetime
     missing_reason: Annotated[str | None, Field(max_length=500)] = None
+
+    @field_validator("submitted_at")
+    @classmethod
+    def submitted_at_must_be_timezone_aware(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("submitted_at must include a timezone")
+        return value
 
     @model_validator(mode="after")
     def validate_period_and_missing_value(self) -> "ObservationCandidate":
@@ -103,6 +118,13 @@ class ReviewDecision(EvidenceModel):
     decided_at: datetime
     reason: Annotated[str | None, Field(max_length=1000)] = None
     validation_report_id: UUID | None = None
+
+    @field_validator("decided_at")
+    @classmethod
+    def decided_at_must_be_timezone_aware(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("decided_at must include a timezone")
+        return value
 
     @model_validator(mode="after")
     def require_reason_for_rejection(self) -> "ReviewDecision":
