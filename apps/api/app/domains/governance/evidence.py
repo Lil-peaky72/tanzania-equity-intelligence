@@ -3,7 +3,7 @@ from enum import StrEnum
 from typing import Annotated
 from uuid import UUID, uuid4
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, HttpUrl, field_validator, model_validator
 
 from .models import EvidenceModel
 
@@ -40,7 +40,7 @@ class EvidenceArtifact(EvidenceModel):
     byte_size: Annotated[int, Field(gt=0)]
     sha256: Annotated[str, Field(pattern=r"^[a-fA-F0-9]{64}$")]
     private_storage_key: Annotated[str, Field(min_length=1, max_length=500)]
-    source_url: str | None = None
+    source_url: HttpUrl | None = None
     published_at: datetime | None = None
     retrieved_at: datetime
     rights_status: SourceRightsStatus = SourceRightsStatus.UNASSESSED
@@ -56,7 +56,7 @@ class EvidenceArtifact(EvidenceModel):
     @field_validator("private_storage_key")
     @classmethod
     def storage_key_must_be_opaque_relative_key(cls, value: str) -> str:
-        if value.startswith(("/", "\\")) or ".." in value.split("/"):
+        if "\\\\" in value or value.startswith("/") or ".." in value.split("/") or "." in value.split("/"):
             raise ValueError("private_storage_key must be a relative opaque storage key")
         return value
 
