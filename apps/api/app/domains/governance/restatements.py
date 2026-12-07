@@ -99,6 +99,8 @@ def select_observation_as_of(
     eligible: list[IssuerRestatement] = []
     seen_ids: set[UUID] = set()
     for item in restatements:
+        if not isinstance(item, IssuerRestatement):
+            raise PointInTimeSelectionError("Restatement history may contain only issuer restatement records")
         if item.id in seen_ids:
             raise PointInTimeSelectionError("Duplicate restatement ID in history")
         seen_ids.add(item.id)

@@ -1,6 +1,5 @@
 from datetime import UTC, date, datetime
 from decimal import Decimal
-from uuid import uuid4
 
 import pytest
 from pydantic import ValidationError
@@ -156,3 +155,11 @@ def test_restatement_requires_a_value_or_missing_reason() -> None:
     item = restatement(original)
     with pytest.raises(ValidationError, match="missing_reason"):
         IssuerRestatement(**{**item.model_dump(), "value": None})
+
+
+def test_history_rejects_non_issuer_restatement_records() -> None:
+    with pytest.raises(PointInTimeSelectionError, match="only issuer restatement"):
+        select_observation_as_of(
+            candidate(), original_approved_at=APPROVED, as_of_date=date(2025, 7, 1),
+            restatements=(object(),),  # type: ignore[arg-type]
+        )
