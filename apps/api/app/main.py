@@ -1,0 +1,33 @@
+from datetime import UTC, datetime
+from typing import Literal
+
+from fastapi import FastAPI
+from pydantic import BaseModel, ConfigDict
+
+
+class HealthResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: Literal["ok"]
+    service: str
+    version: str
+    timestamp: datetime
+
+
+app = FastAPI(
+    title="Tanzania Equity Intelligence API",
+    version="0.1.0",
+    description="Evidence-first API for Tanzanian capital-market research.",
+    docs_url="/docs",
+    redoc_url=None,
+)
+
+
+@app.get("/health", response_model=HealthResponse, tags=["operations"])
+def health() -> HealthResponse:
+    return HealthResponse(
+        status="ok",
+        service="tei-api",
+        version=app.version,
+        timestamp=datetime.now(UTC),
+    )
