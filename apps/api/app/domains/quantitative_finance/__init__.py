@@ -74,3 +74,71 @@ __all__ = [
     "calculate_portfolio_risk",
     "calculate_return_statistics",
 ]
+
+from .portfolio_covariance import (
+    CorrelationMatrixResult,
+    CovarianceAlignment,
+    CovarianceMatrixResult,
+    calculate_correlation_matrix,
+    calculate_covariance_matrix,
+    covariance_matrix_from_values,
+)
+from .portfolio_optimization import (
+    EfficientFrontierResult,
+    MinimumVariancePortfolioResult,
+    calculate_efficient_frontier,
+    calculate_global_minimum_variance_portfolio,
+    calculate_minimum_variance_portfolio,
+)
+from .portfolio_returns import (
+    AssetReturnSeries,
+    DatedPortfolioReturnsResult,
+    PortfolioPeriodReturnResult,
+    ReturnAlignmentPolicy,
+    ReturnObservation,
+    ReturnMeasure,
+    ReturnScalarResult,
+    calculate_annualised_return,
+    calculate_arithmetic_portfolio_return,
+    calculate_cumulative_return,
+    calculate_dated_portfolio_returns,
+    calculate_geometric_mean_return,
+    calculate_weighted_portfolio_return,
+)
+from .portfolio_risk import (
+    PortfolioRiskResult as CovariancePortfolioRiskResult,
+    ReturnRiskStatistics,
+    calculate_portfolio_risk as calculate_covariance_portfolio_risk,
+    calculate_return_risk_statistics,
+)
+
+__all__ += [
+    "AssetReturnSeries",
+    "ReturnObservation",
+    "ReturnAlignmentPolicy",
+    "PortfolioPeriodReturnResult",
+    "DatedPortfolioReturnsResult",
+    "ReturnScalarResult",
+    "ReturnMeasure",
+    "calculate_weighted_portfolio_return",
+    "calculate_arithmetic_portfolio_return",
+    "calculate_dated_portfolio_returns",
+    "calculate_cumulative_return",
+    "calculate_geometric_mean_return",
+    "calculate_annualised_return",
+    "ReturnRiskStatistics",
+    "calculate_return_risk_statistics",
+    "CovarianceAlignment",
+    "CovarianceMatrixResult",
+    "CorrelationMatrixResult",
+    "calculate_covariance_matrix",
+    "calculate_correlation_matrix",
+    "covariance_matrix_from_values",
+    "CovariancePortfolioRiskResult",
+    "calculate_covariance_portfolio_risk",
+    "MinimumVariancePortfolioResult",
+    "EfficientFrontierResult",
+    "calculate_minimum_variance_portfolio",
+    "calculate_global_minimum_variance_portfolio",
+    "calculate_efficient_frontier",
+]
