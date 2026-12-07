@@ -98,6 +98,8 @@ def test_independent_reviewer_can_validate_and_approve() -> None:
         decided_at=NOW,
     )
     assert approved.status is ReviewStatus.APPROVED
+    assert approved.decision is not None
+    assert approved.decision.validation_report_id == report.id
 
 
 def test_rejection_requires_reason() -> None:
@@ -170,3 +172,10 @@ def test_source_timestamps_must_include_timezone() -> None:
 def test_submission_timestamp_must_include_timezone() -> None:
     with pytest.raises(ValidationError, match="submitted_at must include a timezone"):
         make_candidate(submitted_at=datetime(2026, 12, 7, 12, 0))
+
+
+def test_extraction_run_requires_linked_source_artifact() -> None:
+    from uuid import uuid4
+
+    with pytest.raises(ValidationError, match="requires a linked evidence_artifact_id"):
+        make_candidate(extraction_run_id=uuid4())
