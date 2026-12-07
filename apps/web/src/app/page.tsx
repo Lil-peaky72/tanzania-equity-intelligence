@@ -148,9 +148,9 @@ export default function HomePage() {
           </div>
           <div className="topbar-actions">
             <div className="environment-pill"><span /> DEVELOPMENT</div>
-            <button className="icon-button" type="button" aria-label="Search is coming soon" title="Search is coming soon">
+            <span className="icon-button" aria-label="Search is planned" title="Search is planned">
               <Search size={18} />
-            </button>
+            </span>
             <div className="avatar" aria-label="Guest workspace">G</div>
           </div>
         </header>
@@ -216,15 +216,15 @@ export default function HomePage() {
             {modules.map((module) => {
               const Icon = module.icon;
               return (
-                <Link className="module-card" href={module.href} key={module.title}>
+                <article className="module-card" id={module.href.slice(1)} key={module.title}>
                   <div className="module-card-top">
                     <div className="module-icon"><Icon size={19} strokeWidth={1.8} /></div>
                     <span className="module-tag">{module.tag}</span>
                   </div>
                   <h3>{module.title}</h3>
                   <p>{module.description}</p>
-                  <div className="module-link">Open workspace <ArrowUpRight size={15} /></div>
-                </Link>
+                  <div className="module-link">Workspace planned</div>
+                </article>
               );
             })}
           </section>
