@@ -142,3 +142,21 @@ __all__ += [
     "calculate_global_minimum_variance_portfolio",
     "calculate_efficient_frontier",
 ]
+
+from .trading_comparables import (
+    ImpliedSharePriceResult,
+    PeerMultipleSummary,
+    TradingMultiplesResult,
+    calculate_implied_share_price,
+    calculate_peer_median_multiple,
+    calculate_trading_multiples,
+)
+
+__all__ += [
+    "ImpliedSharePriceResult",
+    "PeerMultipleSummary",
+    "TradingMultiplesResult",
+    "calculate_implied_share_price",
+    "calculate_peer_median_multiple",
+    "calculate_trading_multiples",
+]
