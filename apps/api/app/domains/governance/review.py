@@ -47,7 +47,7 @@ def decide_review(
     report: ValidationReport,
     *,
     reviewer_id: str,
-    validated_by: str,
+    validated_by: str | None,
     current_status: ReviewStatus,
     decision: ReviewStatus,
     decided_at: datetime,
@@ -61,6 +61,8 @@ def decide_review(
         raise ReviewTransitionError("Validation report belongs to a different candidate.")
     if report.has_errors and decision is ReviewStatus.APPROVED:
         raise ReviewTransitionError("A candidate with validation errors cannot be approved.")
+    if not validated_by:
+        raise ReviewTransitionError("A recorded validator is required before the final decision.")
     if validated_by == candidate.submitted_by:
         raise ReviewTransitionError("Maker-checker rule: submitter cannot validate their own record.")
     if reviewer_id == candidate.submitted_by:
