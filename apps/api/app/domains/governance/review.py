@@ -42,10 +42,13 @@ def decide_review(
     report: ValidationReport,
     *,
     reviewer_id: str,
+    current_status: ReviewStatus,
     decision: ReviewStatus,
     decided_at: datetime,
     reason: str | None = None,
 ) -> ReviewOutcome:
+    if current_status is not ReviewStatus.VALIDATED:
+        raise ReviewTransitionError("Only validated candidates can receive a final review decision.")
     if decision not in (ReviewStatus.APPROVED, ReviewStatus.REJECTED):
         raise ReviewTransitionError("Final review decision must be approved or rejected.")
     if report.candidate_id != candidate.id:
