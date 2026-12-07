@@ -51,3 +51,12 @@ This version is an asset-level shock engine. It does not estimate factor exposur
 A negative stressed portfolio value is mathematically possible for leveraged exposures; it represents modelled net equity after the specified shocks and is not clipped at zero.
 
 The result is a conditional sensitivity calculation, not a forecast, VaR estimate, expected shortfall estimate, or investment recommendation.
+
+
+## Framework design reference
+
+The design also draws on the Basel Committee's 2018 *Stress testing principles* as a high-level methodology reference. The principles emphasise clear objectives and governance, documented assumptions and limitations, material risk coverage, sufficiently granular data, and communication of results. They also call for scenarios that consider both historical events and hypothetical future events, with severity and plausibility appropriate to the exercise.
+
+This TEI calculation module is not a bank supervisory stress-testing framework and does not claim Basel compliance. The principles inform future product requirements: scenario narratives, risk-coverage checks, review/versioning, and transparent reporting should be added before describing TEI scenarios as a comprehensive stress-testing programme.
+
+Reference: https://www.bis.org/publications/201810-guidelines-stress-testing-principles
