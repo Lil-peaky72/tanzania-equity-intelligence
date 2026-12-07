@@ -1,0 +1,35 @@
+name: Quality foundation
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  documentation:
+    name: Validate project foundation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Verify required project documents
+        shell: bash
+        run: |
+          set -euo pipefail
+          required_files=(
+            "README.md"
+            "CONTRIBUTING.md"
+            "docs/architecture/overview.md"
+            "docs/architecture/repository-structure.md"
+            "docs/governance/data-quality-and-provenance.md"
+            "docs/methodology/financial-calculation-standards.md"
+            "docs/roadmap.md"
+          )
+          for file in "${required_files[@]}"; do
+            test -s "$file" || { echo "Missing or empty required file: $file"; exit 1; }
+          done
+          echo "Project foundation documents are present."
