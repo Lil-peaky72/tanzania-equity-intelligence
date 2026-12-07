@@ -7,8 +7,9 @@ The roadmap is gated by evidence and review, not by a fixed number of coding pha
 - [x] Create private GitHub repository
 - [x] Establish project principles and architecture baseline
 - [x] Document data provenance and financial calculation standards
-- [ ] Review architecture and identify unresolved decisions
-- [ ] Add CI quality gates
+- [x] Review architecture baseline and identify unresolved database decisions
+- [x] Add initial web/API application scaffold and CI quality gates
+- [ ] Validate local web build, lint, API tests and CI on the feature branch
 - [ ] Approve initial database model before migrations
 
 ## Phase 2 — Data governance foundation

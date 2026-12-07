@@ -1,0 +1,18 @@
+{
+  "name": "tanzania-equity-intelligence",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "workspaces": [
+    "apps/web",
+    "packages/contracts"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace @tei/web",
+    "build": "npm run build --workspace @tei/web",
+    "lint": "npm run lint --workspace @tei/web",
+    "typecheck": "npm run typecheck --workspace @tei/web"
+  }
+}
