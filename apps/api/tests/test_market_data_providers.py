@@ -17,6 +17,7 @@ from app.domains.market_data.providers import (
     MarketDataProviderRegistry,
     fetch_authorized_daily_bars,
 )
+from app.domains.market_data.validation import MarketDataInputError
 
 NOW = datetime(2026, 12, 7, 12, 0, tzinfo=timezone.utc)
 
@@ -24,14 +25,15 @@ NOW = datetime(2026, 12, 7, 12, 0, tzinfo=timezone.utc)
 class FakeProvider:
     source_code = "DSE_OFFICIAL"
 
-    def __init__(self, records):
+    def __init__(self, records, response_source_code=None):
         self.records = records
+        self.response_source_code = response_source_code or self.source_code
         self.calls = 0
 
     def fetch_daily_bars(self, query):
         self.calls += 1
         return DailyBarBatch(
-            source_code=self.source_code,
+            source_code=self.response_source_code,
             fetched_at=NOW,
             request_reference="fixture-request-001",
             records=tuple(self.records),
@@ -73,11 +75,18 @@ def make_bar(source, **overrides):
     return EquityDailyBar(**values)
 
 
+def make_query():
+    return DailyBarQuery(
+        instrument_code="TEST",
+        start_date=date(2026, 12, 1),
+        end_date=date(2026, 12, 7),
+    )
+
+
 def test_registry_resolves_only_explicitly_registered_source():
     registry = MarketDataProviderRegistry()
     provider = FakeProvider([])
     registry.register(provider)
-
     assert registry.get("DSE_OFFICIAL") is provider
     assert registry.source_codes == ("DSE_OFFICIAL",)
     with pytest.raises(MarketDataProviderNotFound):
@@ -96,25 +105,16 @@ def test_authorized_fetch_preserves_provider_and_request_provenance():
     provider = FakeProvider([make_bar(source)])
     registry = MarketDataProviderRegistry()
     registry.register(provider)
-
     batch = fetch_authorized_daily_bars(
-        registry,
-        DailyBarQuery(
-            instrument_code="TEST",
-            start_date=date(2026, 12, 1),
-            end_date=date(2026, 12, 7),
-        ),
-        source,
-        use_case="academic_research",
+        registry, make_query(), source, use_case="academic_research"
     )
-
     assert batch.source_code == "DSE_OFFICIAL"
     assert batch.request_reference == "fixture-request-001"
     assert batch.records[0].close_price == Decimal("105")
     assert provider.calls == 1
 
 
-def test_unapproved_source_is_blocked_after_provider_response():
+def test_unapproved_source_is_blocked_before_provider_is_contacted():
     source = make_source(
         rights_status=SourceRightsStatus.UNASSESSED,
         terms_version=None,
@@ -125,20 +125,23 @@ def test_unapproved_source_is_blocked_after_provider_response():
     provider = FakeProvider([make_bar(source)])
     registry = MarketDataProviderRegistry()
     registry.register(provider)
-
-    from app.domains.market_data.validation import MarketDataInputError
-
     with pytest.raises(MarketDataInputError, match="must be assessed and permitted"):
         fetch_authorized_daily_bars(
-            registry,
-            DailyBarQuery(
-                instrument_code="TEST",
-                start_date=date(2026, 12, 1),
-                end_date=date(2026, 12, 7),
-            ),
-            source,
-            use_case="academic_research",
+            registry, make_query(), source, use_case="academic_research"
         )
+    assert provider.calls == 0
+
+
+def test_use_case_must_be_permitted_before_provider_is_contacted():
+    source = make_source()
+    provider = FakeProvider([])
+    registry = MarketDataProviderRegistry()
+    registry.register(provider)
+    with pytest.raises(MarketDataInputError, match="does not include"):
+        fetch_authorized_daily_bars(
+            registry, make_query(), source, use_case="commercial_distribution"
+        )
+    assert provider.calls == 0
 
 
 @pytest.mark.parametrize(
@@ -153,38 +156,22 @@ def test_provider_cannot_return_unrequested_records(changes, message):
     provider = FakeProvider([make_bar(source, **changes)])
     registry = MarketDataProviderRegistry()
     registry.register(provider)
-
     with pytest.raises(ValueError, match=message):
         fetch_authorized_daily_bars(
-            registry,
-            DailyBarQuery(
-                instrument_code="TEST",
-                start_date=date(2026, 12, 1),
-                end_date=date(2026, 12, 7),
-            ),
-            source,
-            use_case="academic_research",
+            registry, make_query(), source, use_case="academic_research"
         )
 
 
-def test_provider_response_must_match_registered_source():
+def test_provider_response_must_match_registered_source_code():
     source = make_source()
-    provider = FakeProvider([make_bar(source)])
-    provider.source_code = "OTHER_SOURCE"
+    provider = FakeProvider([make_bar(source)], response_source_code="OTHER_SOURCE")
     registry = MarketDataProviderRegistry()
     registry.register(provider)
-
-    with pytest.raises(MarketDataProviderNotFound):
+    with pytest.raises(ValueError, match="does not match registered source"):
         fetch_authorized_daily_bars(
-            registry,
-            DailyBarQuery(
-                instrument_code="TEST",
-                start_date=date(2026, 12, 1),
-                end_date=date(2026, 12, 7),
-            ),
-            source,
-            use_case="academic_research",
+            registry, make_query(), source, use_case="academic_research"
         )
+    assert provider.calls == 1
 
 
 def test_batch_rejects_naive_fetch_timestamp():

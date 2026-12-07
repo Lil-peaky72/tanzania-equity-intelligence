@@ -11,7 +11,7 @@ from typing import Protocol, runtime_checkable
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from .models import EquityDailyBar, MarketDataSource
-from .validation import validate_bar_for_analytics
+from .validation import validate_bar_for_analytics, validate_source_for_analytics
 
 
 class DailyBarQuery(BaseModel):
@@ -100,9 +100,10 @@ def fetch_authorized_daily_bars(
 ) -> DailyBarBatch:
     """Fetch from one named provider and enforce source rights/provenance.
 
-    Provider selection is explicit. A provider failure is allowed to propagate;
-    this function intentionally does not retry against another source.
+    Rights are checked before contacting the provider. Provider selection is
+    explicit; failures propagate and never trigger another-source fallback.
     """
+    validate_source_for_analytics(source, use_case=use_case)
     provider = registry.get(source.source_code)
     batch = provider.fetch_daily_bars(query)
 
