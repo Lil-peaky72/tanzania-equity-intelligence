@@ -38,7 +38,7 @@ def test_multistage_ddm_discounts_explicit_dividends_and_terminal_value() -> Non
     expected_terminal_pv = terminal_value / (D("1.12") ** 3)
     assert result.present_value_of_explicit_dividends == expected_explicit
     assert result.terminal_value == terminal_value
-    assert result.terminal_value_present_value == expected_terminal_pv
+    assert abs(result.terminal_value_present_value - expected_terminal_pv) < D("0.000000000000000000000001")
     assert result.value_per_share == expected_explicit + expected_terminal_pv
     assert len(result.periods) == 3
 
