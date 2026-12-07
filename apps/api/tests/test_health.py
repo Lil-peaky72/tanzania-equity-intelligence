@@ -14,4 +14,4 @@ def test_health_returns_service_status() -> None:
     assert payload["status"] == "ok"
     assert payload["service"] == "tei-api"
     assert payload["version"] == "0.1.0"
-    assert payload["timestamp"].endswith("+00:00")
+    assert payload["timestamp"].endswith(("Z", "+00:00"))
