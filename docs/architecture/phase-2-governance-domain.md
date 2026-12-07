@@ -5,7 +5,9 @@
 ## Scope delivered in this phase
 
 The API now has framework-independent governance primitives for:
-- immutable source references and observation candidates;
+- immutable source references, privately retained evidence-artifact metadata, and observation candidates;
+- extraction-run lineage including method, extractor version, actor, timestamps, and output hash;
+- source-rights assessment state, defaulting to `unassessed`;
 - explicit missing-value reasons (missing is never silently converted to zero);
 - deterministic validation reports with versioned rulesets;
 - human approval/rejection decisions with documented rejection reasons;
@@ -18,6 +20,8 @@ The API now has framework-independent governance primitives for:
 A validation pass is not approval. A zero value remains zero and receives an informational review signal; it is never rewritten as null. A missing value requires an explicit reason.
 
 ## Important security boundary
+
+Evidence-artifact metadata records a SHA-256 digest, media type, byte size, and opaque private-storage key. It does not upload or store file bytes. Source URLs are validated as HTTP(S) URLs, and storage keys reject path traversal patterns. Rights default to `unassessed`; this must not be treated as permission to redistribute.
 
 The current maker-checker checks are domain-level safeguards only. They are not a substitute for authenticated identities, server-side authorisation, PostgreSQL constraints, row-level security, or immutable persisted audit events. Do not expose these functions as unauthenticated write endpoints.
 
@@ -38,4 +42,4 @@ Validation rules are deterministic and versioned. They report issues without sil
 
 ## Tests
 
-The domain tests cover immutable candidate records, required provenance, missing-value semantics, reporting-period order, zero-value handling, maker-checker rejection, and approval blockers.
+The domain tests cover immutable candidate records, required provenance, missing-value semantics, reporting-period order, zero-value handling, timezone-aware timestamps, source-artifact integrity metadata, extraction lineage, rights defaults, maker-checker rejection, and approval blockers.
