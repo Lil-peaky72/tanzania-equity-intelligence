@@ -43,7 +43,7 @@ See [Architecture](docs/architecture/overview.md) and [Development Roadmap](docs
 
 ## Development status
 
-**Phase 1 — Foundation:** in progress. Architecture and governance are documented before application implementation. No production data has been loaded and no database schema has been migrated yet.
+**Phase 1 — Foundation:** application scaffold is implemented on `feat/phase-1-application-foundation`. The dashboard, Next.js web app, FastAPI health endpoint, shared TypeScript contracts and initial CI checks are in place. Local verification and review are pending. No production data has been loaded and no database schema has been migrated.
 
 ## Data sources
 
