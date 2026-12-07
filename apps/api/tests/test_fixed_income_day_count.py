@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 
 import pytest
@@ -42,6 +42,14 @@ def test_actual_actual_isda_full_leap_year() -> None:
     assert result == D(1)
 
 
+def test_actual_actual_isda_handles_last_supported_calendar_year() -> None:
+    result = year_fraction(
+        date(9999, 1, 1), date(9999, 12, 31),
+        DayCountConvention.ACTUAL_ACTUAL_ISDA,
+    )
+    assert result == D(364) / D(365)
+
+
 @pytest.mark.parametrize(
     "start, end, expected_days",
     [
@@ -77,6 +85,14 @@ def test_reversed_dates_are_rejected() -> None:
         )
 
 
+def test_timestamp_inputs_are_rejected() -> None:
+    with pytest.raises(CalculationInputError, match="not timestamps"):
+        year_fraction(
+            datetime(2025, 1, 1), date(2025, 2, 1),
+            DayCountConvention.ACTUAL_360,
+        )
+
+
 def test_accrued_interest_actual_365_fixed() -> None:
     result = calculate_accrued_interest(
         face_value=D("100000"),
@@ -90,7 +106,7 @@ def test_accrued_interest_actual_365_fixed() -> None:
     assert result.accrued_interest == D("100000") * D("0.12") * D(90) / D(365)
 
 
-def test_accrued_interest_is_zero_on_coupon_date() -> None:
+def test_accrued_interest_is_zero_on_previous_coupon_date() -> None:
     result = calculate_accrued_interest(
         face_value=D("1000"),
         annual_coupon_rate=D("0.10"),
@@ -100,6 +116,18 @@ def test_accrued_interest_is_zero_on_coupon_date() -> None:
         convention=DayCountConvention.ACTUAL_360,
     )
     assert result.accrued_interest == D("0")
+
+
+def test_settlement_on_next_coupon_date_is_rejected() -> None:
+    with pytest.raises(CalculationInputError, match="earlier than the next coupon"):
+        calculate_accrued_interest(
+            face_value=D("1000"),
+            annual_coupon_rate=D("0.10"),
+            previous_coupon_date=date(2025, 1, 1),
+            settlement_date=date(2025, 7, 1),
+            next_coupon_date=date(2025, 7, 1),
+            convention=DayCountConvention.ACTUAL_360,
+        )
 
 
 @pytest.mark.parametrize(

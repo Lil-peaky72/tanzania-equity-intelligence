@@ -1,11 +1,12 @@
 """Fixed-income day-count and coupon-accrual calculations.
 
 Amounts are expressed in the bond's currency. Rates are annual Decimal
-fractions. Dates are calendar dates, with settlement strictly inside the
-supplied coupon period. No coupon schedule or market convention is inferred.
+fractions. Dates are calendar dates. Settlement may equal the previous coupon
+date but must be earlier than the next coupon date. No coupon schedule or
+market convention is inferred.
 """
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from enum import Enum
 
@@ -95,6 +96,10 @@ def calculate_accrued_interest(
 
     _validate_dates(previous_coupon_date, settlement_date)
     _validate_dates(settlement_date, next_coupon_date)
+    if settlement_date >= next_coupon_date:
+        raise CalculationInputError(
+            "Settlement date must be earlier than the next coupon date."
+        )
     if face <= 0:
         raise CalculationInputError("Face value must be greater than zero.")
     if coupon_rate < 0:
@@ -136,10 +141,13 @@ def calculate_dirty_price(
 
 
 def _validate_dates(start_date: date, end_date: date) -> None:
-    if not isinstance(start_date, date) or isinstance(start_date, type(None)):
-        raise CalculationInputError("Dates must be datetime.date values.")
-    if not isinstance(end_date, date) or isinstance(end_date, type(None)):
-        raise CalculationInputError("Dates must be datetime.date values.")
+    if (
+        not isinstance(start_date, date)
+        or isinstance(start_date, datetime)
+        or not isinstance(end_date, date)
+        or isinstance(end_date, datetime)
+    ):
+        raise CalculationInputError("Dates must be datetime.date values, not timestamps.")
     if end_date < start_date:
         raise CalculationInputError("End date cannot be earlier than start date.")
 
@@ -148,8 +156,11 @@ def _actual_actual_isda(start_date: date, end_date: date) -> Decimal:
     total = Decimal("0")
     cursor = start_date
     while cursor < end_date:
-        year_end = date(cursor.year + 1, 1, 1)
-        segment_end = min(end_date, year_end)
+        segment_end = (
+            end_date
+            if cursor.year == end_date.year
+            else date(cursor.year + 1, 1, 1)
+        )
         denominator = Decimal("366" if _is_leap_year(cursor.year) else "365")
         total += Decimal((segment_end - cursor).days) / denominator
         cursor = segment_end
