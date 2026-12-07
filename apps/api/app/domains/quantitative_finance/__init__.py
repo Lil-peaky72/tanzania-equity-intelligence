@@ -6,7 +6,13 @@ from .dividend_discount import (
     calculate_gordon_growth_ddm,
     calculate_multistage_ddm,
 )
-
+from .valuation_analysis import (
+    DCFScenario,
+    DCFScenarioResult,
+    DCFValuationSensitivity,
+    calculate_dcf_scenarios,
+    calculate_dcf_sensitivity,
+)
 from .cost_of_capital import (
     CAPMResult,
     WACCResult,
@@ -24,4 +30,9 @@ __all__ = [
     "DDMResult",
     "calculate_gordon_growth_ddm",
     "calculate_multistage_ddm",
+    "DCFScenario",
+    "DCFScenarioResult",
+    "DCFValuationSensitivity",
+    "calculate_dcf_scenarios",
+    "calculate_dcf_sensitivity",
 ]
