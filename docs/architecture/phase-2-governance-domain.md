@@ -7,6 +7,7 @@
 The API now has framework-independent governance primitives for:
 - immutable source references, privately retained evidence-artifact metadata, and observation candidates;
 - extraction-run lineage including method, extractor version, actor, timestamps, and output hash;
+- candidate-to-artifact and candidate-to-extraction references, plus review decisions linked to the exact validation report;
 - source-rights assessment state, defaulting to `unassessed`;
 - explicit missing-value reasons (missing is never silently converted to zero);
 - deterministic validation reports with versioned rulesets;
