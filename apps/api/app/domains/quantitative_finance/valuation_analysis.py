@@ -7,7 +7,7 @@ date; rates are annual Decimal fractions.
 """
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Sequence
+from typing import Callable, Sequence
 
 from .cost_of_capital import CalculationInputError, _finite_decimal
 from .discounted_cash_flow import DCFResult, calculate_dcf
@@ -197,6 +197,10 @@ def calculate_ddm_scenarios(
     seen_names: set[str] = set()
     results: list[DDMScenarioResult] = []
     for index, scenario in enumerate(scenarios):
+        if not isinstance(scenario, (GordonDDMScenario, MultistageDDMScenario)):
+            raise CalculationInputError(
+                f"scenarios[{index}] must be a supported DDM scenario."
+            )
         name = _validated_scenario_name(scenario.name, index, seen_names)
         if isinstance(scenario, GordonDDMScenario):
             valuation = calculate_gordon_growth_ddm(
@@ -204,15 +208,11 @@ def calculate_ddm_scenarios(
                 cost_of_equity=scenario.cost_of_equity,
                 perpetual_growth_rate=scenario.perpetual_growth_rate,
             )
-        elif isinstance(scenario, MultistageDDMScenario):
+        else:
             valuation = calculate_multistage_ddm(
                 forecast_dividends_per_share=scenario.forecast_dividends_per_share,
                 cost_of_equity=scenario.cost_of_equity,
                 terminal_growth_rate=scenario.terminal_growth_rate,
-            )
-        else:
-            raise CalculationInputError(
-                f"scenarios[{index}] must be a supported DDM scenario."
             )
         results.append(DDMScenarioResult(name=name, valuation=valuation))
     return tuple(results)
@@ -222,7 +222,7 @@ def _calculate_ddm_sensitivity(
     *,
     cost_of_equity_values: Sequence[Decimal],
     growth_rates: Sequence[Decimal],
-    calculator,
+    calculator: Callable[[Decimal, Decimal], DDMResult],
 ) -> DDMValuationSensitivity:
     ke_axis = _validated_axis("cost_of_equity_values", cost_of_equity_values)
     growth_axis = _validated_axis("growth_rates", growth_rates)
