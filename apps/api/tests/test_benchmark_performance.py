@@ -10,22 +10,6 @@ from app.domains.quantitative_finance.benchmark_performance import (
 D = Decimal
 
 
-def test_benchmark_performance_matches_independent_hand_calculation() -> None:
-    result = calculate_benchmark_performance(
-        asset_returns=(D("0.02"), D("0.04"), D("0.06"), D("0.08")),
-        benchmark_returns=(D("0.01"), D("0.03"), D("0.05"), D("0.07")),
-        risk_free_rate_per_period=D("0.01"),
-        periods_per_year=4,
-    )
-    assert result.asset_arithmetic_mean == D("0.05")
-    assert result.benchmark_arithmetic_mean == D("0.04")
-    assert result.beta == D("1")
-    assert result.jensen_alpha_per_period == D("0.01")
-    assert result.tracking_error_annualized == D("0")
-    # Identical active return is a constant series, so IR is undefined.
-    # This test is replaced by a varying-active-return sample below.
-
-
 def test_ratios_and_tracking_error_for_varying_active_returns() -> None:
     result = calculate_benchmark_performance(
         asset_returns=(D("0.02"), D("0.05"), D("0.04"), D("0.09")),
