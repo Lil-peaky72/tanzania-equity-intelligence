@@ -15,6 +15,12 @@ class SourceRightsStatus(StrEnum):
     PROHIBITED = "prohibited"
 
 
+class SourceVerificationStatus(StrEnum):
+    PENDING = "pending"
+    VERIFIED = "verified"
+    REJECTED = "rejected"
+
+
 class ExtractionMethod(StrEnum):
     MANUAL = "manual"
     PDF_TEXT = "pdf_text"
@@ -59,6 +65,12 @@ class EvidenceArtifact(EvidenceModel):
         if chr(92) in value or value.startswith("/") or ".." in value.split("/") or "." in value.split("/"):
             raise ValueError("private_storage_key must be a relative opaque storage key")
         return value
+
+    @model_validator(mode="after")
+    def publication_must_not_follow_retrieval(self) -> "EvidenceArtifact":
+        if self.published_at is not None and self.published_at > self.retrieved_at:
+            raise ValueError("published_at cannot follow retrieved_at")
+        return self
 
 
 class ExtractionRun(EvidenceModel):

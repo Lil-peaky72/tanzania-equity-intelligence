@@ -56,6 +56,12 @@ class SourceReference(EvidenceModel):
             raise ValueError("retrieved_at must include a timezone")
         return value
 
+    @model_validator(mode="after")
+    def publication_must_not_follow_retrieval(self) -> "SourceReference":
+        if self.publication_date is not None and self.publication_date > self.retrieved_at.date():
+            raise ValueError("publication_date cannot follow the retrieval date")
+        return self
+
 
 class ObservationCandidate(EvidenceModel):
     """A sourced, normalised fact awaiting validation/review; not approved data."""

@@ -1,5 +1,7 @@
 """Use-rights and provenance gates for normalized market observations."""
 
+from uuid import UUID
+
 from app.domains.governance.evidence import SourceRightsStatus
 
 from .models import EquityDailyBar, MarketDataSource
@@ -7,6 +9,28 @@ from .models import EquityDailyBar, MarketDataSource
 
 class MarketDataInputError(ValueError):
     """Raised when market data cannot safely enter an analytical workflow."""
+
+
+def validate_source_for_analytics(
+    source: MarketDataSource,
+    *,
+    use_case: str,
+    expected_source_id: UUID | None = None,
+) -> None:
+    """Require an exact registered source and explicit permission for a use case."""
+    requested_use = use_case.strip()
+    if not requested_use:
+        raise MarketDataInputError("An explicit market-data use case is required.")
+    if expected_source_id is not None and source.id != expected_source_id:
+        raise MarketDataInputError("Evidence references a different registered source.")
+    if source.rights_status is not SourceRightsStatus.PERMITTED:
+        raise MarketDataInputError(
+            "Market data source rights must be assessed and permitted before analytics."
+        )
+    if requested_use not in source.permitted_uses:
+        raise MarketDataInputError(
+            f"Source permission does not include the requested use case: {requested_use}."
+        )
 
 
 def validate_bar_for_analytics(
@@ -21,16 +45,8 @@ def validate_bar_for_analytics(
     completeness, corporate-action treatment, and independent reconciliation
     remain separate review responsibilities.
     """
-    requested_use = use_case.strip()
-    if not requested_use:
-        raise MarketDataInputError("An explicit market-data use case is required.")
-    if bar.source_id != source.id:
-        raise MarketDataInputError("Market bar references a different registered source.")
-    if source.rights_status is not SourceRightsStatus.PERMITTED:
-        raise MarketDataInputError(
-            "Market data source rights must be assessed and permitted before analytics."
-        )
-    if requested_use not in source.permitted_uses:
-        raise MarketDataInputError(
-            f"Source permission does not include the requested use case: {requested_use}."
-        )
+    validate_source_for_analytics(
+        source,
+        use_case=use_case,
+        expected_source_id=bar.source_id,
+    )

@@ -1,23 +1,43 @@
 """Explicit exchange-calendar contracts and deterministic session queries."""
 
 from .models import (
+    CalendarBoundaryError,
+    CalendarCoverageError,
     CalendarDateRangeError,
+    CalendarEligibilityError,
+    CalendarLookupResult,
+    CalendarLookupStatus,
     CalendarSession,
+    CalendarUnavailableError,
+    SessionBreak,
+    SessionInterruption,
     SpecialSession,
     TradingCalendar,
     TradingSessionRule,
     get_trading_session,
     is_trading_day,
+    lookup_trading_session,
+    require_calendar_eligible,
     trading_sessions_between,
 )
 
 __all__ = [
+    "CalendarBoundaryError",
+    "CalendarCoverageError",
     "CalendarDateRangeError",
+    "CalendarEligibilityError",
+    "CalendarLookupResult",
+    "CalendarLookupStatus",
     "CalendarSession",
+    "CalendarUnavailableError",
+    "SessionBreak",
+    "SessionInterruption",
     "SpecialSession",
     "TradingCalendar",
     "TradingSessionRule",
     "get_trading_session",
     "is_trading_day",
+    "lookup_trading_session",
+    "require_calendar_eligible",
     "trading_sessions_between",
 ]

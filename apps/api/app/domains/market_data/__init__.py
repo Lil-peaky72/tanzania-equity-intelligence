@@ -1,7 +1,11 @@
 """Normalized market-data domain contracts and validation."""
 
 from .models import EquityDailyBar, MarketDataSource, PriceAdjustmentBasis
-from .validation import MarketDataInputError, validate_bar_for_analytics
+from .validation import (
+    MarketDataInputError,
+    validate_bar_for_analytics,
+    validate_source_for_analytics,
+)
 
 __all__ = [
     "EquityDailyBar",
@@ -9,4 +13,5 @@ __all__ = [
     "PriceAdjustmentBasis",
     "MarketDataInputError",
     "validate_bar_for_analytics",
+    "validate_source_for_analytics",
 ]
