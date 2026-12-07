@@ -18,6 +18,7 @@ class ReviewTransitionError(ValueError):
 class ReviewOutcome:
     candidate_id: UUID
     status: ReviewStatus
+    validated_by: str | None = None
     decision: ReviewDecision | None = None
 
 
@@ -34,7 +35,11 @@ def submit_for_review(
         raise ReviewTransitionError("Candidates with validation errors cannot enter human approval.")
     if actor_id == candidate.submitted_by:
         raise ReviewTransitionError("The submitter cannot validate their own observation.")
-    return ReviewOutcome(candidate_id=candidate.id, status=ReviewStatus.VALIDATED)
+    return ReviewOutcome(
+        candidate_id=candidate.id,
+        status=ReviewStatus.VALIDATED,
+        validated_by=actor_id,
+    )
 
 
 def decide_review(
@@ -42,6 +47,7 @@ def decide_review(
     report: ValidationReport,
     *,
     reviewer_id: str,
+    validated_by: str,
     current_status: ReviewStatus,
     decision: ReviewStatus,
     decided_at: datetime,
@@ -55,8 +61,12 @@ def decide_review(
         raise ReviewTransitionError("Validation report belongs to a different candidate.")
     if report.has_errors and decision is ReviewStatus.APPROVED:
         raise ReviewTransitionError("A candidate with validation errors cannot be approved.")
+    if validated_by == candidate.submitted_by:
+        raise ReviewTransitionError("Maker-checker rule: submitter cannot validate their own record.")
     if reviewer_id == candidate.submitted_by:
         raise ReviewTransitionError("Maker-checker rule: submitter cannot approve or reject their own record.")
+    if reviewer_id == validated_by:
+        raise ReviewTransitionError("Maker-checker rule: validator cannot make the final decision.")
     if decision is ReviewStatus.REJECTED and not reason:
         raise ReviewTransitionError("A rejection requires a documented reason.")
 
