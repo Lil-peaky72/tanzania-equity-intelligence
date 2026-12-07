@@ -1,0 +1,38 @@
+"""Deterministic quantitative finance calculations for TEI."""
+
+from .discounted_cash_flow import DCFResult, calculate_dcf
+from .dividend_discount import (
+    DDMResult,
+    calculate_gordon_growth_ddm,
+    calculate_multistage_ddm,
+)
+from .valuation_analysis import (
+    DCFScenario,
+    DCFScenarioResult,
+    DCFValuationSensitivity,
+    calculate_dcf_scenarios,
+    calculate_dcf_sensitivity,
+)
+from .cost_of_capital import (
+    CAPMResult,
+    WACCResult,
+    calculate_capm,
+    calculate_wacc,
+)
+
+__all__ = [
+    "CAPMResult",
+    "WACCResult",
+    "calculate_capm",
+    "calculate_wacc",
+    "DCFResult",
+    "calculate_dcf",
+    "DDMResult",
+    "calculate_gordon_growth_ddm",
+    "calculate_multistage_ddm",
+    "DCFScenario",
+    "DCFScenarioResult",
+    "DCFValuationSensitivity",
+    "calculate_dcf_scenarios",
+    "calculate_dcf_sensitivity",
+]
