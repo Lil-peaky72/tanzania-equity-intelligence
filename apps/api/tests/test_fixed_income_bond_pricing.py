@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 
 import pytest
@@ -106,6 +106,7 @@ def test_price_decreases_as_yield_increases():
             BondCashFlow(date(2025, 7, 1), D("10")),
             BondCashFlow(date(2025, 7, 1), D("100")),
         ),
+        (BondCashFlow(datetime(2025, 7, 1), D("100")),),
     ],
 )
 def test_invalid_cash_flow_schedules_are_rejected(flows):
