@@ -14,7 +14,7 @@ This document records external open-source projects to inspect for TEI's user ex
 
 | Project | What TEI should study | Initial decision | Main caution |
 |---|---|---|---|
-| [ReUI](https://github.com/MagnanGG/reui-app) | Data grids, filters, date selectors, autocomplete, alerts, forms, stepper and dashboard composition | Primary component-pattern reference | Inspect the exact upstream license and file-level notices before copying. The repository describes MIT licensing and copy-and-own components. Avoid importing the entire registry. |
+| [ReUI](https://github.com/keenthemes/reui) | Data grids, filters, date selectors, autocomplete, alerts, forms, stepper and dashboard composition | Primary component-pattern reference | Inspect the exact upstream license and file-level notices before copying. The repository describes MIT licensing and copy-and-own components. Avoid importing the entire registry. |
 | [OpenTerminal](https://github.com/ErTasselli/OpenTerminal) | Finance-terminal information density, workspace widgets, command palette, chart interactions, quote panels, screener and keyboard shortcuts | Primary finance UX reference | Its README describes US-market endpoints, including public/reverse-engineered providers. Do not reuse those providers as TEI data sources. Rebuild against verified DSE/BoT data contracts. |
 | [Portfolio Analytics](https://github.com/EAlmazanG/portfolio-analytics) | Preview-before-apply spreadsheet ingestion, validation feedback, normalized analytics, reproducible app structure | Primary ingestion-workflow reference | Its portfolio domain and sample data are not TEI's market data. Adapt the interaction pattern, not its assumptions or records. |
 
@@ -70,7 +70,7 @@ Before adapting a component:
 
 ## Sources
 
-- ReUI: https://github.com/MagnanGG/reui-app
+- ReUI: https://github.com/keenthemes/reui
 - OpenTerminal: https://github.com/ErTasselli/OpenTerminal
 - Portfolio Analytics: https://github.com/EAlmazanG/portfolio-analytics
 
