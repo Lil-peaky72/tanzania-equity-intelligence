@@ -8,6 +8,12 @@ from .bond_pricing import (
     calculate_bond_price,
     solve_yield_to_maturity,
 )
+from .credit_spread_risk import (
+    CreditSpreadRiskResult,
+    CreditSpreadScenario,
+    CreditSpreadScenarioResult,
+    calculate_credit_spread_risk,
+)
 from .day_count import (
     AccruedInterestResult,
     DayCountConvention,
@@ -23,6 +29,9 @@ __all__ = [
     "BondCashFlow",
     "BondPriceResult",
     "BondRiskMeasuresResult",
+    "CreditSpreadRiskResult",
+    "CreditSpreadScenario",
+    "CreditSpreadScenarioResult",
     "DayCountConvention",
     "DiscountedCashFlow",
     "DirtyPriceResult",
@@ -30,6 +39,7 @@ __all__ = [
     "calculate_accrued_interest",
     "calculate_bond_price",
     "calculate_bond_risk_measures",
+    "calculate_credit_spread_risk",
     "calculate_dirty_price",
     "solve_yield_to_maturity",
     "year_fraction",
