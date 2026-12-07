@@ -1,4 +1,4 @@
-"""Deterministic DCF sensitivity and scenario analysis.
+"""Deterministic DCF and DDM sensitivity and scenario analysis.
 
 This module evaluates explicitly supplied assumptions. It does not assign
 scenario probabilities, forecast inputs, retrieve market data, or recommend
@@ -11,20 +11,31 @@ from typing import Sequence
 
 from .cost_of_capital import CalculationInputError, _finite_decimal
 from .discounted_cash_flow import DCFResult, calculate_dcf
+from .dividend_discount import (
+    DDMResult,
+    calculate_gordon_growth_ddm,
+    calculate_multistage_ddm,
+)
 
 METHOD_VERSION = "1.0.0"
 
 
 @dataclass(frozen=True, slots=True)
 class DCFValuationSensitivity:
-    """A two-dimensional per-share value grid.
-
-    Each row corresponds to one terminal growth rate; values within that row
-    correspond positionally to wacc_values.
-    """
+    """Two-dimensional DCF value/share grid; rows are growth, columns WACC."""
 
     wacc_values: tuple[Decimal, ...]
     terminal_growth_rates: tuple[Decimal, ...]
+    values_per_share: tuple[tuple[Decimal, ...], ...]
+    method_version: str = METHOD_VERSION
+
+
+@dataclass(frozen=True, slots=True)
+class DDMValuationSensitivity:
+    """Two-dimensional DDM value/share grid; rows are growth, columns Ke."""
+
+    cost_of_equity_values: tuple[Decimal, ...]
+    growth_rates: tuple[Decimal, ...]
     values_per_share: tuple[tuple[Decimal, ...], ...]
     method_version: str = METHOD_VERSION
 
@@ -49,6 +60,32 @@ class DCFScenarioResult:
     valuation: DCFResult
 
 
+@dataclass(frozen=True, slots=True)
+class GordonDDMScenario:
+    """One explicitly specified constant-growth dividend valuation."""
+
+    name: str
+    next_dividend_per_share: Decimal
+    cost_of_equity: Decimal
+    perpetual_growth_rate: Decimal
+
+
+@dataclass(frozen=True, slots=True)
+class MultistageDDMScenario:
+    """One explicitly specified multi-stage dividend valuation."""
+
+    name: str
+    forecast_dividends_per_share: tuple[Decimal, ...]
+    cost_of_equity: Decimal
+    terminal_growth_rate: Decimal
+
+
+@dataclass(frozen=True, slots=True)
+class DDMScenarioResult:
+    name: str
+    valuation: DDMResult
+
+
 def calculate_dcf_sensitivity(
     *,
     forecast_free_cash_flows: Sequence[Decimal],
@@ -61,14 +98,11 @@ def calculate_dcf_sensitivity(
 ) -> DCFValuationSensitivity:
     """Calculate DCF value/share for every supplied WACC-growth pair.
 
-    Input axis order is preserved. Every cell is a complete DCF calculation;
-    an invalid pair raises CalculationInputError rather than being hidden or
-    represented as zero. Duplicate axis values are rejected to avoid
-    ambiguous presentation.
+    Invalid pairs raise CalculationInputError; they are never hidden,
+    interpolated, or represented as zero.
     """
     wacc_axis = _validated_axis("wacc_values", wacc_values)
     growth_axis = _validated_axis("terminal_growth_rates", terminal_growth_rates)
-
     rows: list[tuple[Decimal, ...]] = []
     for growth in growth_axis:
         row: list[Decimal] = []
@@ -84,7 +118,6 @@ def calculate_dcf_sensitivity(
             )
             row.append(result.value_per_share)
         rows.append(tuple(row))
-
     return DCFValuationSensitivity(
         wacc_values=wacc_axis,
         terminal_growth_rates=growth_axis,
@@ -92,17 +125,48 @@ def calculate_dcf_sensitivity(
     )
 
 
+def calculate_gordon_growth_ddm_sensitivity(
+    *,
+    next_dividend_per_share: Decimal,
+    cost_of_equity_values: Sequence[Decimal],
+    growth_rates: Sequence[Decimal],
+) -> DDMValuationSensitivity:
+    """Calculate Gordon-growth DDM value/share over supplied Ke and g axes."""
+    return _calculate_ddm_sensitivity(
+        cost_of_equity_values=cost_of_equity_values,
+        growth_rates=growth_rates,
+        calculator=lambda ke, growth: calculate_gordon_growth_ddm(
+            next_dividend_per_share=next_dividend_per_share,
+            cost_of_equity=ke,
+            perpetual_growth_rate=growth,
+        ),
+    )
+
+
+def calculate_multistage_ddm_sensitivity(
+    *,
+    forecast_dividends_per_share: Sequence[Decimal],
+    cost_of_equity_values: Sequence[Decimal],
+    growth_rates: Sequence[Decimal],
+) -> DDMValuationSensitivity:
+    """Calculate multi-stage DDM value/share over supplied Ke and g axes."""
+    return _calculate_ddm_sensitivity(
+        cost_of_equity_values=cost_of_equity_values,
+        growth_rates=growth_rates,
+        calculator=lambda ke, growth: calculate_multistage_ddm(
+            forecast_dividends_per_share=forecast_dividends_per_share,
+            cost_of_equity=ke,
+            terminal_growth_rate=growth,
+        ),
+    )
+
+
 def calculate_dcf_scenarios(
     scenarios: Sequence[DCFScenario],
 ) -> tuple[DCFScenarioResult, ...]:
-    """Evaluate named, explicit DCF scenarios in caller-supplied order.
-
-    Names must be non-empty and unique without regard to case or surrounding
-    whitespace. Scenario outputs are not probability-weighted.
-    """
+    """Evaluate named, explicit DCF scenarios in caller-supplied order."""
     if not scenarios:
         raise CalculationInputError("At least one DCF scenario is required.")
-
     seen_names: set[str] = set()
     results: list[DCFScenarioResult] = []
     for index, scenario in enumerate(scenarios):
@@ -110,15 +174,7 @@ def calculate_dcf_scenarios(
             raise CalculationInputError(
                 f"scenarios[{index}] must be supplied as DCFScenario."
             )
-        if not isinstance(scenario.name, str) or not scenario.name.strip():
-            raise CalculationInputError(
-                f"scenarios[{index}].name must be a non-empty string."
-            )
-        normalized_name = scenario.name.strip().casefold()
-        if normalized_name in seen_names:
-            raise CalculationInputError("Scenario names must be unique.")
-        seen_names.add(normalized_name)
-
+        name = _validated_scenario_name(scenario.name, index, seen_names)
         valuation = calculate_dcf(
             forecast_free_cash_flows=scenario.forecast_free_cash_flows,
             wacc=scenario.wacc,
@@ -128,11 +184,74 @@ def calculate_dcf_scenarios(
             other_claims=scenario.other_claims,
             non_operating_assets=scenario.non_operating_assets,
         )
-        results.append(
-            DCFScenarioResult(name=scenario.name.strip(), valuation=valuation)
-        )
-
+        results.append(DCFScenarioResult(name=name, valuation=valuation))
     return tuple(results)
+
+
+def calculate_ddm_scenarios(
+    scenarios: Sequence[GordonDDMScenario | MultistageDDMScenario],
+) -> tuple[DDMScenarioResult, ...]:
+    """Evaluate Gordon and multi-stage DDM scenarios without probabilities."""
+    if not scenarios:
+        raise CalculationInputError("At least one DDM scenario is required.")
+    seen_names: set[str] = set()
+    results: list[DDMScenarioResult] = []
+    for index, scenario in enumerate(scenarios):
+        name = _validated_scenario_name(scenario.name, index, seen_names)
+        if isinstance(scenario, GordonDDMScenario):
+            valuation = calculate_gordon_growth_ddm(
+                next_dividend_per_share=scenario.next_dividend_per_share,
+                cost_of_equity=scenario.cost_of_equity,
+                perpetual_growth_rate=scenario.perpetual_growth_rate,
+            )
+        elif isinstance(scenario, MultistageDDMScenario):
+            valuation = calculate_multistage_ddm(
+                forecast_dividends_per_share=scenario.forecast_dividends_per_share,
+                cost_of_equity=scenario.cost_of_equity,
+                terminal_growth_rate=scenario.terminal_growth_rate,
+            )
+        else:
+            raise CalculationInputError(
+                f"scenarios[{index}] must be a supported DDM scenario."
+            )
+        results.append(DDMScenarioResult(name=name, valuation=valuation))
+    return tuple(results)
+
+
+def _calculate_ddm_sensitivity(
+    *,
+    cost_of_equity_values: Sequence[Decimal],
+    growth_rates: Sequence[Decimal],
+    calculator,
+) -> DDMValuationSensitivity:
+    ke_axis = _validated_axis("cost_of_equity_values", cost_of_equity_values)
+    growth_axis = _validated_axis("growth_rates", growth_rates)
+    rows: list[tuple[Decimal, ...]] = []
+    for growth in growth_axis:
+        row: list[Decimal] = []
+        for ke in ke_axis:
+            row.append(calculator(ke, growth).value_per_share)
+        rows.append(tuple(row))
+    return DDMValuationSensitivity(
+        cost_of_equity_values=ke_axis,
+        growth_rates=growth_axis,
+        values_per_share=tuple(rows),
+    )
+
+
+def _validated_scenario_name(
+    value: str, index: int, seen_names: set[str]
+) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise CalculationInputError(
+            f"scenarios[{index}].name must be a non-empty string."
+        )
+    name = value.strip()
+    normalized = name.casefold()
+    if normalized in seen_names:
+        raise CalculationInputError("Scenario names must be unique.")
+    seen_names.add(normalized)
+    return name
 
 
 def _validated_axis(name: str, values: Sequence[Decimal]) -> tuple[Decimal, ...]:
