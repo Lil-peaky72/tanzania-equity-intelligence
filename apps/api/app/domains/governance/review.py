@@ -66,5 +66,6 @@ def decide_review(
         actor_id=reviewer_id,
         decided_at=decided_at,
         reason=reason,
+        validation_report_id=report.id,
     )
     return ReviewOutcome(candidate_id=candidate.id, status=decision, decision=result)
