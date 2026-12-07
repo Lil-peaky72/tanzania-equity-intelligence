@@ -56,7 +56,7 @@ class EvidenceArtifact(EvidenceModel):
     @field_validator("private_storage_key")
     @classmethod
     def storage_key_must_be_opaque_relative_key(cls, value: str) -> str:
-        if "\\\\" in value or value.startswith("/") or ".." in value.split("/") or "." in value.split("/"):
+        if chr(92) in value or value.startswith("/") or ".." in value.split("/") or "." in value.split("/"):
             raise ValueError("private_storage_key must be a relative opaque storage key")
         return value
 
