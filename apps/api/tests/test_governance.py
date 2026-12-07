@@ -137,6 +137,7 @@ def test_error_level_validation_issue_blocks_approval() -> None:
             candidate,
             report,
             reviewer_id="reviewer-02",
+            current_status=ReviewStatus.VALIDATED,
             decision=ReviewStatus.APPROVED,
             decided_at=NOW,
         )
