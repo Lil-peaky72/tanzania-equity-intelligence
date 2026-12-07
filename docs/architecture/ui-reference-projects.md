@@ -14,9 +14,9 @@ This document records external open-source projects to inspect for TEI's user ex
 
 | Project | What TEI should study | Initial decision | Main caution |
 |---|---|---|---|
-| [ReUI](https://github.com/keenthemes/reui) | Data grids, filters, date selectors, autocomplete, alerts, forms, stepper and dashboard composition | Primary component-pattern reference | Inspect the exact upstream license and file-level notices before copying. The repository describes MIT licensing and copy-and-own components. Avoid importing the entire registry. |
+| [ReUI](https://github.com/keenthemes/reui) | Data grids, filters, date selectors, autocomplete, alerts, forms, stepper and dashboard composition | Primary component-pattern reference; use sparse checkout | MIT confirmed in LICENSE.md (Keenthemes Inc., 2025). Repository tree is large (9,265 entries at inspection); do not pull the full showcase app unnecessarily. |
 | [OpenTerminal](https://github.com/ErTasselli/OpenTerminal) | Finance-terminal information density, workspace widgets, command palette, chart interactions, quote panels, screener and keyboard shortcuts | Primary finance UX reference | Its README describes US-market endpoints, including public/reverse-engineered providers. Do not reuse those providers as TEI data sources. Rebuild against verified DSE/BoT data contracts. |
-| [Portfolio Analytics](https://github.com/EAlmazanG/portfolio-analytics) | Preview-before-apply spreadsheet ingestion, validation feedback, normalized analytics, reproducible app structure | Primary ingestion-workflow reference | Its portfolio domain and sample data are not TEI's market data. Adapt the interaction pattern, not its assumptions or records. |
+| [Portfolio Analytics](https://github.com/EAlmazanG/portfolio-analytics) | Preview-before-apply spreadsheet ingestion, validation feedback, normalized analytics, reproducible app structure | Primary ingestion-workflow reference; full shallow clone suitable | MIT confirmed. Small repo (906 KB reported). Local single-user demo only: no authentication, authorization or tenant isolation. Adapt the workflow, not its portfolio model or sample records. |
 
 ## Recommended TEI adaptations
 
@@ -75,3 +75,16 @@ Before adapting a component:
 - Portfolio Analytics: https://github.com/EAlmazanG/portfolio-analytics
 
 Last reviewed: 2026-12-07. This is an initial shortlist; upstream status and licensing must be rechecked at the time of reuse.
+
+
+## Inspection findings (2026-12-07)
+
+- ReUI is a shadcn-compatible React/TypeScript/Tailwind component catalogue. Its README documents 27 in-house primitives and a data grid built with TanStack Table and TanStack Virtual, including sorting, filtering, pagination, pinning, resizing, reordering, selection and virtualization. Prefer adding only specific registry components needed by TEI rather than importing its showcase application.
+- OpenTerminal uses Next.js 15, React 19, Tailwind 4, Zustand, TanStack Query, lightweight-charts, Recharts, Express/TypeScript and SQLite. Its workspace/widget composition and chart controls are useful patterns. Its provider integrations are not approved TEI data sources.
+- Portfolio Analytics uses FastAPI, Next.js 15, PostgreSQL, SQLAlchemy/Alembic and Docker Compose. Its XLSX preview/validation/transactional import workflow is particularly relevant. Its own security documentation explicitly limits it to a local single-user demonstration; TEI must not inherit that security model.
+- All three upstream repositories were verified as public and unarchived at inspection. Their MIT license texts were checked for OpenTerminal and Portfolio Analytics; ReUI's LICENSE.md was checked. Preserve the copyright and license notices for any substantial copied code.
+- GitHub metadata reported repository sizes of 137,366 KB (ReUI), 3,561 KB (OpenTerminal), and 906 KB (Portfolio Analytics). ReUI's recursive tree contained 9,265 entries, so the clone script uses sparse checkout for its component/registry source areas.
+
+## Clone instructions
+
+Run scripts/clone-reference-projects.ps1 from the local TEI repository directory in PowerShell. It creates a sibling folder named tei-reference-lab, outside the TEI repository, and shallow-clones the two small reference projects plus a sparse checkout of ReUI. This avoids mixing upstream projects into TEI's production source tree.
