@@ -42,6 +42,7 @@ class IssueSeverity(StrEnum):
 class SourceReference(EvidenceModel):
     source_name: Annotated[str, Field(min_length=2, max_length=200)]
     source_url: HttpUrl | None = None
+    evidence_artifact_id: UUID | None = None
     document_title: Annotated[str | None, Field(max_length=300)] = None
     publication_date: date | None = None
     retrieved_at: datetime
@@ -73,6 +74,7 @@ class ObservationCandidate(EvidenceModel):
     submitted_by: Annotated[str, Field(min_length=1, max_length=200)]
     submitted_at: datetime
     missing_reason: Annotated[str | None, Field(max_length=500)] = None
+    extraction_run_id: UUID | None = None
 
     @field_validator("submitted_at")
     @classmethod
@@ -89,6 +91,8 @@ class ObservationCandidate(EvidenceModel):
             raise ValueError("missing_reason is required when value is absent")
         if self.value is not None and self.missing_reason is not None:
             raise ValueError("missing_reason must be absent when a value is supplied")
+        if self.extraction_run_id is not None and self.source.evidence_artifact_id is None:
+            raise ValueError("extraction_run_id requires a linked evidence_artifact_id")
         if self.currency_code is not None and len(self.currency_code) != 3:
             raise ValueError("currency_code must be an ISO-style three-letter code")
         return self
@@ -101,10 +105,18 @@ class ValidationIssue(EvidenceModel):
 
 
 class ValidationReport(EvidenceModel):
+    id: UUID = Field(default_factory=uuid4)
     candidate_id: UUID
     checked_at: datetime
     ruleset_version: Annotated[str, Field(min_length=1, max_length=40)]
     issues: tuple[ValidationIssue, ...] = ()
+
+    @field_validator("checked_at")
+    @classmethod
+    def checked_at_must_be_timezone_aware(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("checked_at must include a timezone")
+        return value
 
     @property
     def has_errors(self) -> bool:
