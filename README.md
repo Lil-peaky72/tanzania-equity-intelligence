@@ -43,7 +43,9 @@ See [Architecture](docs/architecture/overview.md) and [Development Roadmap](docs
 
 ## Development status
 
-**Phase 1 — Foundation:** application scaffold is implemented on `feat/phase-1-application-foundation`. The dashboard, Next.js web app, FastAPI health endpoint, shared TypeScript contracts and initial CI checks are in place. Local verification and review are pending. No production data has been loaded and no database schema has been migrated.
+**Phase 1 — Foundation:** the Next.js web app, FastAPI health endpoint, shared TypeScript contracts, and CI checks are implemented. GitHub Actions has passed web lint, typecheck, production build, and API tests on the Phase 1 branch. Local laptop smoke testing remains.
+
+**Phase 2 — Governance domain:** immutable source and observation models, deterministic validation, explicit missing-value semantics, and maker-checker review rules are implemented on `feat/phase-2-data-governance-domain`. This is application-domain logic only; Supabase persistence, authentication/RLS, and audit storage remain pending approval. No production data has been loaded and no database schema has been migrated.
 
 ## Data sources
 
