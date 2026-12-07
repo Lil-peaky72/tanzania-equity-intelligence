@@ -22,7 +22,7 @@ import {
 const navigation = [
   { label: "Overview", href: "#overview", icon: Activity, active: true },
   { label: "Market intelligence", href: "#market", icon: ChartNoAxesCombined },
-  { label: "Company intelligence", href: "#companies", icon: Building2 },
+  { label: "Company intelligence", href: "/issuer-reports", icon: Building2 },
   { label: "Equity valuation", href: "#equity", icon: Calculator },
   { label: "Fixed income", href: "#fixed-income", icon: Landmark },
   { label: "Portfolio & risk", href: "#portfolio", icon: Wallet },
@@ -42,7 +42,7 @@ const modules = [
     title: "Company intelligence",
     description: "Trace issuer financial statements, ratios, corporate actions and peer data.",
     icon: Building2,
-    href: "#companies",
+    href: "/issuer-reports",
     tag: "ISSUERS",
   },
   {
@@ -223,7 +223,11 @@ export default function HomePage() {
                   </div>
                   <h3>{module.title}</h3>
                   <p>{module.description}</p>
-                  <div className="module-link">Workspace planned</div>
+                  {module.href === "/issuer-reports" ? (
+                    <Link className="module-link" href={module.href}>Open report workspace</Link>
+                  ) : (
+                    <div className="module-link">Workspace planned</div>
+                  )}
                 </article>
               );
             })}
