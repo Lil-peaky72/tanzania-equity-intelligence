@@ -7,7 +7,6 @@ audit opinions, credit ratings or investment recommendations.
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Mapping
 
 from app.domains.quantitative_finance.cost_of_capital import (
     CalculationInputError,
