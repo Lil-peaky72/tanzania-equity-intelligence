@@ -110,3 +110,13 @@ def test_valid_extraction_records_lineage() -> None:
         output_sha256=HASH,
     )
     assert run.evidence_artifact_id == artifact.id
+
+
+def test_storage_key_rejects_windows_path_separators() -> None:
+    with pytest.raises(ValidationError, match="relative opaque storage key"):
+        make_artifact(private_storage_key=r"source-documents\\..\\report.pdf")
+
+
+def test_source_url_must_be_valid_http_url() -> None:
+    with pytest.raises(ValidationError):
+        make_artifact(source_url="javascript:alert(1)")
