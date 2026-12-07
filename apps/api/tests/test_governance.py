@@ -93,6 +93,7 @@ def test_independent_reviewer_can_validate_and_approve() -> None:
         candidate,
         report,
         reviewer_id="reviewer-03",
+        current_status=ReviewStatus.VALIDATED,
         decision=ReviewStatus.APPROVED,
         decided_at=NOW,
     )
@@ -108,6 +109,7 @@ def test_rejection_requires_reason() -> None:
             candidate,
             report,
             reviewer_id="reviewer-02",
+            current_status=ReviewStatus.VALIDATED,
             decision=ReviewStatus.REJECTED,
             decided_at=NOW,
         )
@@ -138,3 +140,32 @@ def test_error_level_validation_issue_blocks_approval() -> None:
             decision=ReviewStatus.APPROVED,
             decided_at=NOW,
         )
+
+
+def test_final_decision_requires_validated_state() -> None:
+    candidate = make_candidate()
+    report = validate_candidate(candidate, checked_at=NOW)
+
+    with pytest.raises(ReviewTransitionError, match="Only validated candidates"):
+        decide_review(
+            candidate,
+            report,
+            reviewer_id="reviewer-02",
+            current_status=ReviewStatus.PENDING,
+            decision=ReviewStatus.APPROVED,
+            decided_at=NOW,
+        )
+
+
+def test_source_timestamps_must_include_timezone() -> None:
+    with pytest.raises(ValidationError, match="retrieved_at must include a timezone"):
+        SourceReference(
+            source_name="Issuer annual report",
+            retrieved_at=datetime(2026, 12, 7, 12, 0),
+            locator="Page 1",
+        )
+
+
+def test_submission_timestamp_must_include_timezone() -> None:
+    with pytest.raises(ValidationError, match="submitted_at must include a timezone"):
+        make_candidate(submitted_at=datetime(2026, 12, 7, 12, 0))
