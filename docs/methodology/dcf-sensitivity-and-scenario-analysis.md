@@ -1,54 +1,47 @@
-# DCF Sensitivity and Scenario Analysis — Methodology v1
+# DCF and DDM Sensitivity and Scenario Analysis — Methodology v1
 
 **Status:** Deterministic domain implementation; no API, UI, data retrieval, or persistence integration.  
 **Method version:** `1.0.0`
 
-## 1. Purpose
+## 1. Purpose and conventions
 
-This module makes the effect of explicitly supplied DCF assumptions inspectable. It complements the enterprise DCF engine; it does not replace it or generate forecasts.
+This module evaluates explicitly supplied valuation assumptions using the existing DCF and DDM engines. It does not forecast cash flows or dividends, retrieve market data, assign scenario probabilities, or recommend investments.
 
-All monetary inputs must share one currency and valuation-date basis. Rates are annual decimal fractions. Values remain unrounded `Decimal` outputs until a presentation layer applies a documented rounding policy.
+Monetary inputs must share one currency and valuation-date basis. Rates are annual decimal fractions. Values remain unrounded `Decimal` outputs until a presentation layer applies a documented rounding policy.
 
-## 2. Two-dimensional sensitivity
+## 2. Sensitivity analysis
 
-The sensitivity function evaluates every combination of:
+The DCF function evaluates every supplied WACC and terminal-growth pair. The DDM functions evaluate every supplied cost-of-equity and growth pair for either Gordon-growth or multi-stage DDM.
 
-- WACC values supplied by the caller; and
-- terminal growth rates supplied by the caller.
+Rows correspond to growth rates; columns correspond positionally to discount-rate values. Caller-supplied axis order is preserved. No interpolation, extrapolation, smoothing, or default axis values are applied.
 
-Each cell is the DCF intrinsic value per diluted share calculated using the existing DCF engine. The result preserves the caller's axis order. Rows correspond to terminal growth rates; columns correspond positionally to WACC values.
-
-No interpolation, extrapolation, smoothing, or default axis values are applied. Empty axes, non-finite values, and duplicate axis values are rejected. If any WACC-growth combination violates DCF model constraints (including WACC greater than terminal growth), the calculation fails explicitly; invalid cells are never silently replaced with zero or omitted.
+Empty axes, non-finite values, and duplicate axis values are rejected. Each cell uses the underlying valuation engine. If any pair violates model constraints (for example, discount rate must exceed terminal growth), the full calculation fails explicitly; invalid cells are never replaced with zero or silently omitted.
 
 ## 3. Scenario analysis
 
-A scenario is a complete, named DCF input set. Each scenario explicitly supplies forecast FCFF, WACC, terminal growth, net debt, diluted shares, and optional other claims and non-operating assets.
+DCF scenarios contain explicit forecast FCFF, WACC, terminal growth, net debt, diluted shares, and optional other claims and non-operating assets.
 
-Scenarios are evaluated in caller-supplied order. Names must be non-empty and unique after trimming and case normalization. The result retains the full underlying DCF result for audit and downstream presentation.
+DDM scenarios may use either:
+- Gordon growth: next-year dividend per share, cost of equity, and perpetual growth; or
+- Multi-stage DDM: explicit annual dividends, cost of equity, and terminal growth.
 
-The engine does not assign probabilities, calculate expected values, label a scenario as objectively likely, or infer bear/base/bull assumptions. Those labels and inputs are analyst-supplied. A probability-weighted valuation, if required, must be a separately specified method with explicit probability validation and disclosure.
+Scenarios are evaluated in caller-supplied order. Names must be non-empty and unique after trimming and case normalization. Results retain the full underlying valuation result.
+
+The engine does not assign probabilities, calculate expected values, or infer bear/base/bull assumptions. Scenario labels and all inputs are analyst-supplied. Probability-weighted valuation requires a separately specified method with explicit probability validation and disclosure.
 
 ## 4. Validation and failure behavior
 
-- Each sensitivity cell uses the existing DCF input validation.
-- Each scenario uses the existing DCF input validation.
+- Each sensitivity cell and scenario uses the existing DCF or DDM input validation.
 - Invalid assumptions raise `CalculationInputError`; no silent correction occurs.
-- The analysis layer does not modify the DCF model, its terminal value convention, or its equity bridge.
+- The analysis layer does not modify the underlying valuation formulas or conventions.
 - Results preserve full Decimal precision; presentation rounding is outside this module.
 
 ## 5. Limitations
 
-Version 1 supports enterprise FCFF DCF sensitivity and explicit DCF scenarios only. It does not provide DDM sensitivity, Monte Carlo simulation, probabilistic distributions, reverse DCF, tornado charts, forecast generation, data ingestion, or investment recommendations. Those capabilities require separate methodology and test coverage.
+Version 1 supports enterprise FCFF DCF and Gordon/multi-stage DDM sensitivity and named scenarios only. It does not provide Monte Carlo simulation, probabilistic distributions, reverse DCF, tornado charts, forecast generation, data ingestion, or investment recommendations.
 
 ## 6. Lineage requirements for future integration
 
-Any application service that stores or publishes these outputs should preserve:
-
-- model and analysis method versions;
-- valuation date and currency;
-- all base and scenario assumptions, including axis values and ordering;
-- source observation IDs and versions for reported inputs;
-- analyst identity and rationale for assumptions;
-- unrounded results and the presentation rounding policy.
+Any application service that stores or publishes these outputs should preserve model and analysis versions, valuation date and currency, all assumptions and axis ordering, source observation IDs and versions, analyst identity and rationale, unrounded results, and presentation rounding policy.
 
 Unapproved observations must not be represented as approved financial facts.
