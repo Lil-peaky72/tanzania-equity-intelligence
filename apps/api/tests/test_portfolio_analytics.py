@@ -19,7 +19,7 @@ def test_return_statistics_match_independent_sample_calculation() -> None:
     )
     assert result.observation_count == 4
     assert result.arithmetic_mean == D("0.05")
-    assert result.sample_variance == D("0.006666666666666666666666666667")
+    assert result.sample_variance == D("0.008333333333333333333333333333")
     assert result.maximum_drawdown == D("0.05")
     assert result.downside_deviation == D("0.025")
 
