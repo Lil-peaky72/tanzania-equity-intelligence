@@ -42,3 +42,8 @@ https://www.gipsstandards.org/standards/gips-standards-for-asset-owners/gips-sta
 
 The implementation adapts the public methodology to TEI Decimal-based
 calculation conventions; it does not copy third-party source code.
+
+
+## API integration
+
+The stateless endpoint `POST /api/v1/calculations/portfolio/xirr` accepts dated investor-perspective cash flows and returns the annualized XIRR, since-inception return, elapsed days, cash-flow count, and day-count basis. The web application exposes it through the same-origin `postPortfolioXirr` client. Inputs are supplied by the caller; this endpoint does not load account transactions or persist portfolio history.
