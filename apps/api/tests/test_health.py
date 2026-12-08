@@ -186,3 +186,29 @@ def test_calculation_api_rejects_non_ascii_service_credential_without_server_err
 
     assert response.status_code == 401
     assert response.json()["detail"] == "Invalid or missing calculation service credential."
+
+
+def test_reproducible_dcf_endpoint_returns_hash_addressed_provenance() -> None:
+    request = {
+        "forecast_free_cash_flows": ["100", "120", "140"],
+        "wacc": "0.10",
+        "terminal_growth_rate": "0.03",
+        "net_debt": "50",
+        "diluted_shares": "10",
+        "valuation_date": "2026-12-08",
+        "currency_code": "TZS",
+    }
+    first = client.post("/api/v1/calculations/dcf/reproducible", json=request)
+    second = client.post("/api/v1/calculations/dcf/reproducible", json=request)
+
+    assert first.status_code == 200
+    payload = first.json()
+    assert payload["calculation"] == "dcf"
+    assert payload["result"]["value_per_share"] is not None
+    provenance = payload["provenance"]
+    assert provenance["valuation_date"] == "2026-12-08"
+    assert provenance["currency_code"] == "TZS"
+    assert len(provenance["input_sha256"]) == 64
+    assert len(provenance["result_sha256"]) == 64
+    assert provenance["input_sha256"] == second.json()["provenance"]["input_sha256"]
+    assert provenance["result_sha256"] == second.json()["provenance"]["result_sha256"]
