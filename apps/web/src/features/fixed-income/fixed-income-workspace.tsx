@@ -9,6 +9,7 @@ import {
 import { postCalculation } from "@/lib/calculation-api";
 import type { CalculationPath } from "@/lib/calculation-api";
 import "./fixed-income.css";
+import { ModelValidationPanel, type ModelValidationReport } from "@/components/model-validation-panel";
 
 type Mode = "price" | "ytm" | "risk" | "spread";
 type CashFlow = { payment_date: string; amount: string };
@@ -43,6 +44,7 @@ export function FixedIncomeWorkspace() {
   const [referenceYield, setReferenceYield] = useState("0.10");
   const [creditSpread, setCreditSpread] = useState("0.02");
   const [result, setResult] = useState<Result | null>(null);
+  const [validationReport, setValidationReport] = useState<ModelValidationReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -54,6 +56,7 @@ export function FixedIncomeWorkspace() {
     event.preventDefault();
     setError(null);
     setResult(null);
+    setValidationReport(null);
     setLoading(true);
     try {
       const common = {
@@ -90,6 +93,7 @@ export function FixedIncomeWorkspace() {
       }
       const response = await postCalculation<Record<string, unknown>, Result>(path, input);
       setResult(response.result);
+      setValidationReport(response.validation_report ?? null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "The calculation failed. Check the cash flows and assumptions.");
     } finally {
@@ -213,6 +217,7 @@ export function FixedIncomeWorkspace() {
 
           {result ? (
             <section className="fi-results" aria-live="polite">
+              <ModelValidationPanel report={validationReport} />
               <div className="fi-result-heading"><div><span className="fi-overline">CALCULATION OUTPUT</span><h2>Results</h2><p>Method version {display(result.method_version)} · {convention}</p></div><span className="fi-success"><CheckCircle2 size={14} /> CALCULATED</span></div>
               <div className="fi-result-hero"><span>{mode === "price" ? "DIRTY / PRESENT VALUE" : mode === "ytm" ? "ANNUAL EFFECTIVE YTM" : mode === "risk" ? "MODIFIED DURATION" : "BASE DIRTY PRICE"}</span><strong>{mode === "ytm" ? percent(mainValue) : display(mainValue)}</strong><small>{mode === "risk" ? "Years; first-order price sensitivity per unit yield change" : "Calculated from the cash flows and conventions supplied above"}</small></div>
               <div className="fi-result-grid">
