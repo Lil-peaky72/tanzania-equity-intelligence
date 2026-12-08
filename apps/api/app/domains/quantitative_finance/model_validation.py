@@ -15,6 +15,8 @@ from app.domains.financial_statement_analysis import (
     FinancialStatementPeriod,
     analyze_financial_statements,
 )
+from app.domains.quantitative_finance.benchmark_performance import BenchmarkPerformanceResult
+from app.domains.quantitative_finance.discounted_cash_flow import DCFResult
 from app.domains.quantitative_finance.cost_of_capital import (
     CAPMResult,
     WACCResult,
@@ -261,3 +263,168 @@ def validate_financial_statement_period(
                             (f"prior.{statement_type}.{name}", f"current.{statement_type}.{name}"),
                         ))
     return _report("Financial statements", issues)
+
+
+def validate_benchmark_performance_result(
+    result: BenchmarkPerformanceResult,
+) -> ModelValidationReport:
+    """Validate CAPM attribution and the structural integrity of risk metrics."""
+    if not isinstance(result, BenchmarkPerformanceResult):
+        raise CalculationInputError("result must be a BenchmarkPerformanceResult.")
+    if isinstance(result.observation_count, bool) or result.observation_count < 2:
+        raise CalculationInputError("Benchmark performance requires at least 2 observations.")
+    issues: list[ValidationIssue] = []
+    numeric_fields = {
+        "risk_free_rate_per_period": result.risk_free_rate_per_period,
+        "asset_arithmetic_mean": result.asset_arithmetic_mean,
+        "benchmark_arithmetic_mean": result.benchmark_arithmetic_mean,
+        "beta": result.beta,
+        "jensen_alpha_per_period": result.jensen_alpha_per_period,
+        "tracking_error_annualized": result.tracking_error_annualized,
+    }
+    for name, value in numeric_fields.items():
+        _finite_decimal(name, value)
+    expected_alpha = (
+        result.asset_arithmetic_mean
+        - (
+            result.risk_free_rate_per_period
+            + result.beta
+            * (result.benchmark_arithmetic_mean - result.risk_free_rate_per_period)
+        )
+    )
+    issues.append(ValidationIssue(
+        "performance.jensen_alpha",
+        ValidationSeverity.INFO if result.jensen_alpha_per_period == expected_alpha else ValidationSeverity.ERROR,
+        "Jensen's alpha reconciles to mean asset return minus CAPM expected return."
+        if result.jensen_alpha_per_period == expected_alpha
+        else "Jensen's alpha does not reconcile to the supplied means, risk-free rate and beta.",
+        ("asset_arithmetic_mean", "benchmark_arithmetic_mean", "risk_free_rate_per_period", "beta", "jensen_alpha_per_period"),
+    ))
+    if result.tracking_error_annualized < _ZERO:
+        issues.append(ValidationIssue(
+            "performance.negative_tracking_error", ValidationSeverity.ERROR,
+            "Tracking error cannot be negative.", ("tracking_error_annualized",),
+        ))
+    else:
+        issues.append(ValidationIssue(
+            "performance.tracking_error_nonnegative", ValidationSeverity.INFO,
+            "Tracking error is non-negative.", ("tracking_error_annualized",),
+        ))
+    optional_ratios = {
+        "sharpe_ratio_annualized": result.sharpe_ratio_annualized,
+        "sortino_ratio_annualized": result.sortino_ratio_annualized,
+        "treynor_ratio_annualized": result.treynor_ratio_annualized,
+        "information_ratio_annualized": result.information_ratio_annualized,
+    }
+    for name, value in optional_ratios.items():
+        if value is not None:
+            _finite_decimal(name, value)
+    undefined = tuple(name for name, value in optional_ratios.items() if value is None)
+    if undefined:
+        issues.append(ValidationIssue(
+            "performance.undefined_ratios", ValidationSeverity.WARNING,
+            "One or more ratios are undefined because a denominator is zero: " + ", ".join(undefined) + ".",
+            undefined,
+        ))
+    if result.observation_count < 12:
+        issues.append(ValidationIssue(
+            "performance.short_sample", ValidationSeverity.WARNING,
+            "Fewer than 12 observations are available; estimates may be unstable.",
+            ("observation_count",),
+        ))
+    else:
+        issues.append(ValidationIssue(
+            "performance.sample_size", ValidationSeverity.INFO,
+            "At least 12 aligned observations are available; this does not guarantee statistical reliability.",
+            ("observation_count",),
+        ))
+    return _report("Benchmark performance", issues)
+
+
+def validate_dcf_result(result: DCFResult) -> ModelValidationReport:
+    """Reconcile discounted cash flows, terminal value and equity bridge."""
+    if not isinstance(result, DCFResult):
+        raise CalculationInputError("result must be a DCFResult.")
+    if not result.periods:
+        raise CalculationInputError("DCF result must contain explicit forecast periods.")
+    issues: list[ValidationIssue] = []
+    expected_forecast_pv = _ZERO
+    for index, period in enumerate(result.periods, start=1):
+        if period.period != index:
+            issues.append(ValidationIssue(
+                "dcf.period_sequence", ValidationSeverity.ERROR,
+                "DCF forecast periods must be sequential and begin at period 1.",
+                ("periods",),
+            ))
+        expected_factor = _ONE / ((_ONE + result.wacc) ** period.period)
+        if period.discount_factor != expected_factor:
+            issues.append(ValidationIssue(
+                f"dcf.discount_factor.{period.period}", ValidationSeverity.ERROR,
+                "Forecast discount factor does not reconcile to the WACC and period.",
+                ("wacc", "periods"),
+            ))
+        else:
+            issues.append(ValidationIssue(
+                f"dcf.discount_factor.{period.period}", ValidationSeverity.INFO,
+                "Forecast discount factor reconciles.",
+                ("wacc", "periods"),
+            ))
+        expected_pv = period.free_cash_flow * expected_factor
+        if period.present_value != expected_pv:
+            issues.append(ValidationIssue(
+                f"dcf.present_value.{period.period}", ValidationSeverity.ERROR,
+                "Forecast present value does not reconcile to cash flow and discount factor.",
+                ("periods",),
+            ))
+        expected_forecast_pv += expected_pv
+    if result.present_value_of_forecast_cash_flows != expected_forecast_pv:
+        issues.append(ValidationIssue(
+            "dcf.forecast_total", ValidationSeverity.ERROR,
+            "Present value of forecast cash flows does not equal the sum of forecast present values.",
+            ("periods", "present_value_of_forecast_cash_flows"),
+        ))
+    else:
+        issues.append(ValidationIssue(
+            "dcf.forecast_total", ValidationSeverity.INFO,
+            "Present value of forecast cash flows reconciles to the period schedule.",
+            ("periods", "present_value_of_forecast_cash_flows"),
+        ))
+    expected_next_fcf = result.periods[-1].free_cash_flow * (_ONE + result.terminal_growth_rate)
+    expected_terminal = expected_next_fcf / (result.wacc - result.terminal_growth_rate)
+    expected_terminal_pv = expected_terminal / ((_ONE + result.wacc) ** len(result.periods))
+    for code, actual, expected, message in (
+        ("dcf.next_year_fcf", result.next_year_free_cash_flow, expected_next_fcf, "Next-year free cash flow does not reconcile to terminal growth."),
+        ("dcf.terminal_value", result.terminal_value, expected_terminal, "Terminal value does not reconcile to Gordon growth."),
+        ("dcf.terminal_pv", result.terminal_value_present_value, expected_terminal_pv, "Present value of terminal value does not reconcile."),
+    ):
+        issues.append(ValidationIssue(
+            code, ValidationSeverity.INFO if actual == expected else ValidationSeverity.ERROR,
+            message.replace("does not reconcile", "reconciles") if actual == expected else message,
+            ("wacc", "terminal_growth_rate", "periods"),
+        ))
+    expected_ev = expected_forecast_pv + expected_terminal_pv
+    expected_equity = expected_ev - result.net_debt - result.other_claims + result.non_operating_assets
+    expected_per_share = expected_equity / result.diluted_shares
+    for code, actual, expected, message in (
+        ("dcf.enterprise_value", result.enterprise_value, expected_ev, "Enterprise value does not reconcile to forecast and terminal present values."),
+        ("dcf.equity_bridge", result.equity_value, expected_equity, "Equity value does not reconcile to enterprise value and claims/assets."),
+        ("dcf.value_per_share", result.value_per_share, expected_per_share, "Value per share does not reconcile to equity value and diluted shares."),
+    ):
+        issues.append(ValidationIssue(
+            code, ValidationSeverity.INFO if actual == expected else ValidationSeverity.ERROR,
+            message.replace("does not reconcile", "reconciles") if actual == expected else message,
+            ("enterprise_value", "net_debt", "other_claims", "non_operating_assets", "diluted_shares"),
+        ))
+    if result.wacc <= result.terminal_growth_rate:
+        issues.append(ValidationIssue(
+            "dcf.terminal_growth_condition", ValidationSeverity.ERROR,
+            "WACC must exceed terminal growth for a finite Gordon-growth terminal value.",
+            ("wacc", "terminal_growth_rate"),
+        ))
+    else:
+        issues.append(ValidationIssue(
+            "dcf.terminal_growth_condition", ValidationSeverity.INFO,
+            "WACC exceeds terminal growth; the Gordon-growth denominator is positive.",
+            ("wacc", "terminal_growth_rate"),
+        ))
+    return _report("Discounted cash flow", issues)
