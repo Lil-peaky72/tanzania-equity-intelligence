@@ -160,7 +160,7 @@ export const issuerReportApi = {
     });
   },
   recordExtractionRun: (token: string, reportId: string, payload: {
-    evidence_artifact_id: string; method: "manual"; extractor_name: string; extractor_version: string;
+    evidence_artifact_id: string; method: "manual" | "pdf_text" | "ocr" | "html_parser" | "api" | "csv_import"; extractor_name: string; extractor_version: string;
     status: "completed"; started_at: string; completed_at: string;
   }) => apiRequest<{ id: string }>(`/${encodeURIComponent(reportId)}/extraction-runs`, token, {
     method: "POST", body: JSON.stringify(payload),
