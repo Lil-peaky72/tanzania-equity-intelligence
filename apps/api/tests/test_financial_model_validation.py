@@ -251,3 +251,17 @@ def test_dcf_validation_rejects_non_finite_period_inputs() -> None:
     malformed_period = replace(result.periods[0], free_cash_flow=D("NaN"))
     with pytest.raises(CalculationInputError, match="must be finite"):
         validate_dcf_result(replace(result, periods=(malformed_period, result.periods[1])))
+
+
+
+def test_wacc_validation_rejects_negative_pre_tax_debt_cost() -> None:
+    result = WACCResult(
+        market_value_of_equity=D("600"), market_value_of_debt=D("400"),
+        equity_weight=D("0.6"), debt_weight=D("0.4"),
+        cost_of_equity=D("0.18"), pre_tax_cost_of_debt=D("-0.01"),
+        corporate_tax_rate=D("0.30"), after_tax_cost_of_debt=D("-0.007"),
+        wacc=D("0.1052"),
+    )
+    report = validate_wacc_result(result)
+    assert report.status is ValidationStatus.FAILED
+    assert report.issues[0].code == "wacc.negative_debt_cost"
