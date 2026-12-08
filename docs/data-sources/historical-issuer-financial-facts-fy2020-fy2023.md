@@ -12,7 +12,7 @@ This historical pilot adds 20 issuer-year records and 172 selected facts across 
 |---|---|---:|---:|---:|---:|---|
 | CRDB Bank Plc | Banks | Yes | Yes | Yes | Yes | Group |
 | NMB Bank Plc | Banks | Yes | Yes | Yes | Yes | Bank |
-| Tanzania Cigarette Plc (TCC) | Consumer Goods | Yes | Yes | Yes | Yes | Company |
+| Tanzania Cigarette Plc (TCC) | Commercial Services (Tobacco) | Yes | Yes | Yes | Yes | Company |
 | Tanzania Breweries Plc (TBL) | Consumer Goods | Yes | Yes | Yes | Yes | Group |
 | DCB Commercial Bank Plc | Banks | Yes | Yes | Yes | Yes | Bank |
 
