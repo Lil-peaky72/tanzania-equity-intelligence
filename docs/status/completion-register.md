@@ -147,3 +147,24 @@ These are deterministic synthetic checks, not a substitute for validating source
 - Full durable valuation-run snapshot persistence, concept taxonomy approval, automated extraction, source rights, staging E2E, recovery, security, performance, accessibility, and monitoring remain open.
 
 The earlier PR #108 audit entry remains historically accurate for its commit; this section supersedes its list of outstanding calculation families and test count.
+
+
+## 7. Superseding Markowitz audit update — 8 December 2026 (PR #112)
+
+PR #112 added four independent Markowitz reference tests in `apps/api/tests/test_markowitz_independent_benchmarks.py`:
+
+- Global minimum-variance weights and portfolio variance checked against the closed-form two-asset solution.
+- Three efficient-frontier target-return portfolios checked against independently solved weights and quadratic portfolio variances.
+- Non-positive-semidefinite covariance matrices are rejected rather than silently repaired.
+- Singular KKT systems and infeasible target returns when all asset means are equal are rejected.
+
+The API suite now reports **640 passing tests**. Frontend lint, tests, TypeScript, production build, identity RLS, issuer-scoped authorization/RLS, and market-data rights-gate CI checks passed for the PR.
+
+### Remaining audit work
+
+- Extend the optimisation benchmarks to more assets, constraints, short-selling boundaries, singular-but-feasible edge cases, and alternative covariance inputs.
+- Add more multi-cash-flow bond and XIRR non-conventional-flow cases; verify all remaining financial calculation families and conventions.
+- Production workflow readiness remains separate: Vercel deployments are READY, but both projects have no environment variables; live API `/health` is HTTP 200 and `/ready` is HTTP 503 until approved infrastructure is configured.
+- Full valuation-run snapshot persistence, concept taxonomy approval, automated extraction, source rights, staging E2E, recovery, security, performance, accessibility, and monitoring remain open.
+
+This section supersedes the earlier PR #110 note that efficient-frontier reference tests were outstanding.
