@@ -30,6 +30,10 @@ from app.domains.quantitative_finance.academic_statistics import (
 from app.domains.quantitative_finance.benchmark_performance import (
     calculate_benchmark_performance,
 )
+from app.domains.quantitative_finance.equity_liquidity import (
+    LiquidityObservation,
+    calculate_equity_liquidity,
+)
 from app.domains.quantitative_finance.capital_budgeting import (
     calculate_discounted_payback_period,
     calculate_mirr,
@@ -104,6 +108,20 @@ class ImpliedSharePriceRequest(StrictRequest):
     selected_multiple: Decimal
     target_financial_metric: Decimal
     diluted_shares: Decimal
+
+
+class EquityLiquidityObservationRequest(StrictRequest):
+    session_date: date
+    simple_return: Decimal
+    traded_value: Decimal
+    traded_volume: Decimal
+
+
+class EquityLiquidityRequest(StrictRequest):
+    observations: list[EquityLiquidityObservationRequest] = Field(
+        min_length=1, max_length=10000
+    )
+    shares_outstanding: Decimal | None = None
 
 
 class FXTranslationRequest(StrictRequest):
@@ -273,6 +291,20 @@ def implied_share_price(payload: ImpliedSharePriceRequest):
     return _calculate("implied_share_price", lambda: calculate_implied_share_price(
         **payload.model_dump()
     ))
+
+
+@router.post("/equity/liquidity")
+def equity_liquidity(payload: EquityLiquidityRequest):
+    return _calculate(
+        "equity_liquidity",
+        lambda: calculate_equity_liquidity(
+            observations=tuple(
+                LiquidityObservation(**item.model_dump())
+                for item in payload.observations
+            ),
+            shares_outstanding=payload.shares_outstanding,
+        ),
+    )
 
 
 @router.post("/fx/translate")

@@ -1,6 +1,6 @@
 # Equity Liquidity Diagnostics — Version 1
 
-**Status:** Implemented as a pure calculation function; API and UI integration are not included.  
+**Status:** Implemented as a pure calculation function and stateless API endpoint; UI integration and market-data ingestion are not included.  
 **Implementation:** `apps/api/app/domains/quantitative_finance/equity_liquidity.py`  
 **Tests:** `apps/api/tests/test_equity_liquidity.py`
 
