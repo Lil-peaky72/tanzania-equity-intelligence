@@ -215,8 +215,8 @@ The TEI Supabase project now has an additive `public.research_calculation_runs` 
 ### Database implementation applied and verified
 
 - Applied migration `20261208154431_tei_reproducible_research_calculation_runs` to the existing TEI Supabase project.
-- Applied migration `20261208154456_tei_index_research_calculation_run_owner_fk` for the composite project/owner foreign-key index.
-- Verified 15 columns, RLS enabled, two owner-scoped policies, one immutable-mutation trigger, six indexes, authenticated SELECT/INSERT grants, and no anonymous grants.
+- Applied migrations `20261208154456_tei_index_research_calculation_run_owner_fk` and `20261208154652_tei_optimize_research_calculation_run_history_index`; the final history index covers project, owner, and descending creation time.
+- Verified 15 columns, RLS enabled, two owner-scoped policies, one immutable-mutation trigger, three final indexes (primary key, idempotency uniqueness, and project/owner/history), authenticated SELECT/INSERT grants, and no anonymous grants.
 - The table records project/owner, calculation key, method version, engine version, inputs, assumptions, result, source references, metadata, SHA-256 fingerprints, idempotency key, and timestamp.
 - No existing rows were changed or deleted. No issuer-governance or market-data access policy was modified.
 
