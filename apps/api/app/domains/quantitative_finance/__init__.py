@@ -221,3 +221,21 @@ __all__ += [
     "EquityLiquidityResult",
     "calculate_equity_liquidity",
 ]
+ 
+from app.domains.factor_scoring import (
+    FactorCrossSectionResult,
+    FactorDefinition,
+    FactorDirection,
+    FactorIssuerScore,
+    FactorObservation,
+    score_factor_cross_section,
+)
+
+__all__ += [
+    "FactorDirection",
+    "FactorDefinition",
+    "FactorObservation",
+    "FactorIssuerScore",
+    "FactorCrossSectionResult",
+    "score_factor_cross_section",
+]
