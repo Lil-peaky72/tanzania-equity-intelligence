@@ -264,10 +264,10 @@ class PostgresWorkflowStore:
     def list_approved_observations(self, report_id: UUID):
         sql = """select distinct on (c.id)
             c.id as candidate_id,c.issuer_code,c.concept_code,c.period_start,c.period_end,
-            coalesce(rv.numeric_value,c.numeric_value) as value,
-            coalesce(rv.missing_reason,c.missing_reason) as missing_reason,
+            case when d.revision_id is not null then rv.numeric_value else c.numeric_value end as value,
+            case when d.revision_id is not null then rv.missing_reason else c.missing_reason end as missing_reason,
             c.currency_code,c.unit,c.scale,
-            coalesce(rv.reported_label,c.reported_label) as reported_label,
+            case when d.revision_id is not null then rv.reported_label else c.reported_label end as reported_label,
             d.revision_id,d.validation_report_id,d.reviewer_id::text as approved_by,d.decided_at
           from public.tei_observation_candidates c
           join public.tei_extraction_runs x on x.id=c.extraction_run_id
