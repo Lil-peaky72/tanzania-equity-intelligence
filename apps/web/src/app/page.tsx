@@ -1,9 +1,12 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useState } from "react";
 import {
   Activity,
   ArrowUpRight,
   BarChart3,
-  BookOpen,
   Building2,
   Calculator,
   ChartNoAxesCombined,
@@ -14,7 +17,9 @@ import {
   Landmark,
   Layers3,
   LockKeyhole,
+  Menu,
   Search,
+  X,
   ShieldCheck,
   Wallet,
   BookOpenText,
@@ -31,7 +36,6 @@ const navigation = [
   { label: "Money-weighted returns", href: "/portfolio-returns", icon: Activity },
   { label: "Academic research", href: "/academic-research", icon: FlaskConical },
   { label: "Investment thesis ledger", href: "/thesis-ledger", icon: BookOpenText },
-  { label: "Research library", href: "#library", icon: BookOpen },
 ];
 
 const modules = [
@@ -111,9 +115,13 @@ function BrandMark() {
 }
 
 export default function HomePage() {
+  const pathname = usePathname();
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
   return (
     <main className="app-shell" id="overview">
-      <aside className="sidebar">
+      {mobileNavOpen ? <button className="mobile-nav-backdrop" aria-label="Close navigation" onClick={() => setMobileNavOpen(false)} /> : null}
+      <aside className={mobileNavOpen ? "sidebar mobile-open" : "sidebar"}>
         <Link className="brand" href="#overview" aria-label="TEI home">
           <BrandMark />
           <span className="brand-copy">
@@ -139,7 +147,9 @@ export default function HomePage() {
               <Link
                 key={item.label}
                 href={item.href}
-                className={item.active ? "nav-item active" : "nav-item"}
+                className={(item.href.startsWith("/") ? pathname === item.href : pathname === "/" && item.href === "#overview") ? "nav-item active" : "nav-item"}
+                aria-current={(item.href.startsWith("/") ? pathname === item.href : pathname === "/" && item.href === "#overview") ? "page" : undefined}
+                onClick={() => setMobileNavOpen(false)}
               >
                 <Icon size={17} strokeWidth={1.8} />
                 <span>{item.label}</span>
@@ -166,6 +176,7 @@ export default function HomePage() {
 
       <section className="main-area">
         <header className="topbar">
+          <button className="mobile-nav-toggle" aria-label={mobileNavOpen ? "Close navigation" : "Open navigation"} aria-expanded={mobileNavOpen} onClick={() => setMobileNavOpen(!mobileNavOpen)}>{mobileNavOpen ? <X size={19} /> : <Menu size={19} />}</button>
           <div className="breadcrumb">
             <span>Workspace</span>
             <span className="crumb-separator">/</span>
