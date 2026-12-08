@@ -1,0 +1,100 @@
+{
+  "dataset_id": "tei-issuer-financial-facts-fy2024-tpcc-addendum",
+  "dataset_version": "0.1.0",
+  "status": "research_capture_not_approved_for_publication",
+  "captured_on": "2026-12-08",
+  "reporting_period": "FY2024",
+  "currency": "TZS",
+  "purpose": "Selected audited FY2024 financial facts for TPCC to extend TEI historical issuer coverage.",
+  "limitations": [
+    "Selected facts only; not a complete financial statement dataset.",
+    "TPCC FY2020-FY2023 are Company scope. FY2024-FY2025 are Group scope following consolidation with subsidiary Mamba Cement Company Limited; do not compare across the scope boundary without adjustment.",
+    "Amounts originally reported in TZS thousands have been converted to TZS million by dividing by 1,000. Amounts already reported in TZS million are retained; EPS remains TZS per share.",
+    "FY2022 values use the FY2023 audited comparative presentation for income-statement metrics. The FY2022 annual report originally presented revenue TZS 494,716.182m, gross profit TZS 166,123.838m and operating profit TZS 135,938.512m; the FY2023 audited comparative presents TZS 501,369.007m, TZS 166,464.002m and TZS 138,213.566m respectively. This later comparative basis is explicitly retained, not silently blended. FY2023 total assets is rounded as presented in the operational summary.",
+    "Report approval/signing dates are not assumed to be public-availability timestamps. Publication timestamps remain unset; records are not approved for point-in-time factor scoring.",
+    "Independent maker-checker verification and governance approval remain outstanding.",
+    "No DSE market prices, volumes, turnover, indices, market capitalisation or valuation multiples are included."
+  ],
+  "issuers": [
+    {
+      "issuer_code": "TPCC",
+      "issuer_name": "Tanzania Portland Cement Public Limited Company",
+      "sector": "Commercial Services",
+      "source": {
+        "title": "Tanzania Portland Cement Plc Audited Financial Statements FY2025 (FY2024 audited comparative)",
+        "publisher": "Tanzania Portland Cement Public Limited Company",
+        "url": "https://dse.co.tz/storage/securities/TPCC/financial_statement/Annual/v6jUZTp63Lkk0lKx32dLYeX9cZV4giVsMkuWx73y.pdf",
+        "reporting_period": "year ended 2024-12-31",
+        "scope": "Group",
+        "source_type": "issuer_published_audited_annual_financial_statements",
+        "locators": "Group statement of profit or loss, printed page 35; Group statement of financial position, printed page 36"
+      },
+      "facts": [
+        {
+          "metric": "revenue",
+          "value": "448586.092",
+          "unit": "TZS million",
+          "scope": "group",
+          "precision": "audited_statement_TZS_thousands_converted_to_TZS_millions",
+          "source_locator": "FY2024 Group comparative revenue from contracts with customers"
+        },
+        {
+          "metric": "gross_profit",
+          "value": "109186.656",
+          "unit": "TZS million",
+          "scope": "group",
+          "precision": "audited_statement_TZS_thousands_converted_to_TZS_millions",
+          "source_locator": "FY2024 Group comparative gross profit"
+        },
+        {
+          "metric": "operating_profit",
+          "value": "79280.554",
+          "unit": "TZS million",
+          "scope": "group",
+          "precision": "audited_statement_TZS_thousands_converted_to_TZS_millions",
+          "source_locator": "FY2024 Group comparative operating profit"
+        },
+        {
+          "metric": "profit_before_tax",
+          "value": "81232.931",
+          "unit": "TZS million",
+          "scope": "group",
+          "precision": "audited_statement_TZS_thousands_converted_to_TZS_millions",
+          "source_locator": "FY2024 Group comparative profit before tax"
+        },
+        {
+          "metric": "profit_for_year",
+          "value": "56673.643",
+          "unit": "TZS million",
+          "scope": "group",
+          "precision": "audited_statement_TZS_thousands_converted_to_TZS_millions",
+          "source_locator": "FY2024 Group comparative profit for the year"
+        },
+        {
+          "metric": "earnings_per_share",
+          "value": "315",
+          "unit": "TZS per share",
+          "scope": "group",
+          "precision": "audited_basic_eps_as_reported",
+          "source_locator": "FY2024 Group comparative basic and diluted EPS"
+        },
+        {
+          "metric": "total_assets",
+          "value": "482950.594",
+          "unit": "TZS million",
+          "scope": "group",
+          "precision": "audited_statement_TZS_thousands_converted_to_TZS_millions",
+          "source_locator": "FY2024 Group comparative total assets"
+        },
+        {
+          "metric": "total_equity",
+          "value": "316979.366",
+          "unit": "TZS million",
+          "scope": "group",
+          "precision": "audited_statement_TZS_thousands_converted_to_TZS_millions",
+          "source_locator": "FY2024 Group comparative total equity"
+        }
+      ]
+    }
+  ]
+}

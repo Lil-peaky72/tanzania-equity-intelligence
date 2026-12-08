@@ -1,0 +1,77 @@
+{
+  "dataset_id": "tei-issuer-financial-facts-fy2025-dse-addendum",
+  "dataset_version": "0.1.0",
+  "status": "research_capture_not_approved_for_publication",
+  "captured_on": "2026-12-08",
+  "reporting_period": "FY2025",
+  "currency": "TZS",
+  "purpose": "Selected audited FY2025 Group financial facts for Dar es Salaam Stock Exchange PLC.",
+  "limitations": [
+    "Selected facts only; not a complete financial statement dataset.",
+    "All observations are Group scope, including DSE PLC and CSD & Registry Company Limited where consolidated.",
+    "Amounts are in TZS million. Figures reported in TZS thousands are divided by 1,000; rounded management-summary values retain their reported precision.",
+    "Total income is an issuer-defined operating income measure, not necessarily IFRS revenue from contracts with customers. It is labelled separately and should not be treated as revenue without definition review.",
+    "FY2020-FY2023 figures are sourced from annual reports that show selected management-summary figures rounded to the nearest TZS million; statement values retain exact audited precision where located.",
+    "Report dates are not assumed to be first-publication timestamps. Publication timestamps remain unset; no point-in-time factor scoring approval is implied.",
+    "Independent maker-checker verification and governance approval remain outstanding.",
+    "No DSE market prices, volumes, turnover, index values, market capitalisation or valuation multiples are included."
+  ],
+  "issuers": [
+    {
+      "issuer_code": "DSE",
+      "issuer_name": "Dar es Salaam Stock Exchange Public Limited Company",
+      "sector": "Commercial Services",
+      "source": {
+        "title": "DSE Annual Report 2025",
+        "publisher": "Dar es Salaam Stock Exchange PLC",
+        "url": "https://dse.co.tz/storage/securities/DSE/financial_statement/Annual/qlvxETLM8kayg9lBm6KCqcWg6Vfd8eKTtqGFv8fk.pdf",
+        "reporting_period": "year ended 2025-12-31",
+        "scope": "Group",
+        "source_type": "issuer_published_audited_annual_financial_statements",
+        "locators": "Audited Group financial statements, printed pages 78-135; segmental statement of profit or loss, printed page 150"
+      },
+      "facts": [
+        {
+          "metric": "total_income",
+          "value": "14415.893",
+          "unit": "TZS million",
+          "scope": "group",
+          "precision": "reported_as_published_precision",
+          "source_locator": "Group revenue from contracts with customers plus other income in audited statement"
+        },
+        {
+          "metric": "profit_before_tax",
+          "value": "2633.801",
+          "unit": "TZS million",
+          "scope": "group",
+          "precision": "audited_statement_TZS_thousands_converted_to_TZS_millions",
+          "source_locator": "Group profit before tax in audited statement"
+        },
+        {
+          "metric": "profit_after_tax",
+          "value": "2348.346",
+          "unit": "TZS million",
+          "scope": "group",
+          "precision": "audited_statement_TZS_thousands_converted_to_TZS_millions",
+          "source_locator": "Group profit for the year in audited statement"
+        },
+        {
+          "metric": "total_assets",
+          "value": "41822.346",
+          "unit": "TZS million",
+          "scope": "group",
+          "precision": "audited_statement_TZS_thousands_converted_to_TZS_millions",
+          "source_locator": "Group total assets in audited statement of financial position"
+        },
+        {
+          "metric": "total_equity",
+          "value": "31329.972",
+          "unit": "TZS million",
+          "scope": "group",
+          "precision": "audited_statement_TZS_thousands_converted_to_TZS_millions",
+          "source_locator": "Group owners' equity in audited statement of financial position"
+        }
+      ]
+    }
+  ]
+}

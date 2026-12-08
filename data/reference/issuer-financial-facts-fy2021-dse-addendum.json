@@ -1,0 +1,77 @@
+{
+  "dataset_id": "tei-issuer-financial-facts-fy2021-dse-addendum",
+  "dataset_version": "0.1.0",
+  "status": "research_capture_not_approved_for_publication",
+  "captured_on": "2026-12-08",
+  "reporting_period": "FY2021",
+  "currency": "TZS",
+  "purpose": "Selected audited FY2021 Group financial facts for Dar es Salaam Stock Exchange PLC.",
+  "limitations": [
+    "Selected facts only; not a complete financial statement dataset.",
+    "All observations are Group scope, including DSE PLC and CSD & Registry Company Limited where consolidated.",
+    "Amounts are in TZS million. Figures reported in TZS thousands are divided by 1,000; rounded management-summary values retain their reported precision.",
+    "Total income is an issuer-defined operating income measure, not necessarily IFRS revenue from contracts with customers. It is labelled separately and should not be treated as revenue without definition review.",
+    "FY2020-FY2023 figures are sourced from annual reports that show selected management-summary figures rounded to the nearest TZS million; statement values retain exact audited precision where located.",
+    "Report dates are not assumed to be first-publication timestamps. Publication timestamps remain unset; no point-in-time factor scoring approval is implied.",
+    "Independent maker-checker verification and governance approval remain outstanding.",
+    "No DSE market prices, volumes, turnover, index values, market capitalisation or valuation multiples are included."
+  ],
+  "issuers": [
+    {
+      "issuer_code": "DSE",
+      "issuer_name": "Dar es Salaam Stock Exchange Public Limited Company",
+      "sector": "Commercial Services",
+      "source": {
+        "title": "DSE Audited Annual Report 2021",
+        "publisher": "Dar es Salaam Stock Exchange PLC",
+        "url": "https://dse.co.tz/storage/securities/DSE/financial_statement/Annual/nTgzstlMhivNoxUGlcLeok0xQWGhINVjxb2rHCzs.pdf",
+        "reporting_period": "year ended 2021-12-31",
+        "scope": "Group",
+        "source_type": "issuer_published_audited_annual_financial_statements",
+        "locators": "Group statement of profit or loss, printed page 28; Group statement of financial position, printed page 30; management performance, printed pages 8-9"
+      },
+      "facts": [
+        {
+          "metric": "total_income",
+          "value": "8771",
+          "unit": "TZS million",
+          "scope": "group",
+          "precision": "reported_as_published_precision",
+          "source_locator": "Total income as reported in the audited annual report management financial performance"
+        },
+        {
+          "metric": "profit_before_tax",
+          "value": "4037.031",
+          "unit": "TZS million",
+          "scope": "group",
+          "precision": "audited_statement_TZS_thousands_converted_to_TZS_millions",
+          "source_locator": "Group operating profit before tax in audited financial statements"
+        },
+        {
+          "metric": "profit_after_tax",
+          "value": "3997.196",
+          "unit": "TZS million",
+          "scope": "group",
+          "precision": "audited_statement_TZS_thousands_converted_to_TZS_millions",
+          "source_locator": "Group net profit for the year in audited financial statements"
+        },
+        {
+          "metric": "total_assets",
+          "value": "29164.123",
+          "unit": "TZS million",
+          "scope": "group",
+          "precision": "audited_statement_TZS_thousands_converted_to_TZS_millions",
+          "source_locator": "Group total assets in audited statement of financial position"
+        },
+        {
+          "metric": "total_equity",
+          "value": "26139.580",
+          "unit": "TZS million",
+          "scope": "group",
+          "precision": "audited_statement_TZS_thousands_converted_to_TZS_millions",
+          "source_locator": "Group total equity in audited statement of financial position"
+        }
+      ]
+    }
+  ]
+}

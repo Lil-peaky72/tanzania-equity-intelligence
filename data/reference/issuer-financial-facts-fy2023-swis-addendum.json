@@ -1,0 +1,108 @@
+{
+  "dataset_id": "tei-issuer-financial-facts-fy2023-swis-addendum",
+  "dataset_version": "0.1.0",
+  "status": "research_capture_not_approved_for_publication",
+  "captured_on": "2026-12-08",
+  "reporting_period": "FY2023",
+  "currency": "TZS",
+  "purpose": "Selected audited FY2023 financial facts for SWIS to extend TEI historical issuer coverage.",
+  "limitations": [
+    "Selected facts only; not a complete financial statement dataset.",
+    "Swissport Tanzania PLC reports as a single Company; all observations are Company scope.",
+    "Amounts originally reported in TZS thousands have been converted to TZS million by dividing by 1,000. Amounts already reported in TZS million are retained; EPS remains TZS per share.",
+    "The FY2022 PAT conflict is resolved in favour of the audited statement: TZS 2,606 million. The financial summary table in the 2022 annual report agrees with this audited amount; no 2,290 figure is used.",
+    "Report approval/signing dates are not assumed to be public-availability timestamps. Publication timestamps remain unset; records are not approved for point-in-time factor scoring.",
+    "Independent maker-checker verification and governance approval remain outstanding.",
+    "No DSE market prices, volumes, turnover, indices, market capitalisation or valuation multiples are included."
+  ],
+  "issuers": [
+    {
+      "issuer_code": "SWIS",
+      "issuer_name": "Swissport Tanzania Plc",
+      "sector": "Commercial Services",
+      "source": {
+        "title": "Swissport Tanzania Plc Audited Financial Results FY2023",
+        "publisher": "Swissport Tanzania Plc",
+        "url": "https://www.swissport.com/en/media/files/financial-statement-results-for-the-year-ended-31-december-2023",
+        "reporting_period": "year ended 2023-12-31",
+        "scope": "Company",
+        "source_type": "issuer_published_audited_annual_financial_statements",
+        "locators": "Audited statement of profit and loss and statement of financial position"
+      },
+      "facts": [
+        {
+          "metric": "revenue",
+          "value": "40521",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_TZS_millions_as_reported",
+          "source_locator": "Audited statement of profit and loss"
+        },
+        {
+          "metric": "other_operating_income",
+          "value": "413",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_TZS_millions_as_reported",
+          "source_locator": "Audited statement of profit and loss"
+        },
+        {
+          "metric": "total_revenue",
+          "value": "40934",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_TZS_millions_as_reported",
+          "source_locator": "Audited statement of profit and loss"
+        },
+        {
+          "metric": "operating_profit",
+          "value": "5855",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_TZS_millions_as_reported",
+          "source_locator": "Audited statement of profit and loss"
+        },
+        {
+          "metric": "profit_before_tax",
+          "value": "5458",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_TZS_millions_as_reported",
+          "source_locator": "Audited statement of profit and loss"
+        },
+        {
+          "metric": "profit_for_year",
+          "value": "3696",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_TZS_millions_as_reported",
+          "source_locator": "Audited statement of profit and loss"
+        },
+        {
+          "metric": "earnings_per_share",
+          "value": "103",
+          "unit": "TZS per share",
+          "scope": "company",
+          "precision": "audited_basic_eps_as_reported",
+          "source_locator": "Basic EPS"
+        },
+        {
+          "metric": "total_assets",
+          "value": "45052",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_TZS_millions_as_reported",
+          "source_locator": "Audited statement of financial position"
+        },
+        {
+          "metric": "total_equity",
+          "value": "33383",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_TZS_millions_as_reported",
+          "source_locator": "Audited statement of financial position"
+        }
+      ]
+    }
+  ]
+}
