@@ -118,3 +118,32 @@ PR #108 connected the approved-observation workflow to the FCFF DCF engine and a
 - DSE source rights, data publication rights, end-to-end staging tests, backup/restore rehearsal, security/performance/accessibility testing, and operational monitoring remain release gates.
 
 A preview build or successful CI run proves code/build checks, not production readiness or permission to publish source data.
+
+
+## 6. Superseding calculation-audit update — 8 December 2026 (PR #110)
+
+PR #110 expanded independent formula-reference coverage. The API suite now reports **636 passing tests** (including the approved-observation bridge tests from PR #108). New synthetic benchmarks independently check:
+
+- NPV and MIRR using period-zero discounting, financing, and reinvestment equations.
+- XIRR for a dated one-year investment with a 365-day basis.
+- Sample covariance/correlation and portfolio variance, volatility, and Euler risk contributions.
+- Benchmark beta, Jensen alpha, and Treynor ratio.
+- Trading multiples, peer median, and implied share price.
+- Direct and inverse FX translation under the stated quote convention.
+- Equity liquidity diagnostics including zero-trading days, Amihud illiquidity, and turnover.
+- Common-size financial statements and the accounting equation.
+- Earnings accrual, cash-conversion, and operating cash-flow margin.
+- Descriptive statistics, Pearson correlation, and simple OLS regression.
+- Credit-spread CS01, spread duration, and shocked repricing.
+
+These are deterministic synthetic checks, not a substitute for validating source data, day-count choices, accounting policies, model suitability, or market conventions.
+
+### Still outstanding
+
+- Efficient-frontier/optimisation algorithms and broader portfolio constraints need independent reference tests.
+- Additional multi-cash-flow bond, credit-spread, XIRR non-conventional-flow, and edge-case tests remain useful.
+- This benchmark set does not yet prove every calculation family is fully audited; continue checking untested modules and alternative conventions.
+- Full production workflow readiness remains blocked by missing Vercel environment variables and hosted Supabase/PostgreSQL/private-storage/ClamAV configuration. The live API `/health` is HTTP 200 while `/ready` is HTTP 503.
+- Full durable valuation-run snapshot persistence, concept taxonomy approval, automated extraction, source rights, staging E2E, recovery, security, performance, accessibility, and monitoring remain open.
+
+The earlier PR #108 audit entry remains historically accurate for its commit; this section supersedes its list of outstanding calculation families and test count.

@@ -57,8 +57,8 @@ See the [completion register](status/completion-register.md) for the verified im
 - [x] Fixed-income workspace connected to bond price, YTM, duration/convexity/DV01 and credit-spread APIs
 - [x] Portfolio risk and money-weighted return workspaces connected to calculation APIs
 - [ ] Add authenticated persistence and saved workspaces where explicitly approved
-- [x] Add independent formula benchmarks for CAPM, WACC, DCF, Gordon/multistage DDM, bond price/YTM, duration/convexity/DV01, and portfolio stress
-- [ ] Expand independent calculation-engine verification across remaining modules, including portfolio covariance/frontier, XIRR, and capital-budgeting methods
+- [x] Add independent formula benchmarks for CAPM, WACC, DCF, Gordon/multistage DDM, bond price/YTM, duration/convexity/DV01, portfolio stress, NPV/MIRR/XIRR, covariance/risk attribution, benchmark beta/alpha, trading multiples, FX, liquidity, financial statements, earnings quality, and academic statistics
+- [ ] Complete remaining independent audits for optimisation/frontier algorithms, deeper edge cases, and any calculation family without a standalone reference benchmark
 
 ## Phase 6 — Academic research
 - Reproducible datasets and transformations
