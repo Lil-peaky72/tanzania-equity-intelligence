@@ -78,8 +78,12 @@ uses. No source is automatically approved by this pipeline.
 
 ## CSV schemas
 
-Header names are exact; extra columns are retained as source context only when
-included in each row, and required columns may not be omitted.
+Header names are exact and required columns may not be omitted. Unrecognized
+columns do not enter normalized observations. Raw row contents are retained
+for quarantined records; accepted normalized records retain the source record
+reference and source-file hash, not a copy of the original CSV bytes. Original
+file retention awaits the separately gated private-storage and malware-scanning
+capability.
 
 Equity daily bars:
 
