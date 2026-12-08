@@ -14,10 +14,13 @@ import {
   ShieldCheck,
   Sigma,
 } from "lucide-react";
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { postCalculation, type CalculationPath } from "@/lib/calculation-api";
 
 type AnalysisKind = "descriptive" | "correlation" | "regression";
 type CalculationResult = Record<string, unknown>;
+type ResearchUser = { id: string; email: string | null };
+type SavedProject = { id: string; title: string; updated_at: string };
 
 const ANALYSES: Array<{ id: AnalysisKind; title: string; detail: string }> = [
   { id: "descriptive", title: "Descriptive statistics", detail: "Distribution and dispersion of one variable" },
@@ -72,6 +75,70 @@ export function AcademicResearchWorkspace() {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<CalculationResult | null>(null);
   const [runMetadata, setRunMetadata] = useState<{ calculation: string; methodologyVersion: string; sourceReference: string; sampleDefinition: string } | null>(null);
+  const [apiStatus, setApiStatus] = useState<"checking" | "available" | "unavailable">("checking");
+  const [apiStatusMessage, setApiStatusMessage] = useState("Checking calculation service…");
+  const [authUser, setAuthUser] = useState<ResearchUser | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [projectTitle, setProjectTitle] = useState("Untitled research project");
+  const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
+  const [savedProjects, setSavedProjects] = useState<SavedProject[]>([]);
+  const [selectedProjectId, setSelectedProjectId] = useState("");
+  const [projectBusy, setProjectBusy] = useState(false);
+  const [projectNotice, setProjectNotice] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/calculations/health", { cache: "no-store" })
+      .then(async (response) => {
+        const payload = await response.json() as { status?: string; detail?: string; version?: string };
+        if (!active) return;
+        if (response.ok && payload.status === "ok") {
+          setApiStatus("available");
+          setApiStatusMessage(payload.version ? `Calculation API online · v${payload.version}` : "Calculation API online");
+        } else {
+          setApiStatus("unavailable");
+          setApiStatusMessage(payload.detail ?? "Calculation service is not configured.");
+        }
+      })
+      .catch(() => {
+        if (!active) return;
+        setApiStatus("unavailable");
+        setApiStatusMessage("Calculation service could not be reached.");
+      });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/research-auth/session", { cache: "no-store" })
+      .then(async (response) => {
+        if (!active) return;
+        if (!response.ok) { setAuthUser(null); return; }
+        const payload = await response.json() as { user?: ResearchUser | null };
+        if (active) setAuthUser(payload.user ?? null);
+      })
+      .catch(() => { if (active) setAuthUser(null); })
+      .finally(() => { if (active) setAuthLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!authUser) return;
+    let active = true;
+    fetch("/api/research-projects", { cache: "no-store" })
+      .then(async (response) => {
+        const payload = await response.json() as { projects?: SavedProject[]; detail?: string };
+        if (!response.ok) throw new Error(payload.detail ?? "Could not load saved projects.");
+        if (active) setSavedProjects(Array.isArray(payload.projects) ? payload.projects : []);
+      })
+      .catch((loadError) => {
+        if (active) setProjectNotice(loadError instanceof Error ? loadError.message : "Could not load saved projects.");
+      });
+    return () => { active = false; };
+  }, [authUser]);
 
   const selectedAnalysis = useMemo(
     () => ANALYSES.find((item) => item.id === analysis) ?? ANALYSES[0],
@@ -123,31 +190,16 @@ export function AcademicResearchWorkspace() {
         ? { observations: observationsY }
         : { x_observations: observationsX, y_observations: observationsY };
 
+      if (apiStatus !== "available") {
+        throw new Error(apiStatusMessage || "The calculation service is not ready.");
+      }
       setIsRunning(true);
-      const response = await fetch(`/api/calculations/academic/${endpoint}`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(payload),
-        cache: "no-store",
-      });
-      const responseText = await response.text();
-      let responsePayload: unknown;
-      try {
-        responsePayload = responseText ? JSON.parse(responseText) : {};
-      } catch {
-        throw new Error("The calculation service returned invalid JSON.");
-      }
-      if (!response.ok) {
-        const detail = typeof responsePayload === "object" && responsePayload !== null && "detail" in responsePayload
-          ? (responsePayload as { detail?: unknown }).detail
-          : null;
-        throw new Error(typeof detail === "string" ? detail : `Calculation failed (${response.status}).`);
-      }
-      const envelope = record(responsePayload);
+      const path = `academic/${endpoint}` as CalculationPath;
+      const envelope = await postCalculation<typeof payload, CalculationResult>(path, payload);
       setResult(record(envelope.result));
       setRunMetadata({
-        calculation: typeof envelope.calculation === "string" ? envelope.calculation : endpoint,
-        methodologyVersion: typeof envelope.methodology_version === "string" ? envelope.methodology_version : "Not supplied",
+        calculation: envelope.calculation,
+        methodologyVersion: envelope.methodology_version,
         sourceReference: sourceReference.trim(),
         sampleDefinition: sampleDefinition.trim(),
       });
@@ -155,6 +207,112 @@ export function AcademicResearchWorkspace() {
       setError(runError instanceof Error ? runError.message : "The research calculation could not be completed.");
     } finally {
       setIsRunning(false);
+    }
+  }
+
+  async function signIn(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setAuthError(null);
+    setAuthLoading(true);
+    try {
+      const response = await fetch("/api/research-auth/login", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email: authEmail, password: authPassword }),
+      });
+      const payload = await response.json() as { user?: ResearchUser; detail?: string };
+      if (!response.ok || !payload.user) throw new Error(payload.detail ?? "Sign-in failed.");
+      setAuthUser(payload.user);
+      setAuthPassword("");
+      setProjectNotice("Signed in. Your saved research projects are ready.");
+    } catch (signInError) {
+      setAuthError(signInError instanceof Error ? signInError.message : "Sign-in failed.");
+    } finally {
+      setAuthLoading(false);
+    }
+  }
+
+  async function signOut() {
+    setProjectBusy(true);
+    try {
+      await fetch("/api/research-auth/logout", { method: "POST" });
+      setAuthUser(null);
+      setSavedProjects([]);
+      setActiveProjectId(null);
+      setProjectNotice("You have signed out.");
+    } finally {
+      setProjectBusy(false);
+    }
+  }
+
+  async function refreshProjects() {
+    const response = await fetch("/api/research-projects", { cache: "no-store" });
+    const payload = await response.json() as { projects?: SavedProject[]; detail?: string };
+    if (!response.ok) throw new Error(payload.detail ?? "Could not refresh saved projects.");
+    setSavedProjects(Array.isArray(payload.projects) ? payload.projects : []);
+  }
+
+  async function saveProject() {
+    if (!authUser) { setProjectNotice("Sign in to save projects to your private workspace."); return; }
+    setProjectBusy(true);
+    setProjectNotice("");
+    try {
+      const response = await fetch("/api/research-projects", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          id: activeProjectId,
+          title: projectTitle.trim() || "Untitled research project",
+          changeSummary: result ? "Saved analysis and calculation output" : "Saved research inputs",
+          content: {
+            analysis, xName, yName, xValues, yValues, sourceReference, sampleDefinition,
+            result, runMetadata,
+          },
+        }),
+      });
+      const payload = await response.json() as { id?: string; revisionNumber?: number; detail?: string };
+      if (!response.ok || !payload.id) throw new Error(payload.detail ?? "Project could not be saved.");
+      setActiveProjectId(payload.id);
+      setSelectedProjectId(payload.id);
+      await refreshProjects();
+      setProjectNotice(`Saved successfully · revision ${payload.revisionNumber ?? 1}`);
+    } catch (saveError) {
+      setProjectNotice(saveError instanceof Error ? saveError.message : "Project could not be saved.");
+    } finally {
+      setProjectBusy(false);
+    }
+  }
+
+  async function loadProject() {
+    if (!selectedProjectId) return;
+    setProjectBusy(true);
+    setProjectNotice("");
+    try {
+      const response = await fetch(`/api/research-projects?id=${encodeURIComponent(selectedProjectId)}`, { cache: "no-store" });
+      const payload = await response.json() as {
+        project?: { id: string; title: string };
+        revision?: { content?: unknown };
+        detail?: string;
+      };
+      if (!response.ok || !payload.project) throw new Error(payload.detail ?? "Project could not be loaded.");
+      const saved = record(payload.revision?.content);
+      if (saved.analysis === "descriptive" || saved.analysis === "correlation" || saved.analysis === "regression") setAnalysis(saved.analysis);
+      if (typeof saved.xName === "string") setXName(saved.xName);
+      if (typeof saved.yName === "string") setYName(saved.yName);
+      if (typeof saved.xValues === "string") setXValues(saved.xValues);
+      if (typeof saved.yValues === "string") setYValues(saved.yValues);
+      if (typeof saved.sourceReference === "string") setSourceReference(saved.sourceReference);
+      if (typeof saved.sampleDefinition === "string") setSampleDefinition(saved.sampleDefinition);
+      setResult(saved.result && typeof saved.result === "object" ? record(saved.result) : null);
+      setRunMetadata(saved.runMetadata && typeof saved.runMetadata === "object" ? saved.runMetadata as { calculation: string; methodologyVersion: string; sourceReference: string; sampleDefinition: string } : null);
+      setActiveProjectId(payload.project.id);
+      setProjectTitle(payload.project.title);
+      setProjectNotice("Saved project loaded.");
+      setError(null);
+    } catch (loadError) {
+      setProjectNotice(loadError instanceof Error ? loadError.message : "Project could not be loaded.");
+    } finally {
+      setProjectBusy(false);
     }
   }
 
@@ -185,7 +343,10 @@ export function AcademicResearchWorkspace() {
       <section className="main-area">
         <header className="topbar">
           <div className="breadcrumb"><Link href="/">Workspace</Link><span className="crumb-separator">/</span><strong>Academic research</strong></div>
-          <div className="topbar-actions"><div className="environment-pill"><span /> DEVELOPMENT</div><div className="avatar" aria-label="Guest workspace">G</div></div>
+          <div className="topbar-actions">
+            <div className={apiStatus === "available" ? "environment-pill academic-api-pill" : "environment-pill academic-api-pill academic-api-offline"} title={apiStatusMessage}><span /> {apiStatus === "checking" ? "API CHECKING" : apiStatus === "available" ? "API ONLINE" : "API OFFLINE"}</div>
+            {authUser ? <><span className="academic-user-email">{authUser.email ?? "Signed in"}</span><button className="academic-signout-button" type="button" onClick={signOut} disabled={projectBusy}>Sign out</button></> : <span className="avatar" aria-label="Guest workspace">G</span>}
+          </div>
         </header>
 
         <div className="content academic-content">
@@ -203,6 +364,30 @@ export function AcademicResearchWorkspace() {
             <div><LockKeyhole size={18} /></div>
             <section><strong>Bring your own evidence</strong><p>No sample data, market prices or research conclusions are preloaded. Inputs are sent to the calculation API for this run only and are not saved as a dataset by this workspace.</p></section>
             <span><ShieldCheck size={14} /> NO SYNTHETIC DATA</span>
+          </section>
+
+          <section className="academic-account-panel">
+            <div className="academic-account-heading">
+              <div><strong>Research account & saved projects</strong><span>{authUser ? `Signed in as ${authUser.email ?? "researcher"}` : "Sign in to keep your work across devices"}</span></div>
+              {authUser ? <span className="academic-account-state">PRIVATE WORKSPACE</span> : <span className="academic-account-state">GUEST MODE</span>}
+            </div>
+            {!authUser ? (
+              <form className="academic-auth-form" onSubmit={signIn}>
+                <label><span>Email</span><input type="email" autoComplete="username" value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} placeholder="you@example.com" required /></label>
+                <label><span>Password</span><input type="password" autoComplete="current-password" value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} placeholder="Your account password" required /></label>
+                <button type="submit" disabled={authLoading}>{authLoading ? "Checking…" : "Sign in"}</button>
+                <small>Use your existing TEI Supabase account. Account registration is managed separately.</small>
+              </form>
+            ) : (
+              <div className="academic-project-controls">
+                <label className="academic-project-title"><span>Project title</span><input value={projectTitle} onChange={(event) => setProjectTitle(event.target.value)} maxLength={200} /></label>
+                <label className="academic-project-picker"><span>Saved projects</span><select value={selectedProjectId} onChange={(event) => setSelectedProjectId(event.target.value)}><option value="">Choose a project to open…</option>{savedProjects.map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}</select></label>
+                <button type="button" onClick={loadProject} disabled={!selectedProjectId || projectBusy}>Open project</button>
+                <button type="button" onClick={saveProject} disabled={projectBusy}>{projectBusy ? "Saving…" : activeProjectId ? "Save revision" : "Save project"}</button>
+              </div>
+            )}
+            {authError ? <p className="academic-account-error" role="alert">{authError}</p> : null}
+            {projectNotice ? <p className="academic-account-notice" role="status">{projectNotice}</p> : null}
           </section>
 
           <section className="academic-analysis-tabs" aria-label="Choose a statistical method">
@@ -227,8 +412,9 @@ export function AcademicResearchWorkspace() {
               <label className="academic-field"><span>{analysis === "descriptive" ? "Variable name" : "Variable Y name"}</span><input value={yName} onChange={(event) => updateInput(setYName, event.target.value)} /></label>
               <label className="academic-field"><span>{analysis === "descriptive" ? "Observations" : `${yName || "Y"} observations`}</span><textarea value={yValues} onChange={(event) => updateInput(setYValues, event.target.value)} placeholder="Enter values separated by commas or new lines" rows={5} required /></label>
               <div className="academic-input-help"><Info size={14} /><span>Use decimal values only. Paired observations must already be aligned row-by-row; the engine will not sort, join or impute data.</span></div>
+              {apiStatus !== "available" ? <p className="academic-api-message" role="status"><CircleAlert size={14} /> {apiStatusMessage}</p> : null}
               {error ? <p className="academic-error" role="alert"><CircleAlert size={14} /> {error}</p> : null}
-              <button className="academic-run-button" type="submit" disabled={isRunning}>
+              <button className="academic-run-button" type="submit" disabled={isRunning || apiStatus !== "available"}>
                 {isRunning ? <><Activity className="academic-spinner" size={15} /> Calculating…</> : <><Sigma size={15} /> Run {selectedAnalysis.title}</>}
               </button>
             </form>

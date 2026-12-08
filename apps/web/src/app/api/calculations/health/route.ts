@@ -4,9 +4,15 @@ export const runtime = "nodejs";
 
 export async function GET() {
   const apiBase = process.env.TEI_API_BASE_URL;
-  if (!apiBase) {
+  const serviceSecret = process.env.TEI_API_SHARED_SECRET;
+  if (!apiBase || !serviceSecret) {
     return NextResponse.json(
-      { status: "unconfigured", detail: "Calculation service URL is not configured." },
+      {
+        status: "unconfigured",
+        detail: !apiBase
+          ? "Calculation service URL is not configured."
+          : "Calculation service credentials are not configured on the web deployment.",
+      },
       { status: 503 },
     );
   }
