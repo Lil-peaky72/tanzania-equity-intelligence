@@ -31,6 +31,9 @@ async def import_market_csv(
         raise HTTPException(status_code=403, detail="A global data_admin role is required.")
     if not filename.lower().endswith(".csv"):
         raise HTTPException(status_code=422, detail="filename must end in .csv")
+    media_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+    if media_type not in {"text/csv", "application/octet-stream"}:
+        raise HTTPException(status_code=415, detail="Content-Type must be text/csv or application/octet-stream.")
     content = await request.body()
     if not content:
         raise HTTPException(status_code=422, detail="CSV request body is empty.")
