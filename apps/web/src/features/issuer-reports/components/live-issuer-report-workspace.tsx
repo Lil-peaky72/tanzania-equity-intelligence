@@ -116,7 +116,7 @@ async function extractPdfFinancialRows(file:File,runOcr:boolean):Promise<{candid
     const viewport=page.getViewport({scale:1.65});
     const canvas=globalThis.document.createElement("canvas");canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
     const context=canvas.getContext("2d");if(!context)throw new Error("This browser could not create a PDF rendering surface for OCR.");
-    await page.render({canvasContext:context,viewport}).promise;
+    await page.render({canvas,viewport}).promise;
     const result=await ocrWorker.recognize(canvas);
     const pageConfidence=Number.isFinite(result.data.confidence)?Math.max(0,Math.min(100,result.data.confidence)):null;
     const confidenceNote=pageConfidence===null?" · page OCR confidence unavailable":" · page OCR confidence "+Math.round(pageConfidence)+"/100";
