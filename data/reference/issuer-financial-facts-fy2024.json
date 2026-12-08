@@ -1,0 +1,193 @@
+{
+  "dataset_id": "tei-issuer-financial-facts-fy2024-pilot",
+  "dataset_version": "0.1.0",
+  "status": "research_capture_not_approved_for_publication",
+  "captured_on": "2026-12-08",
+  "reporting_period": "FY2024",
+  "currency": "TZS",
+  "purpose": "Source-linked pilot facts for testing issuer research workflows; not a complete financial dataset or investment recommendation.",
+  "limitations": [
+    "Only selected facts are included; this is not a complete set of financial statements.",
+    "Values are transcribed from issuer-published reports and require independent maker-checker review before analytical or public use.",
+    "Reporting scope differs by issuer and sometimes by metric. Do not compare across issuers without reconciling scope, definitions, accounting basis and units.",
+    "Publication/availability timestamps have not been fully verified for point-in-time factor research. These records must not be passed into point-in-time factor scoring.",
+    "No DSE prices, volumes, index values, market capitalisation or derived valuation multiples are included.",
+    "Source documents remain hosted by their publishers; this repository stores selected factual observations and source references, not copies of the reports."
+  ],
+  "issuers": [
+    {
+      "issuer_code": "CRDB",
+      "issuer_name": "CRDB Bank Plc",
+      "sector": "Banks, Finance & Investments",
+      "source": {
+        "title": "2024 Integrated Report & Consolidated Financial Statements",
+        "publisher": "CRDB Bank Plc",
+        "url": "https://crdbbank.co.tz/storage/app/media/Our%20Investors/Annual%20Reports/CRDB%20Bank%20IR%202024_QR.pdf#page=4",
+        "report_page": "printed pages 4-5",
+        "table": "A snapshot of Group Performance; Key Ratios",
+        "reporting_period": "year ended 2024-12-31",
+        "source_type": "issuer_published_annual_report"
+      },
+      "facts": [
+        {
+          "metric": "profit_after_tax",
+          "value": "551.5",
+          "unit": "TZS billion",
+          "scope": "group",
+          "precision": "reported_to_one_decimal",
+          "comparison_period": "FY2023",
+          "comparison_value": "422.8",
+          "source_locator": "printed page 4, A snapshot of Group Performance"
+        },
+        {
+          "metric": "total_assets",
+          "value": "16698.8",
+          "unit": "TZS billion",
+          "scope": "group",
+          "precision": "reported_to_one_decimal",
+          "source_locator": "printed page 4, A snapshot of Group Performance"
+        },
+        {
+          "metric": "earnings_per_share",
+          "value": "211.2",
+          "unit": "TZS per share",
+          "scope": "group",
+          "precision": "reported_to_one_decimal",
+          "source_locator": "printed page 5, Key Ratios"
+        },
+        {
+          "metric": "return_on_equity",
+          "value": "27.7",
+          "unit": "percent",
+          "scope": "group",
+          "precision": "reported_to_one_decimal",
+          "source_locator": "printed page 5, Key Ratios"
+        },
+        {
+          "metric": "cost_to_income_ratio",
+          "value": "45.7",
+          "unit": "percent",
+          "scope": "group",
+          "precision": "reported_to_one_decimal",
+          "source_locator": "printed page 5, Key Ratios"
+        },
+        {
+          "metric": "non_performing_loan_ratio",
+          "value": "2.9",
+          "unit": "percent",
+          "scope": "group",
+          "precision": "reported_to_one_decimal",
+          "source_locator": "printed page 5, Key Ratios"
+        }
+      ]
+    },
+    {
+      "issuer_code": "NMB",
+      "issuer_name": "NMB Bank Plc",
+      "sector": "Banks, Finance & Investments",
+      "source": {
+        "title": "NMB Integrated Annual Report 2024",
+        "publisher": "NMB Bank Plc",
+        "url": "https://www.nmbbank.co.tz/images/documents/NMB_Intergrated_Annual_Report_2024.pdf#page=81",
+        "report_page": "printed page 49 (PDF page reference in source URL)",
+        "table": "CFO's Statement; Profit & Loss Summary",
+        "reporting_period": "year ended 2024-12-31",
+        "source_type": "issuer_published_annual_report"
+      },
+      "facts": [
+        {
+          "metric": "profit_before_tax",
+          "value": "931",
+          "unit": "TZS billion",
+          "scope": "bank",
+          "precision": "rounded_as_reported",
+          "comparison_period": "FY2023",
+          "comparison_value": "775",
+          "source_locator": "printed page 49, Table 11: Profit & Loss Summary"
+        },
+        {
+          "metric": "profit_after_tax",
+          "value": "647",
+          "unit": "TZS billion",
+          "scope": "bank",
+          "precision": "rounded_as_reported",
+          "comparison_period": "FY2023",
+          "comparison_value": "545",
+          "source_locator": "printed page 49, Table 11: Profit & Loss Summary"
+        },
+        {
+          "metric": "total_income",
+          "value": "1637",
+          "unit": "TZS billion",
+          "scope": "bank",
+          "precision": "rounded_as_reported",
+          "comparison_period": "FY2023",
+          "comparison_value": "1406",
+          "source_locator": "printed page 49, Table 11: Profit & Loss Summary"
+        },
+        {
+          "metric": "cost_to_income_ratio",
+          "value": "38",
+          "unit": "percent",
+          "scope": "bank",
+          "precision": "rounded_as_reported",
+          "comparison_period": "FY2023",
+          "comparison_value": "39",
+          "source_locator": "printed page 49, CFO's Statement"
+        }
+      ]
+    },
+    {
+      "issuer_code": "TBL",
+      "issuer_name": "Tanzania Breweries Plc",
+      "sector": "Commercial Services",
+      "source": {
+        "title": "2024 Annual Report and Financial Statements",
+        "publisher": "Tanzania Breweries Plc",
+        "url": "https://tanzaniabreweries.co.tz/sites/g/files/wnfebl10571/files/2025-07/2024_Annual_Report_TBL_July.pdf#page=61",
+        "report_page": "PDF page reference 61; financial statements for year ended 2024-12-31",
+        "table": "Consolidated statement of profit or loss",
+        "reporting_period": "year ended 2024-12-31",
+        "source_type": "issuer_published_annual_report"
+      },
+      "facts": [
+        {
+          "metric": "revenue",
+          "value": "1467458",
+          "unit": "TZS million",
+          "scope": "group",
+          "precision": "reported_exact_to_TZS_million",
+          "comparison_period": "FY2023",
+          "comparison_value": "1272254",
+          "source_locator": "Consolidated statement of profit or loss, Revenue from contracts with customers"
+        },
+        {
+          "metric": "operating_profit",
+          "value": "275722",
+          "unit": "TZS million",
+          "scope": "group",
+          "precision": "reported_exact_to_TZS_million",
+          "comparison_period": "FY2023",
+          "comparison_value": "224200",
+          "source_locator": "Consolidated statement of profit or loss, Operating profit"
+        },
+        {
+          "metric": "profit_before_tax",
+          "value": "231647",
+          "unit": "TZS million",
+          "scope": "group",
+          "precision": "reported_exact_to_TZS_million",
+          "source_locator": "Consolidated statement of profit or loss, Profit before income tax"
+        },
+        {
+          "metric": "profit_for_year_continuing_operations",
+          "value": "163074",
+          "unit": "TZS million",
+          "scope": "group",
+          "precision": "reported_exact_to_TZS_million",
+          "source_locator": "Consolidated statement of profit or loss, Profit for the year from continued operations"
+        }
+      ]
+    }
+  ]
+}
