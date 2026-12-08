@@ -16,7 +16,7 @@ This historical pilot adds 20 issuer-year records and 172 selected facts across 
 | Tanzania Breweries Plc (TBL) | Consumer Goods | Yes | Yes | Yes | Yes | Group |
 | DCB Commercial Bank Plc | Banks | Yes | Yes | Yes | Yes | Bank |
 
-The data files are deliberately split by financial year because TEI's existing governance import adapter accepts one reporting period per dataset and rejects duplicate issuer/metric combinations. Each year's file can therefore be submitted independently through the existing pending-review workflow.
+The data files are deliberately split by financial year because TEI's existing governance import adapter accepts one reporting period per dataset and rejects duplicate issuer/metric combinations. FY2024 is split into the existing CRDB/NMB/TBL file and a separate TCC/DCB addendum; these files have disjoint issuer sets. Each file can therefore be submitted independently through the existing pending-review workflow.
 
 ## Source and metric approach
 
@@ -44,4 +44,4 @@ These files use the existing `research_capture_not_approved_for_publication` sta
 
 ## Follow-on work
 
-The FY2020–FY2023 datasets now complement the FY2024 and FY2025 pilots. Remaining work for a production-grade historical panel is broader issuer coverage, concept harmonisation, review of restatements and scope changes, evidence of public-availability timestamps, and sector-specific peer-group definitions. Do not infer missing observations or interpolate annual facts.
+The FY2020–FY2023 datasets now complement the FY2024 bridge addendum and the FY2025 TCC/DCB pilot. Together with the existing FY2024 CRDB/NMB/TBL and FY2025 CRDB/NMB/TBL datasets, this gives the first five-issuer financial history from FY2020 to FY2025. Remaining work for a production-grade DSE-wide panel is broader issuer coverage, concept harmonisation, review of restatements and scope changes, evidence of public-availability timestamps, and sector-specific peer-group definitions. Do not infer missing observations or interpolate annual facts.
