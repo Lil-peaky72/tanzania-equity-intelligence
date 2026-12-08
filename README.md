@@ -37,13 +37,14 @@ See [System Architecture](docs/architecture/overview.md), [Development Roadmap](
 - Deterministic calculation domains covering equity valuation, fixed income, portfolio/risk, financial-statement analysis, capital budgeting, statistical research, and related methods.
 - Versioned calculation API routes with request validation, decimal-safe responses, service authentication, and API tests.
 - Authenticated issuer-report API workflow: report registration/listing, private evidence intake, manual extraction-run and candidate recording, immutable revisions, revision-bound validation, maker-checker review, approved-observation retrieval, and append-only audit events.
+- Approved-observation FCFF DCF bridge: explicit concept-code mapping, report-period/currency/unit/scale checks, analyst-supplied forecast assumptions, source/reviewer lineage, SHA-256 input/result fingerprints, transactional candidate locking, and valuation audit events. The authenticated issuer workspace exposes the DCF controls.
 - Durable PostgreSQL workflow adapter and private Supabase evidence-storage adapter, with fail-closed configuration and a `/ready` dependency probe. These are implemented in code but have not yet been configured against production infrastructure.
 - Frontend workspaces for authenticated issuer-report intake/review, portfolio-risk analysis, and investment-thesis tracking.
 - Audited issuer financial facts for FY2020–FY2025 covering **9 listed issuers, 54 issuer-year records, and 408 selected facts**: CRDB, NMB, TCC, TBL, DCB, TOL, SWIS, TPCC, and DSE.
 
 ### Important limitations
 
-- The issuer-report workflow has API routes and durable adapter implementations, but hosted database migrations, RLS, Supabase roles/users, private bucket, malware scanner, and deployment secrets are not configured or approved for production. The live workflow must not be treated as operational until `/ready` passes against isolated staging infrastructure and end-to-end tests succeed.
+- The issuer-report workflow and approved-observation DCF bridge are implemented in code and preview-tested, but hosted database migrations, RLS, Supabase roles/users, private bucket, malware scanner, and deployment secrets are not configured or approved for production. The live workflow must not be treated as operational until `/ready` passes against isolated staging infrastructure and end-to-end tests succeed. The DCF bridge currently records fingerprints and candidate IDs in the audit log; it does not yet persist a full valuation-run record.
 - The captured FY2020–FY2025 issuer datasets remain `research_capture_not_approved_for_publication`. They must not be represented as automatically approved public data or used to bypass the review and publication gates.
 - Historical DSE prices, volumes, turnover, indices, market capitalisation, and valuation multiples are not included in the issuer-fact coverage. DSE market-data access and usage rights must be cleared before ingestion or redistribution.
 - Automated document extraction is not implemented; extraction runs are currently recorded from manual/import workflows.
