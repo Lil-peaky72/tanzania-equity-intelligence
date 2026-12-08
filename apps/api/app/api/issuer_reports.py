@@ -89,6 +89,8 @@ def register_evidence(
         return service.register_evidence(actor, report_id, command)
     except WorkflowError as exc:
         _raise_http(exc)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from None
 
 
 @router.post("/{report_id}/extraction-runs", status_code=201)
