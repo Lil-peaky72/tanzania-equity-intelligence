@@ -14,7 +14,8 @@ from psycopg.types.json import Jsonb
 from app.domains.governance.evidence import SourceRightsStatus
 from app.domains.market_data.models import MarketDataSource, MarketDataSourceType
 from .csv_import import (
-    IndexDailyLevel, MarketDataImportBatch, QuarantinedRow,
+    EquityMarketCapSnapshot, IndexDailyLevel, MarketDailySummary,
+    MarketDataImportBatch, QuarantinedRow,
 )
 
 
@@ -95,6 +96,44 @@ class PostgresMarketDataImportStore:
             (source_id,index_code,trade_date), returning=True,
         )
         return row is not None
+
+    def contains_market_cap(self, source_id: UUID, instrument_code: str, trade_date: date) -> bool:
+        row = self._execute(
+            "select 1 from public.tei_equity_market_cap_snapshots where source_id=%s and instrument_code=%s and trade_date=%s",
+            (source_id,instrument_code,trade_date), returning=True,
+        )
+        return row is not None
+
+    def contains_market_summary(self, source_id: UUID, trade_date: date) -> bool:
+        row = self._execute(
+            "select 1 from public.tei_market_daily_summaries where source_id=%s and trade_date=%s",
+            (source_id,trade_date), returning=True,
+        )
+        return row is not None
+
+    def add_market_caps(self, rows: tuple[EquityMarketCapSnapshot, ...], batch_id: UUID) -> None:
+        for row in rows:
+            self._execute(
+                """insert into public.tei_equity_market_cap_snapshots
+                   (id,batch_id,source_id,instrument_code,trade_date,market_cap,
+                    currency_code,source_record_reference,captured_at)
+                   values (%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+                (row.id,batch_id,row.source_id,row.instrument_code,row.trade_date,
+                 row.market_cap,row.currency_code,row.source_record_reference,row.captured_at),
+            )
+
+    def add_market_summaries(self, rows: tuple[MarketDailySummary, ...], batch_id: UUID) -> None:
+        for row in rows:
+            self._execute(
+                """insert into public.tei_market_daily_summaries
+                   (id,batch_id,source_id,trade_date,total_market_cap,domestic_market_cap,
+                    equity_turnover,equity_volume,equity_deal_count,currency_code,
+                    source_record_reference,captured_at)
+                   values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+                (row.id,batch_id,row.source_id,row.trade_date,row.total_market_cap,
+                 row.domestic_market_cap,row.equity_turnover,row.equity_volume,
+                 row.equity_deal_count,row.currency_code,row.source_record_reference,row.captured_at),
+            )
 
     def add_daily_bars(self, rows, batch_id: UUID) -> None:
         for row in rows:
