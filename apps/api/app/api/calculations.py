@@ -12,9 +12,7 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field, model_validator
-
-from app.api.request_validation import first_non_finite_decimal
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.domains.fixed_income.bond_pricing import (
     BondCashFlow,
@@ -43,13 +41,6 @@ router = APIRouter(prefix="/api/v1/calculations", tags=["calculations"])
 
 class StrictRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-
-    @model_validator(mode="after")
-    def reject_non_finite_decimals(self):
-        invalid_path = first_non_finite_decimal(self.model_dump())
-        if invalid_path is not None:
-            raise ValueError(f"{invalid_path} must be finite.")
-        return self
 
 
 class CAPMRequest(StrictRequest):
