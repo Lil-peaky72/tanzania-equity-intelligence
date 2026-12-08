@@ -33,6 +33,17 @@ class SupabasePrivateEvidenceStore:
     def delete(self,key:str)->None:
         self._request("DELETE",key,None)
 
+    def check_ready(self) -> dict[str, bool]:
+        """Check scanner and private bucket independently for accurate readiness."""
+        scanner_ready = self._scanner.ping() if self._scanner is not None else False
+        private_bucket_ready = False
+        try:
+            self._verify_private_bucket()
+            private_bucket_ready = True
+        except (httpx.HTTPError, RuntimeError, ValueError):
+            pass
+        return {"private_bucket": private_bucket_ready, "malware_scanner": scanner_ready}
+
     def _verify_private_bucket(self) -> None:
         url = f"{self.base_url}/storage/v1/bucket/{quote(self.bucket, safe='')}"
         headers = {"apikey": self.service_key, "Authorization": f"Bearer {self.service_key}"}
