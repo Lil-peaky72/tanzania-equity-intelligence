@@ -9,7 +9,10 @@ import {
   LockKeyhole,
   ShieldCheck,
 } from "lucide-react";
-import { postReproducibleDcf } from "@/lib/calculation-api";
+import {
+  postReproducibleDcf,
+  type ReproducibleDcfEnvelope,
+} from "@/lib/calculation-api";
 import "./equity-valuation.css";
 
 interface DcfPeriodResult {
@@ -64,7 +67,7 @@ export function EquityValuationWorkspace() {
   const [nonOperatingAssets, setNonOperatingAssets] = useState("0");
   const [valuationDate, setValuationDate] = useState("");
   const [currencyCode, setCurrencyCode] = useState("TZS");
-  const [result, setResult] = useState<Awaited<ReturnType<typeof postReproducibleDcf<DcfResult>>> | null>(null);
+  const [result, setResult] = useState<ReproducibleDcfEnvelope<DcfResult> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
