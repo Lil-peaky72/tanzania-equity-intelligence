@@ -156,3 +156,18 @@ def test_health_remains_available_without_service_credential() -> None:
     response = unauthenticated.get("/health")
 
     assert response.status_code == 200
+
+
+def test_calculation_request_rejects_non_finite_decimal_at_boundary() -> None:
+    response = client.post(
+        "/api/v1/calculations/capm",
+        json={
+            "risk_free_rate": "NaN",
+            "beta": "1",
+            "equity_risk_premium": "0.06",
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["type"] == "finite_number"
+    assert response.json()["detail"][0]["loc"] == ["body", "risk_free_rate"]

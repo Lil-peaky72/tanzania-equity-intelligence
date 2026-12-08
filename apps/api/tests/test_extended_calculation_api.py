@@ -201,3 +201,30 @@ def test_reproducible_dcf_endpoint_rejects_invalid_currency_code():
         },
     )
     assert response.status_code == 422
+
+
+def test_nested_financial_statement_request_rejects_infinite_decimal() -> None:
+    response = client.post(
+        "/api/v1/calculations/financial-statements/analyze",
+        json={
+            "period_start": "2025-01-01",
+            "period_end": "2025-12-31",
+            "duration_months": 12,
+            "currency": "TZS",
+            "source_reference": "synthetic fixture",
+            "statements": {
+                "income_statement": {"revenue": "1000", "net_income": "100"},
+                "balance_sheet": {
+                    "total_assets": "Infinity",
+                    "total_liabilities": "300",
+                    "total_equity": "200",
+                },
+            },
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["type"] == "finite_number"
+    assert response.json()["detail"][0]["loc"] == [
+        "body", "statements", "balance_sheet", "total_assets"
+    ]
