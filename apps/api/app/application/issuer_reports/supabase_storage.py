@@ -17,7 +17,6 @@ class SupabasePrivateEvidenceStore:
         self.bucket=os.getenv("TEI_EVIDENCE_BUCKET","tei-evidence-private")
         configured_scanner = ClamAVScanner.from_env()
         self._malware_scan = malware_scan or (configured_scanner.scan if configured_scanner else None)
-        self._bucket_verified = False
         if not self.base_url or not self.service_key:
             raise RuntimeError("Supabase Storage credentials are required.")
         if not self.bucket or "/" in self.bucket:
@@ -35,8 +34,6 @@ class SupabasePrivateEvidenceStore:
         self._request("DELETE",key,None)
 
     def _verify_private_bucket(self) -> None:
-        if self._bucket_verified:
-            return
         url = f"{self.base_url}/storage/v1/bucket/{quote(self.bucket, safe='')}"
         headers = {"apikey": self.service_key, "Authorization": f"Bearer {self.service_key}"}
         response = httpx.get(url, headers=headers, timeout=10.0)
@@ -48,7 +45,6 @@ class SupabasePrivateEvidenceStore:
             raise RuntimeError("Private evidence bucket metadata was not valid JSON.") from None
         if bucket.get("public") is not False:
             raise RuntimeError("Evidence bucket must be private; public buckets are rejected.")
-        self._bucket_verified = True
 
     def _request(self,method:str,key:str,content:bytes|None)->None:
         if key.startswith("/") or ".." in key.split("/") or chr(92) in key:
