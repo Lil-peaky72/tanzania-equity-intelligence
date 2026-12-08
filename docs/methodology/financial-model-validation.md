@@ -1,7 +1,7 @@
 # TEI Financial Model Validation
 
 **Ruleset:** `financial-model-validation-v1`  
-**Status:** Initial reusable validation service  
+**Status:** Backend validation service with calculator-level analyst feedback  
 **Scope:** CAPM, WACC and selected financial-statement reconciliations.
 
 ## Outcomes
@@ -36,10 +36,10 @@ Recomputes market-value equity and debt weights, after-tax cost of debt, and wei
 
 ## Important limitations
 
-This increment provides a reusable backend validation service and deterministic tests. It does not yet attach validation reports to every API response or render a shared validation panel in all calculator pages. It does not verify source documents, accounting classifications, audit status, corporate-action adjustments, or market-data provenance. Those require explicit source and workflow integration.
+The CAPM/WACC and statement checks are available as reusable backend services. The Performance & Risk and Cost of Capital calculator pages also display calculator-level Passed / Warning / Failed checks, including sample-size, denominator, capital-structure, output-finiteness, country-risk and source-evidence checks. The current client-side panels are intentionally scoped to checks that can be established from those calculator inputs; they do not call the backend validation service or imply source verification. Other valuation, portfolio and fixed-income pages still require integration. It does not verify source documents, accounting classifications, audit status, corporate-action adjustments, or market-data provenance. Those require explicit source and workflow integration.
 
 The cash reconciliation assumes the caller maps source concepts to the exact documented keys. It must not be used when the issuer's statement presentation does not support that mapping.
 
 ## Verification
 
-Tests are in `apps/api/tests/test_financial_model_validation.py`. They cover reconciled and corrupted CAPM/WACC results, balanced and unbalanced accounting equations, cash reconciliation, unusual comparative movements, differing period durations and non-mutation of supplied inputs.
+The existing API quality workflow runs the full API test suite, including the new deterministic validation tests. The web quality workflow runs lint, frontend tests, type checking and a production build. Tests are in `apps/api/tests/test_financial_model_validation.py`. They cover reconciled and corrupted CAPM/WACC results, balanced and unbalanced accounting equations, cash reconciliation, unusual comparative movements, differing period durations and non-mutation of supplied inputs.
