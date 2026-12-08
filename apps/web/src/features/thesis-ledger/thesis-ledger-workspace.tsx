@@ -17,7 +17,7 @@ import {
   Target,
   XCircle,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState, useSyncExternalStore, type SetStateAction } from "react";
 import { DEMO_THESES } from "./demo-data";
 import { calculateLedgerMetrics, canRevisePrediction } from "./ledger";
 import { validateEvidence, validatePrediction, validateThesisDraft } from "./validation";
@@ -83,42 +83,82 @@ function isInvestmentThesis(value: unknown): value is InvestmentThesis {
   );
 }
 
+let memorySnapshot: string | null = null;
+
+function getThesisSnapshot(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const stored = window.localStorage.getItem(STORAGE_KEY);
+    if (stored !== null) {
+      memorySnapshot = stored;
+      return stored;
+    }
+  } catch {
+    // Fall back to the in-memory snapshot when browser storage is unavailable.
+  }
+  return memorySnapshot;
+}
+
+function getServerThesisSnapshot(): null {
+  return null;
+}
+
+function subscribeToThesisStorage(onChange: () => void): () => void {
+  if (typeof window === "undefined") return () => undefined;
+  window.addEventListener("storage", onChange);
+  window.addEventListener("tei-thesis-ledger-storage", onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener("tei-thesis-ledger-storage", onChange);
+  };
+}
+
+function parseThesisSnapshot(snapshot: string | null): InvestmentThesis[] {
+  if (!snapshot) return DEMO_THESES;
+  try {
+    const parsed: unknown = JSON.parse(snapshot);
+    return Array.isArray(parsed) && parsed.every(isInvestmentThesis)
+      ? parsed
+      : DEMO_THESES;
+  } catch {
+    return DEMO_THESES;
+  }
+}
+
+function updateThesisStore(
+  updater: SetStateAction<InvestmentThesis[]>,
+): void {
+  const current = parseThesisSnapshot(getThesisSnapshot());
+  const next = typeof updater === "function" ? updater(current) : updater;
+  memorySnapshot = JSON.stringify(next);
+  try {
+    window.localStorage.setItem(STORAGE_KEY, memorySnapshot);
+  } catch {
+    // The in-memory snapshot keeps this browser session usable.
+  }
+  window.dispatchEvent(new Event("tei-thesis-ledger-storage"));
+}
 export function ThesisLedgerWorkspace() {
-  const [theses, setTheses] = useState<InvestmentThesis[]>(DEMO_THESES);
-  const [selectedId, setSelectedId] = useState(DEMO_THESES[0]?.id ?? "");
-  const [storageReady, setStorageReady] = useState(false);
+  const snapshot = useSyncExternalStore(
+    subscribeToThesisStorage,
+    getThesisSnapshot,
+    getServerThesisSnapshot,
+  );
+  const theses = useMemo(() => parseThesisSnapshot(snapshot), [snapshot]);
+  const setTheses = useCallback(
+    (updater: SetStateAction<InvestmentThesis[]>) => updateThesisStore(updater),
+    [],
+  );
+  const [selectedId, setSelectedId] = useState("");
+  const activeThesisId = theses.some((item) => item.id === selectedId)
+    ? selectedId
+    : theses[0]?.id ?? "";
   const [activeTab, setActiveTab] = useState<"thesis" | "evidence" | "predictions" | "history">("thesis");
   const [draftOpen, setDraftOpen] = useState(false);
   const [draft, setDraft] = useState<LedgerDraft>(EMPTY_DRAFT);
   const [errors, setErrors] = useState<string[]>([]);
 
-  useEffect(() => {
-    try {
-      const stored = window.localStorage.getItem(STORAGE_KEY);
-      if (stored) {
-        const parsed: unknown = JSON.parse(stored);
-        if (Array.isArray(parsed) && parsed.every(isInvestmentThesis)) {
-          setTheses(parsed);
-          setSelectedId(parsed[0]?.id ?? "");
-        }
-      }
-    } catch {
-      // Keep the synthetic demo usable if storage is blocked or malformed.
-    } finally {
-      setStorageReady(true);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!storageReady) return;
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(theses));
-    } catch {
-      // Keep the in-memory ledger usable if browser storage is unavailable.
-    }
-  }, [theses, storageReady]);
-
-  const thesis = theses.find((item) => item.id === selectedId) ?? theses[0];
+  const thesis = theses.find((item) => item.id === activeThesisId) ?? theses[0];
   const metrics = useMemo(() => calculateLedgerMetrics(theses), [theses]);
 
   function updateSelected(updater: (current: InvestmentThesis) => InvestmentThesis) {
