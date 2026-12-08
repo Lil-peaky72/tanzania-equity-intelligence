@@ -145,6 +145,8 @@ h1 em { color: var(--teal); font-style: normal; }
   .workspace-switcher div:nth-child(2) { display: flex; }
   .main-nav { align-items: stretch; gap: 5px; }
   .nav-item { width: 100%; min-height: 44px; justify-content: flex-start; padding: 0 12px; }
+  .nav-item span { display: inline; }
+  .nav-item .active-dot { display: block; }
   .nav-item.active .active-dot { display: block; }
   .integrity-mini { justify-content: flex-start; padding: 13px 11px; }
   .integrity-mini div:last-child { display: flex; }
