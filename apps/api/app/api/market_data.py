@@ -36,11 +36,16 @@ async def import_market_csv(
     media_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
     if media_type not in {"text/csv", "application/octet-stream"}:
         raise HTTPException(status_code=415, detail="Content-Type must be text/csv or application/octet-stream.")
-    content = await request.body()
+    chunks: list[bytes] = []
+    total_bytes = 0
+    async for chunk in request.stream():
+        total_bytes += len(chunk)
+        if total_bytes > MAX_CSV_BYTES:
+            raise HTTPException(status_code=413, detail="CSV exceeds the 25 MiB import limit.")
+        chunks.append(chunk)
+    content = b"".join(chunks)
     if not content:
         raise HTTPException(status_code=422, detail="CSV request body is empty.")
-    if len(content) > MAX_CSV_BYTES:
-        raise HTTPException(status_code=413, detail="CSV exceeds the 25 MiB import limit.")
     try:
         result = import_dse_csv(
             store, source_code=source_code, series_type=series_type,
