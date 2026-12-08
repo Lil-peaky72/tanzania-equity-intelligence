@@ -142,3 +142,18 @@ __all__ += [
     "calculate_global_minimum_variance_portfolio",
     "calculate_efficient_frontier",
 ]
+
+
+from .stress_testing import (
+    PortfolioStressResult,
+    StressAssetImpact,
+    StressScenarioType,
+    calculate_portfolio_stress,
+)
+
+__all__ += [
+    "StressScenarioType",
+    "StressAssetImpact",
+    "PortfolioStressResult",
+    "calculate_portfolio_stress",
+]
