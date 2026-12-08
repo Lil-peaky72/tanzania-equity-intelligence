@@ -262,3 +262,33 @@ def test_authenticated_api_rejects_reader_from_running_valuation():
 
     assert response.status_code == 403
     assert not store.audit_events
+
+
+def test_postgres_approved_observation_query_excludes_approvals_for_stale_revisions():
+    from app.application.issuer_reports.postgres import PostgresWorkflowStore
+
+    class Cursor:
+        def fetchall(self):
+            return []
+
+    class Connection:
+        def __init__(self):
+            self.sql = ""
+
+        def execute(self, sql, params):
+            self.sql = sql
+            assert len(params) == 1
+            return Cursor()
+
+    store = PostgresWorkflowStore(database_url="postgresql://test:test@localhost/test")
+    connection = Connection()
+    token = store._connection.set(connection)
+    try:
+        assert store.list_approved_observations(uuid4()) == []
+    finally:
+        store._connection.reset(token)
+
+    assert "latest_revision.revision_number desc" in connection.sql
+    assert "d.revision_id is null and not exists" in connection.sql
+    assert "d.revision_id is not null and d.revision_id =" in connection.sql
+    assert "e.sha256 as source_sha256" in connection.sql
