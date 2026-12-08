@@ -137,14 +137,21 @@ def import_issuer_financial_dataset(
                 raise IssuerDatasetImportError(
                     f"{issuer_code}/{metric} requires unit, scope, and source_locator."
                 )
-            fact_currency = currency if unit.startswith(f"{currency} ") else None
-            scale = (
-                "percent" if unit == "percent"
-                else "per_share" if "per share" in unit
-                else "billion" if "billion" in unit
-                else "million" if "million" in unit
-                else "units"
-            )
+            # Unit interpretation is deliberately closed-world: unknown or
+            # mismatched units must never be silently relabelled as generic units.
+            supported_units = {
+                f"{currency} billion": (currency, "billion"),
+                f"{currency} million": (currency, "million"),
+                f"{currency} per share": (currency, "per_share"),
+                "percent": (None, "percent"),
+            }
+            if unit != unit.strip() or unit not in supported_units:
+                allowed = ", ".join(sorted(supported_units))
+                raise IssuerDatasetImportError(
+                    f"{issuer_code}/{metric} has unsupported measurement unit "
+                    f"{unit!r}; expected one of: {allowed}."
+                )
+            fact_currency, scale = supported_units[unit]
             try:
                 source_reference = SourceReference(
                     source_name=publisher,
