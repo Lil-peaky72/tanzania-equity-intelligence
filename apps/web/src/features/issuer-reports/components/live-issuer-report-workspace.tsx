@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { issuerReportApi, signInWithPassword, type ApprovedObservationDcfResponse, type ApprovedObservationRecord, type AuthSession, type CandidateRecord, type ReportWorkspace } from "../issuer-report-api";
 
 
@@ -57,6 +57,14 @@ function mapCsvFinancialRows(input:string):{candidates:ParsedCsvCandidate[];skip
 
 
 type PdfFinancialCandidate = {concept_code:string;reported_label:string;value:string;locator:string;};
+function pdfPageFromLocator(locator:string):number|null{const match=locator.match(/(?:OCR )?PDF page (\d+)/i);return match?Number(match[1]):null;}
+function extractionQuality(locator:string):{label:string;detail:string}{
+ const confidence=locator.match(/page OCR confidence (\d+(?:\.\d+)?)/i);
+ if(confidence){const score=Number(confidence[1]);return {label:(score<50?"Low":score<75?"Moderate":"Higher")+" OCR page signal ("+Math.round(score)+"/100)",detail:"Tesseract page-level confidence, not a probability that this individual value is correct."};}
+ if(/OCR PDF page/i.test(locator))return {label:"OCR · confidence unavailable",detail:"The OCR engine did not return a usable page confidence."};
+ if(/PDF page/i.test(locator))return {label:"Selectable PDF text · unscored",detail:"Native text extraction does not generate a confidence score."};
+ return {label:"Manual / CSV source",detail:"Verify the original source locator."};
+}
 type PdfTextItem = {str:string;transform:number[];width:number;};
 function mapPdfFinancialLine(line:string,locator:string):PdfFinancialCandidate|null{
  const normalized=line.toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
@@ -102,8 +110,10 @@ async function extractPdfFinancialRows(file:File,runOcr:boolean):Promise<{candid
     const context=canvas.getContext("2d");if(!context)throw new Error("This browser could not create a PDF rendering surface for OCR.");
     await page.render({canvasContext:context,viewport}).promise;
     const result=await ocrWorker.recognize(canvas);
+    const pageConfidence=Number.isFinite(result.data.confidence)?Math.max(0,Math.min(100,result.data.confidence)):null;
+    const confidenceNote=pageConfidence===null?" · page OCR confidence unavailable":" · page OCR confidence "+Math.round(pageConfidence)+"/100";
     const lines=result.data.text.split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
-    for(const line of lines){const candidate=mapPdfFinancialLine(line,"OCR PDF page "+pageNo+" · "+line.slice(0,180));if(candidate)candidates.push(candidate);else skipped++;}
+    for(const line of lines){const candidate=mapPdfFinancialLine(line,"OCR PDF page "+pageNo+confidenceNote+" · "+line.slice(0,180));if(candidate)candidates.push(candidate);else skipped++;}
     ocrPages++;canvas.width=0;canvas.height=0;
    }
    page.cleanup();
@@ -130,6 +140,9 @@ export function LiveIssuerReportWorkspace() {
   const [revisions, setRevisions] = useState<Record<string, string>>({});
   const [approved, setApproved] = useState<ApprovedObservationRecord[]>([]);
   const [valuationResult, setValuationResult] = useState<ApprovedObservationDcfResponse | null>(null);
+  const [sourcePdfUrl, setSourcePdfUrl] = useState<string | null>(null);
+  const [sourcePreviewPage, setSourcePreviewPage] = useState(1);
+  useEffect(() => () => { if (sourcePdfUrl) URL.revokeObjectURL(sourcePdfUrl); }, [sourcePdfUrl]);
 
   const withSession = useCallback(async <T,>(action: (token: string) => Promise<T>) => {
     if (!session) throw new Error("Sign in again to continue.");
@@ -300,6 +313,8 @@ export function LiveIssuerReportWorkspace() {
       const fileSha256=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,"0")).join("");
       if(fileSha256.toLowerCase()!==evidence.sha256.toLowerCase())throw new Error("The selected PDF does not match the registered evidence file hash. Choose the exact original file that was uploaded.");
       const parsed=await extractPdfFinancialRows(file,data.get("run_ocr")==="on");
+      setSourcePdfUrl(URL.createObjectURL(file));
+      setSourcePreviewPage(1);
       if(!parsed.candidates.length)throw new Error(parsed.reason);
       const now=new Date().toISOString();
       const run=await withSession(token=>issuerReportApi.recordExtractionRun(token,workspace.report.id,{
@@ -571,8 +586,9 @@ export function LiveIssuerReportWorkspace() {
 
           <section className="live-issuer-card">
             <h2>6 · Validate and independently review</h2>
+            {sourcePdfUrl ? <div className="live-issuer-source-preview"><div className="live-issuer-section-heading"><div><strong>Original PDF source verification</strong><p className="live-issuer-muted">Temporary local preview of the exact hash-verified file selected for the latest PDF extraction. Check the cited page, line item, comparative column and units before validation.</p></div><label className={fieldClass}>Page<input type="number" min="1" max="300" value={sourcePreviewPage} onChange={event=>setSourcePreviewPage(Math.max(1,Math.min(300,Number(event.target.value)||1)))}/></label></div><iframe title={"Original PDF page "+sourcePreviewPage} src={sourcePdfUrl+"#page="+sourcePreviewPage+"&toolbar=1&navpanes=0"} style={{width:"100%",height:"min(70vh,760px)",border:"1px solid var(--border, #888)",borderRadius:8}} /></div> : null}
             {workspace.candidates.length ? <div className="live-issuer-list">{workspace.candidates.map(candidate => <article className="live-issuer-candidate" key={candidate.id}>
-              <div><strong>{candidate.reported_label} · {candidate.concept_code}</strong><small>{candidate.value ?? candidate.missing_reason} · {candidate.currency_code ?? "No currency"} · {candidate.source.locator}</small><small>Candidate ID: {candidate.id}</small></div>
+              <div><strong>{candidate.reported_label} · {candidate.concept_code}</strong><small>{candidate.value ?? candidate.missing_reason} · {candidate.currency_code ?? "No currency"} · {candidate.source.locator}</small><small>{extractionQuality(candidate.source.locator).label} — {extractionQuality(candidate.source.locator).detail}</small>{pdfPageFromLocator(candidate.source.locator) && sourcePdfUrl ? <button type="button" className="live-issuer-secondary" onClick={() => setSourcePreviewPage(pdfPageFromLocator(candidate.source.locator) ?? 1)}>View source page {pdfPageFromLocator(candidate.source.locator)}</button> : null}<small>Candidate ID: {candidate.id}</small></div>
               <div className="live-issuer-actions">
                 <button className="live-issuer-secondary" disabled={busy} onClick={() => void validate(candidate.id, revisions[candidate.id])}>Validate {revisions[candidate.id] ? "revision" : "candidate"}</button>
                 {validations[candidate.id] ? <span className="live-issuer-validation">{validations[candidate.id].result}</span> : null}
