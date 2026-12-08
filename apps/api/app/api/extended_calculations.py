@@ -7,9 +7,7 @@ from datetime import date
 from decimal import Decimal
 
 from fastapi import APIRouter
-from pydantic import BaseModel, ConfigDict, Field, model_validator
-
-from app.api.request_validation import first_non_finite_decimal
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.calculations import _calculate
 from app.domains.earnings_quality import (
@@ -60,13 +58,6 @@ router = APIRouter(prefix="/api/v1/calculations", tags=["extended-calculations"]
 
 class StrictRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-
-    @model_validator(mode="after")
-    def reject_non_finite_decimals(self):
-        invalid_path = first_non_finite_decimal(self.model_dump())
-        if invalid_path is not None:
-            raise ValueError(f"{invalid_path} must be finite.")
-        return self
 
 
 class CashFlowsRequest(StrictRequest):
