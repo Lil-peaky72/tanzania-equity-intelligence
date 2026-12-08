@@ -11,6 +11,7 @@ type Inputs = {
   taxRate: string; debtBeta: string; unleveredBeta: string;
   targetDebt: string; targetEquity: string;
 };
+type ValidationCheck = { label: string; status: "passed" | "warning" | "failed"; detail: string };
 type Outputs = {
   costEquity: number; costDebtAfterTax: number; wacc: number; releveredBeta: number;
   unleveredBeta: number; equityWeight: number; debtWeight: number;
@@ -68,6 +69,13 @@ export function CostOfCapitalCalculator(){
  const [currency,setCurrency]=useState("TZS");
  const set=(key:keyof Inputs,value:string)=>setV(old=>({...old,[key]:value}));
  const validation=useMemo(()=>({weights:Number(v.debtWeight)+Number(v.equityWeight),target:Number(v.targetDebt)+Number(v.targetEquity)}),[v]);
+ const validationChecks: ValidationCheck[] = result ? [
+  {label:"Current capital structure",status:Math.abs(validation.weights-100)<0.0001?"passed":"failed",detail:`Current debt and equity weights total ${validation.weights.toFixed(2)}%; the model requires 100%.`},
+  {label:"Target capital structure",status:Math.abs(validation.target-100)<0.0001?"passed":"failed",detail:`Target debt and equity weights total ${validation.target.toFixed(2)}%; the model requires 100%.`},
+  {label:"Calculated outputs",status:Object.values(result).every(Number.isFinite)?"passed":"failed",detail:"Checks that CAPM, WACC and beta outputs are finite numeric values."},
+  {label:"Country-risk treatment",status:parseFloat(v.countryPremium)>0?"warning":"passed",detail:parseFloat(v.countryPremium)>0?"Confirm the country risk premium is not already embedded in ERP or forecast cash flows.":"No separate country premium added; confirm the ERP treatment is appropriate."},
+  {label:"Source and currency evidence",status:"warning",detail:"Record the source, observation date, currency and horizon for the risk-free rate, beta, ERP, debt cost and capital weights. TEI cannot verify these inputs from this calculator alone."},
+ ] : [];
  function run(){setError("");try{setResult(compute(v));}catch(e){setResult(null);setError(e instanceof Error?e.message:"Unable to calculate.");}}
  function reset(){setV(initial);setResult(null);setError("");setCompany("Issuer / project");}
  function example(){setV({...initial});setCompany("Illustrative Tanzania issuer");setResult(null);setError("");}
@@ -119,7 +127,7 @@ export function CostOfCapitalCalculator(){
   </div>
   <section className="cc-results">
    <div className="cc-result-heading"><div><span>02 / MODEL OUTPUTS</span><h2>Cost of capital dashboard</h2><p>{result?company+" · "+currency+" · based on current input assumptions":"Calculate to populate the results dashboard."}</p></div>{result?<button className="cc-quiet" onClick={exportCsv} type="button"><Download size={15}/> Export CSV</button>:null}</div>
-   {result?<><div className="cc-highlight"><div><span>WEIGHTED AVERAGE COST OF CAPITAL</span><strong>{pct(result.wacc)}</strong><small>Primary discount rate output for enterprise DCF, subject to model consistency.</small></div><div className="cc-wacc-equation"><span>Weighted components</span><b>{pct(result.equityWeight)} × {pct(result.costEquity)}</b><b>+ {pct(result.debtWeight)} × {pct(result.costDebtAfterTax)}</b></div></div>
+   {result?<><section className="cc-validation" aria-label="Model validation results"><div className="cc-validation-head"><strong>Model validation</strong><span>{validationChecks.filter(check=>check.status==="passed").length} passed · {validationChecks.filter(check=>check.status==="warning").length} warnings · {validationChecks.filter(check=>check.status==="failed").length} failed</span></div>{validationChecks.map(check=><div className="cc-validation-row" key={check.label}><b className={`cc-validation-status ${check.status}`}>{check.status}</b><div><strong>{check.label}</strong><p>{check.detail}</p></div></div>)}</section><div className="cc-highlight"><div><span>WEIGHTED AVERAGE COST OF CAPITAL</span><strong>{pct(result.wacc)}</strong><small>Primary discount rate output for enterprise DCF, subject to model consistency.</small></div><div className="cc-wacc-equation"><span>Weighted components</span><b>{pct(result.equityWeight)} × {pct(result.costEquity)}</b><b>+ {pct(result.debtWeight)} × {pct(result.costDebtAfterTax)}</b></div></div>
     <div className="cc-output-grid">
      <Output label="CAPM cost of equity" value={pct(result.capm)} help="Rf + levered beta × ERP"/>
      <Output label="Country-adjusted cost of equity" value={pct(result.costEquity)} help="CAPM plus country risk premium"/>
