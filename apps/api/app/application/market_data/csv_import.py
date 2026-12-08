@@ -26,6 +26,7 @@ class MarketSeriesType(StrEnum):
 
 class IndexDailyLevel(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
+    id: UUID = Field(default_factory=uuid4)
     index_code: str = Field(min_length=1, max_length=32)
     trade_date: date
     close_level: Decimal
