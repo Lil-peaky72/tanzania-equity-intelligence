@@ -143,7 +143,7 @@ function isValuationProvenance(value: unknown): value is ValuationProvenance {
   return (
     isRecord(value) &&
     typeof value.valuation_date === "string" &&
-    /^\\d{4}-\\d{2}-\\d{2}$/.test(value.valuation_date) &&
+    /^\d{4}-\d{2}-\d{2}$/.test(value.valuation_date) &&
     typeof value.currency_code === "string" &&
     /^[A-Z]{3}$/.test(value.currency_code) &&
     typeof value.input_snapshot === "string" &&
