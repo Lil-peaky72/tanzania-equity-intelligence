@@ -215,7 +215,7 @@ export function LiveIssuerReportWorkspace() {
       }));
       await withSession(token=>issuerReportApi.recordCandidates(token,run.id,parsed.candidates.map(item=>({
         concept_code:item.concept_code,period_start:workspace.report.period_start,period_end:workspace.report.period_end,
-        value:item.value, currency_code:workspace.report.reporting_currency,unit:"currency",scale:"units",
+        value:item.value, currency_code:workspace.report.reporting_currency,unit:"currency",scale:String(data.get("scale")||"units"),
         reported_label:item.reported_label,locator:item.locator,
       }))));
       await withSession(token=>loadWorkspace(workspace.report.id,token));
@@ -439,6 +439,7 @@ export function LiveIssuerReportWorkspace() {
             <form className="live-issuer-grid" onSubmit={handleCsvExtraction}>
               <label className={fieldClass}>Original CSV evidence record<select name="evidence_artifact_id" required defaultValue=""><option value="" disabled>Select uploaded CSV evidence</option>{workspace.evidence.filter(item=>item.media_type==="text/csv").map(item=><option key={item.id} value={item.id}>{item.title} · {item.id.slice(0,8)}</option>)}</select></label>
               <label className={fieldClass}>CSV file to parse<input name="csv_file" type="file" accept=".csv,text/csv" required /></label>
+              <label className={fieldClass}>Values are reported in<select name="scale" defaultValue="units"><option value="units">Units</option><option value="thousands">Thousands</option><option value="millions">Millions</option><option value="billions">Billions</option></select></label>
               <button className="live-issuer-primary" disabled={busy||!workspace.evidence.some(item=>item.media_type==="text/csv")}>Extract recognized financial rows</button>
             </form>
             <p className="live-issuer-muted">Supported mappings include revenue, cost of sales, gross and operating profit, profit before tax, net profit, assets, liabilities, equity, cash flows, EPS and dividends. Values are imported as currency units; adjust scale in candidate revisions where the source reports thousands or millions. PDF text extraction and scanned-document OCR are not included in this CSV parser.</p>
