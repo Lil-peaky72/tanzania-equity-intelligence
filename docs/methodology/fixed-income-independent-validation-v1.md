@@ -24,7 +24,8 @@ P(y) = sum(CF_i / (1 + y)^t_i)
 
 The analytic risk measures can be independently checked from repriced values:
 
-- Modified duration = -(1 + y) × P'(y) / P(y)
+- Macaulay duration = -(1 + y) × P'(y) / P(y)
+- Modified duration = -P'(y) / P(y)
 - Convexity = P''(y) / P(y)
 
 New tests estimate first and second derivatives using central finite differences of separately repriced cash-flow schedules. This checks duration and convexity without reusing the engine's weighted-PV intermediate calculations.

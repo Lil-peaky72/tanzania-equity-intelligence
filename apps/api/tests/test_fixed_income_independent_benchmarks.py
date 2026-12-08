@@ -35,7 +35,7 @@ def test_modified_duration_matches_independent_central_price_derivative():
         y, h = D("0.0875"), D("0.0001")
         base = _price(y)
         derivative = (_price(y + h) - _price(y - h)) / (D("2") * h)
-        estimated = -derivative * (D("1") + y) / base
+        estimated = -derivative / base
         analytic = calculate_bond_risk_measures(
             settlement_date=SETTLEMENT, cash_flows=FLOWS,
             annual_effective_yield=y, convention=CONVENTION,
