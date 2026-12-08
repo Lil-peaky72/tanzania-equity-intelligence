@@ -110,6 +110,7 @@ def fetch_authorized_daily_bars(
     if batch.source_code != source.source_code:
         raise ValueError("provider response source_code does not match registered source")
 
+    seen_trade_dates: set[date] = set()
     for bar in batch.records:
         if bar.instrument_code != query.instrument_code:
             raise ValueError("provider returned a different instrument than requested")
@@ -117,6 +118,11 @@ def fetch_authorized_daily_bars(
             raise ValueError("provider returned a record outside the requested date range")
         if bar.source_id != source.id:
             raise ValueError("provider returned a record linked to a different source")
+        if bar.trade_date in seen_trade_dates:
+            raise ValueError(
+                "provider returned duplicate daily bars for the same instrument and trade date"
+            )
+        seen_trade_dates.add(bar.trade_date)
         validate_bar_for_analytics(bar, source, use_case=use_case)
 
     return batch
