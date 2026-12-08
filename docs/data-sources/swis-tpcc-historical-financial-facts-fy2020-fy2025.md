@@ -3,7 +3,7 @@
 **Capture date:** 8 December 2026  
 **Status:** Research capture; not approved for publication or automated investment scoring.  
 **Issuers:** Swissport Tanzania PLC (SWIS) and Tanzania Portland Cement Public Limited Company (TPCC).  
-**Coverage:** 12 issuer-year datasets and 98 selected facts.
+**Coverage:** 12 issuer-year datasets and 96 selected facts.
 
 ## Swissport Tanzania PLC (SWIS)
 
