@@ -156,3 +156,18 @@ def test_health_remains_available_without_service_credential() -> None:
     response = unauthenticated.get("/health")
 
     assert response.status_code == 200
+
+
+def test_calculation_api_rejects_non_ascii_service_credential_without_server_error() -> None:
+    malformed = TestClient(app, headers={"x-tei-api-key": "é"})
+    response = malformed.post(
+        "/api/v1/calculations/capm",
+        json={
+            "risk_free_rate": "0.1",
+            "beta": "1",
+            "equity_risk_premium": "0.06",
+        },
+    )
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Invalid or missing calculation service credential."
