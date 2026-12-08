@@ -36,9 +36,15 @@ The roadmap is gated by evidence and review, not by a fixed number of coding pha
 - Produce a reproducible output with source references
 
 ## Phase 4 — Market intelligence
-- Assess DSE data access, frequency, rights, and historical coverage
-- Build ingestion adapters and freshness monitoring
-- Add prices, volumes, indices, and market summaries
+- [x] Assess DSE official data products and document acquisition / licensing gates
+- [x] Build provenance-preserving CSV ingestion for OHLCV, volume, turnover and deals
+- [x] Add index-level, per-security market-cap and market-wide summary ingestion
+- [x] Add quarantine, duplicate detection, import hashes and transactional persistence
+- [x] Gate analytics views on explicit source rights and permitted-use scope
+- [ ] Obtain DSE historical-data access and written academic / display / redistribution permissions
+- [ ] Populate historical DSE prices, volumes, turnover, indices and market capitalisation
+- [ ] Add security master, corporate-action history and adjustment lineage
+- [ ] Add freshness monitoring, reconciliation and scheduled ingestion
 
 ## Phase 5 — Financial laboratories
 - Equity valuation
