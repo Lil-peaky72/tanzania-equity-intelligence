@@ -33,10 +33,25 @@ export function LiveIssuerReportWorkspace() {
   const loadWorkspace = useCallback(async (id: string, token = session?.access_token) => {
     if (!token || !id) return;
     const result = await issuerReportApi.getWorkspace(token, id);
+    const histories = await Promise.all(
+      result.candidates.map(async candidate => ({
+        candidateId: candidate.id,
+        rows: await issuerReportApi.listValidations(token, candidate.id),
+      })),
+    );
+    const nextValidations: Record<string, { id: string; result: string }> = {};
+    const nextRevisions: Record<string, string> = {};
+    for (const history of histories) {
+      const latest = history.rows[history.rows.length - 1];
+      if (latest) {
+        nextValidations[history.candidateId] = { id: latest.id, result: latest.result };
+        if (latest.revision_id) nextRevisions[history.candidateId] = latest.revision_id;
+      }
+    }
     setWorkspace(result);
     setReportId(id);
-    setValidations({});
-    setRevisions({});
+    setValidations(nextValidations);
+    setRevisions(nextRevisions);
     setApproved([]);
   }, [session]);
 

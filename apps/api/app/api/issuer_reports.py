@@ -168,6 +168,18 @@ def record_candidates(
         _raise_http(exc)
 
 
+@router.get("/candidates/{candidate_id}/validations")
+def list_candidate_validations(
+    candidate_id: UUID,
+    actor: ActorContext = Depends(authenticated_issuer_actor),
+    service: IssuerReportService = Depends(get_workflow_service),
+):
+    try:
+        return service.list_candidate_validations(actor, candidate_id)
+    except WorkflowError as exc:
+        _raise_http(exc)
+
+
 @router.post("/candidates/{candidate_id}/revisions", status_code=201)
 def revise_candidate(
     candidate_id: UUID,

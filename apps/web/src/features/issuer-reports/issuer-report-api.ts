@@ -28,6 +28,7 @@ export interface ReportWorkspace {
   candidates: CandidateRecord[]; derived_status: string;
   counts: { evidence: number; extraction_runs: number; candidates: number };
 }
+export interface ValidationRecord { id: string; revision_id: string | null; result: string; checked_at: string; }
 export interface AuthSession {
   access_token: string; expires_in: number; token_type: string; user: { id: string; email?: string };
 }
@@ -112,6 +113,8 @@ export const issuerReportApi = {
   }>) => apiRequest<CandidateRecord[]>(`/extraction-runs/${encodeURIComponent(runId)}/candidates`, token, {
     method: "POST", body: JSON.stringify({ candidates }),
   }),
+  listValidations: (token: string, candidateId: string) =>
+    apiRequest<ValidationRecord[]>(`/candidates/${encodeURIComponent(candidateId)}/validations`, token),
   reviseCandidate: (token: string, candidateId: string, payload: {
     value: number | null; missing_reason?: string; reported_label: string; locator: string; reason: string;
   }) => apiRequest<{ id: string }>(`/candidates/${encodeURIComponent(candidateId)}/revisions`, token, {

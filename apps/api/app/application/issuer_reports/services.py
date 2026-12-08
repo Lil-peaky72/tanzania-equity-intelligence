@@ -134,6 +134,16 @@ class IssuerReportService:
             if ctx.has_any_role_for_issuer(_WORKSPACE_ROLES, report.issuer_code)
         )
 
+    def list_candidate_validations(self, ctx: ActorContext, candidate_id: UUID):
+        candidate = self._store.get_candidate(candidate_id)
+        if candidate is None:
+            raise NotFoundError("Observation candidate not found.")
+        if not ctx.has_any_role_for_issuer(_WORKSPACE_ROLES, candidate.issuer_code):
+            raise AuthorizationError(
+                f"Not permitted to view validation history for issuer {candidate.issuer_code}."
+            )
+        return self._store.list_validation_records(candidate_id)
+
     def register_report(
         self, ctx: ActorContext, command: RegisterReportCommand
     ) -> IssuerReport:

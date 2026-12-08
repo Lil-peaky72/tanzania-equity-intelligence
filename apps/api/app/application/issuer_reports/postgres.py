@@ -268,6 +268,24 @@ class PostgresWorkflowStore:
             row["findings"] = tuple(row["findings"])
         return ValidationRecord.model_validate(row) if row else None
 
+    def list_validation_records(self, candidate_id: UUID):
+        from .review_workflow import ValidationRecord
+        sql = """select id,candidate_id,revision_id,ruleset_version,result,findings,
+                 checked_by::text as checked_by,checked_at
+                 from public.tei_candidate_validation_reports
+                 where candidate_id=%s order by checked_at,id"""
+        active = self._connection.get()
+        if active is not None:
+            rows = active.execute(sql, (candidate_id,)).fetchall()
+        else:
+            with psycopg.connect(self._database_url, row_factory=dict_row) as conn:
+                rows = conn.execute(sql, (candidate_id,)).fetchall()
+        records = []
+        for row in rows:
+            row["findings"] = tuple(row["findings"])
+            records.append(ValidationRecord.model_validate(row))
+        return tuple(records)
+
     def get_review_decision(self, candidate_id: UUID, revision_id: UUID | None):
         from .review_workflow import ReviewRecord
         row = self._execute(
