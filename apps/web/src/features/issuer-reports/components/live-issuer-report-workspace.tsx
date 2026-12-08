@@ -18,7 +18,8 @@ export function LiveIssuerReportWorkspace() {
   const [busy, setBusy] = useState(false);
   const [validations, setValidations] = useState<Record<string, { id: string; result: string }>>({});
   const [revisions, setRevisions] = useState<Record<string, string>>({});
-  const [approved, setApproved] = useState<ApprovedObservationRecord[]>([]);\n  const [valuationResult, setValuationResult] = useState<ApprovedObservationDcfResponse | null>(null);
+  const [approved, setApproved] = useState<ApprovedObservationRecord[]>([]);
+  const [valuationResult, setValuationResult] = useState<ApprovedObservationDcfResponse | null>(null);
 
   const withSession = useCallback(async <T,>(action: (token: string) => Promise<T>) => {
     if (!session) throw new Error("Sign in again to continue.");
@@ -57,7 +58,8 @@ export function LiveIssuerReportWorkspace() {
     setReportId(id);
     setValidations(nextValidations);
     setRevisions(nextRevisions);
-    setApproved([]);\n    setValuationResult(null);
+    setApproved([]);
+    setValuationResult(null);
   }, [session]);
 
   async function handleSignIn(event: FormEvent<HTMLFormElement>) {
@@ -266,7 +268,8 @@ export function LiveIssuerReportWorkspace() {
     } finally { setBusy(false); }
   }
 
-  const selectedReport = useMemo(() => reports.find(item => item.id === reportId), [reports, reportId]);\n  const approvedConceptCodes = useMemo(() => Array.from(new Set(approved.map(item => item.concept_code))).sort(), [approved]);
+  const selectedReport = useMemo(() => reports.find(item => item.id === reportId), [reports, reportId]);
+  const approvedConceptCodes = useMemo(() => Array.from(new Set(approved.map(item => item.concept_code))).sort(), [approved]);
 
   if (!session) {
     return (
