@@ -97,6 +97,7 @@ def create_revision(store, ctx: ActorContext, candidate_id: UUID,
         raise InvalidInputError("Provide a numeric value or a missing reason, but not both.")
     now = _now()
     with store.transaction():
+        store.lock_candidate(candidate_id)
         latest = store.list_revisions(candidate_id)
         revision = CandidateRevision(
             candidate_id=candidate_id,
@@ -179,11 +180,12 @@ def decide_review(store, ctx: ActorContext, candidate_id: UUID,
         raise AuthorizationError("Maker-checker: submitter or validator cannot make final decision.")
     if revision and ctx.actor_id == revision.created_by:
         raise AuthorizationError("Maker-checker: revision author cannot make final decision.")
-    existing = store.get_review_decision(candidate_id, validation.revision_id)
-    if existing is not None:
-        raise ConflictError("A final decision already exists for this candidate revision.")
     now = _now()
     with store.transaction():
+        store.lock_candidate(candidate_id)
+        existing = store.get_review_decision(candidate_id, validation.revision_id)
+        if existing is not None:
+            raise ConflictError("A final decision already exists for this candidate revision.")
         record = ReviewRecord(
             id=uuid4(), candidate_id=candidate_id, revision_id=validation.revision_id,
             validation_report_id=validation.id, decision=command.decision,
