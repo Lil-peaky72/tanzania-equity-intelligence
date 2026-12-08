@@ -134,7 +134,7 @@ export function FinancialMetricsCalculator() {
   }
 
   return <main className="fm-page">
-    <header className="fm-top"><Link href="/" className="fm-back"><ArrowLeft size={16}/> TEI workspace</Link><span>QUANTITATIVE ANALYSIS · CALCULATOR</span></header>
+    <header className="fm-top"><Link href="/" className="fm-back"><ArrowLeft size={16}/> TEI workspace</Link><nav className="fm-nav" aria-label="Financial modelling tools"><Link href="/financial-metrics" aria-current="page">Performance &amp; risk</Link><Link href="/cost-of-capital">Cost of capital</Link></nav><span>FINANCIAL MODELLING LAB</span></header>
     <section className="fm-hero"><div className="fm-kicker"><Calculator size={15}/> FINANCIAL METRICS LAB</div><h1>Performance &amp; risk calculator</h1><p>Estimate systematic risk, risk-adjusted performance and CAPM attribution from aligned periodic returns.</p></section>
     <div className="fm-layout">
       <section className="fm-panel fm-input-panel">
@@ -181,7 +181,7 @@ export function FinancialMetricsCalculator() {
             <Metric label="Benchmark volatility" value={pct(result.benchmarkVolatility)} note="Sample standard deviation × √periods/year"/>
             <Metric label="Downside deviation" value={pct(result.downsideDeviation)} note="Annualised downside deviation vs periodic risk-free rate"/>
           </div>
-          <div className="fm-formula"><strong>Calculation conventions</strong><p>Beta = Cov(Rᵢ, Rₘ) / Var(Rₘ). Jensen's α = Rᵢ − [R𝒇 + β(Rₘ − R𝒇)]. Sharpe = (mean excess return × periods/year) / annualised standard deviation. Annualisation uses arithmetic means and √N volatility scaling; it is not a compounded forecast.</p></div>
+          <div className="fm-formula"><strong>Calculation conventions</strong><p>Beta = Cov(Rᵢ, Rₘ) / Var(Rₘ). Jensen&apos;s α = Rᵢ − [R𝒇 + β(Rₘ − R𝒇)]. Sharpe = (mean excess return × periods/year) / annualised standard deviation. Annualisation uses arithmetic means and √N volatility scaling; it is not a compounded forecast.</p></div>
         </> : <div className="fm-empty"><Calculator size={26}/><strong>Results will appear here</strong><p>Enter at least three matched asset and benchmark returns, set the risk-free rate and calculate.</p></div>}
       </section>
     </div>
