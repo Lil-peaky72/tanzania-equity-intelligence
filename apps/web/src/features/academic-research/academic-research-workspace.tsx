@@ -45,11 +45,9 @@ function record(value: unknown): CalculationResult {
   return value as CalculationResult;
 }
 
-function metricValue(value: unknown, digits = 6): string {
+function metricValue(value: unknown): string {
   if (value === null || value === undefined) return "Not defined";
-  const raw = String(value);
-  const parsed = Number(raw);
-  return Number.isFinite(parsed) ? parsed.toLocaleString("en-GB", { maximumFractionDigits: digits }) : raw;
+  return String(value);
 }
 
 function ResultMetric({ label, value, note }: { label: string; value: unknown; note?: string }) {
@@ -73,12 +71,19 @@ export function AcademicResearchWorkspace() {
   const [isRunning, setIsRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<CalculationResult | null>(null);
-  const [runMetadata, setRunMetadata] = useState<{ calculation: string; methodologyVersion: string } | null>(null);
+  const [runMetadata, setRunMetadata] = useState<{ calculation: string; methodologyVersion: string; sourceReference: string; sampleDefinition: string } | null>(null);
 
   const selectedAnalysis = useMemo(
     () => ANALYSES.find((item) => item.id === analysis) ?? ANALYSES[0],
     [analysis],
   );
+
+  function updateInput<T>(setter: (value: T) => void, value: T) {
+    setter(value);
+    setError(null);
+    setResult(null);
+    setRunMetadata(null);
+  }
 
   function changeAnalysis(next: AnalysisKind) {
     setAnalysis(next);
@@ -143,6 +148,8 @@ export function AcademicResearchWorkspace() {
       setRunMetadata({
         calculation: typeof envelope.calculation === "string" ? envelope.calculation : endpoint,
         methodologyVersion: typeof envelope.methodology_version === "string" ? envelope.methodology_version : "Not supplied",
+        sourceReference: sourceReference.trim(),
+        sampleDefinition: sampleDefinition.trim(),
       });
     } catch (runError) {
       setError(runError instanceof Error ? runError.message : "The research calculation could not be completed.");
@@ -209,16 +216,16 @@ export function AcademicResearchWorkspace() {
           <section className="academic-work-grid">
             <form className="academic-panel academic-input-panel" onSubmit={runAnalysis}>
               <div className="academic-panel-heading"><div><Sigma size={17} /><strong>Research input</strong></div><span>USER-SUPPLIED DATA</span></div>
-              <label className="academic-field"><span>Source citation / reference</span><input value={sourceReference} onChange={(event) => setSourceReference(event.target.value)} placeholder="Report title, URL, DOI or source reference" required /></label>
-              <label className="academic-field"><span>Sample definition and units</span><input value={sampleDefinition} onChange={(event) => setSampleDefinition(event.target.value)} placeholder="e.g. annual observations, TZS millions, FY2020–FY2025" required /></label>
+              <label className="academic-field"><span>Source citation / reference</span><input value={sourceReference} onChange={(event) => updateInput(setSourceReference, event.target.value)} placeholder="Report title, URL, DOI or source reference" required /></label>
+              <label className="academic-field"><span>Sample definition and units</span><input value={sampleDefinition} onChange={(event) => updateInput(setSampleDefinition, event.target.value)} placeholder="e.g. annual observations, TZS millions, FY2020–FY2025" required /></label>
               {analysis !== "descriptive" ? (
                 <>
-                  <label className="academic-field"><span>Variable X name</span><input value={xName} onChange={(event) => setXName(event.target.value)} /></label>
-                  <label className="academic-field"><span>{xName || "X"} observations</span><textarea value={xValues} onChange={(event) => setXValues(event.target.value)} placeholder="Enter values separated by commas or new lines" rows={5} required /></label>
+                  <label className="academic-field"><span>Variable X name</span><input value={xName} onChange={(event) => updateInput(setXName, event.target.value)} /></label>
+                  <label className="academic-field"><span>{xName || "X"} observations</span><textarea value={xValues} onChange={(event) => updateInput(setXValues, event.target.value)} placeholder="Enter values separated by commas or new lines" rows={5} required /></label>
                 </>
               ) : null}
-              <label className="academic-field"><span>{analysis === "descriptive" ? "Variable name" : "Variable Y name"}</span><input value={yName} onChange={(event) => setYName(event.target.value)} /></label>
-              <label className="academic-field"><span>{analysis === "descriptive" ? "Observations" : `${yName || "Y"} observations`}</span><textarea value={yValues} onChange={(event) => setYValues(event.target.value)} placeholder="Enter values separated by commas or new lines" rows={5} required /></label>
+              <label className="academic-field"><span>{analysis === "descriptive" ? "Variable name" : "Variable Y name"}</span><input value={yName} onChange={(event) => updateInput(setYName, event.target.value)} /></label>
+              <label className="academic-field"><span>{analysis === "descriptive" ? "Observations" : `${yName || "Y"} observations`}</span><textarea value={yValues} onChange={(event) => updateInput(setYValues, event.target.value)} placeholder="Enter values separated by commas or new lines" rows={5} required /></label>
               <div className="academic-input-help"><Info size={14} /><span>Use decimal values only. Paired observations must already be aligned row-by-row; the engine will not sort, join or impute data.</span></div>
               {error ? <p className="academic-error" role="alert"><CircleAlert size={14} /> {error}</p> : null}
               <button className="academic-run-button" type="submit" disabled={isRunning}>
@@ -242,7 +249,7 @@ export function AcademicResearchWorkspace() {
           {result ? (
             <section className="academic-panel academic-results-panel" aria-live="polite">
               <div className="academic-panel-heading"><div><CheckCircle2 size={17} /><strong>Calculation results</strong></div><span>{runMetadata?.calculation ?? "COMPLETED"}</span></div>
-              <div className="academic-result-meta"><span>Source: {sourceReference}</span><span>Sample: {sampleDefinition}</span><span>Methodology v{runMetadata?.methodologyVersion ?? "—"}</span></div>
+              <div className="academic-result-meta"><span>Source: {runMetadata?.sourceReference ?? "—"}</span><span>Sample: {runMetadata?.sampleDefinition ?? "—"}</span><span>Methodology v{runMetadata?.methodologyVersion ?? "—"}</span></div>
               {analysis === "descriptive" ? (
                 <div className="academic-results-grid">
                   <ResultMetric label="Observations" value={result.count} />
