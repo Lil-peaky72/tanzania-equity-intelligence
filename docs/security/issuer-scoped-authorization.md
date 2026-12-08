@@ -18,7 +18,7 @@ maker-checker decisions and approved-observation reads.
 | Operation | Required role |
 |---|---|
 | Register report, evidence, extraction, candidates | Analyst |
-| Read report workspace | Analyst, validator, reviewer, data admin or reader |
+| Read report workspace | Analyst, validator, reviewer or data admin |
 | Create candidate revision | Analyst |
 | Validate candidate | Validator |
 | Final review decision | Reviewer |
