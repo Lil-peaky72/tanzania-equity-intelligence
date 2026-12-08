@@ -41,12 +41,19 @@ app.include_router(market_data_router)
 
 # Durable adapters are enabled only when explicit server-side configuration exists.
 # No in-memory fallback is permitted for the HTTP workflow.
-if os.getenv("TEI_DATABASE_URL") and os.getenv("SUPABASE_URL") and os.getenv("SUPABASE_SERVICE_ROLE_KEY"):
-    app.state.issuer_report_service = IssuerReportService(
-        PostgresWorkflowStore(), SupabasePrivateEvidenceStore()
-    )
-else:
-    app.state.issuer_report_service = None
+workflow_store = None
+evidence_store = None
+if os.getenv("TEI_DATABASE_URL"):
+    workflow_store = PostgresWorkflowStore()
+if os.getenv("SUPABASE_URL") and os.getenv("SUPABASE_SERVICE_ROLE_KEY"):
+    evidence_store = SupabasePrivateEvidenceStore()
+app.state.issuer_workflow_store = workflow_store
+app.state.issuer_evidence_store = evidence_store
+app.state.issuer_report_service = (
+    IssuerReportService(workflow_store, evidence_store)
+    if workflow_store is not None and evidence_store is not None
+    else None
+)
 
 if os.getenv("TEI_DATABASE_URL"):
     app.state.market_data_import_store = PostgresMarketDataImportStore()
@@ -81,9 +88,43 @@ async def calculation_service_authentication(request: Request, call_next):
 
 @app.get("/health", response_model=HealthResponse, tags=["operations"])
 def health() -> HealthResponse:
+    """Liveness probe: confirms that the API process is responding."""
     return HealthResponse(
         status="ok",
         service="tei-api",
         version=app.version,
         timestamp=datetime.now(UTC),
+    )
+
+
+@app.get("/ready", tags=["operations"])
+def readiness():
+    """Dependency readiness probe for the evidence-first issuer workflow.
+
+    This endpoint performs bounded connectivity checks. It never returns
+    credentials, connection strings, bucket names, or internal hostnames.
+    """
+    checks = {
+        "workflow_service_configured": app.state.issuer_report_service is not None,
+        "postgres": False,
+        "private_evidence_storage": False,
+        "malware_scanner": False,
+    }
+    if workflow_store is not None:
+        try:
+            workflow_store.check_connection()
+            checks["postgres"] = True
+        except Exception:
+            pass
+    if evidence_store is not None:
+        try:
+            storage_checks = evidence_store.check_ready()
+            checks["private_evidence_storage"] = storage_checks["private_bucket"]
+            checks["malware_scanner"] = storage_checks["malware_scanner"]
+        except Exception:
+            pass
+    ready = all(checks.values())
+    return JSONResponse(
+        status_code=200 if ready else 503,
+        content={"status": "ready" if ready else "not_ready", "checks": checks},
     )

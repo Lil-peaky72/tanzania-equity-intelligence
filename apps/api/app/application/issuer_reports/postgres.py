@@ -51,6 +51,11 @@ class PostgresWorkflowStore:
             finally:
                 self._connection.reset(token)
 
+    def check_connection(self) -> None:
+        """Verify the configured PostgreSQL connection with a bounded query."""
+        with psycopg.connect(self._database_url, connect_timeout=5) as conn:
+            conn.execute("select 1")
+
     def add_report(self, report: IssuerReport) -> None:
         self._execute(
             """insert into public.tei_issuer_reports

@@ -15,8 +15,8 @@ class SupabasePrivateEvidenceStore:
         self.base_url=os.getenv("SUPABASE_URL","").rstrip("/")
         self.service_key=os.getenv("SUPABASE_SERVICE_ROLE_KEY","")
         self.bucket=os.getenv("TEI_EVIDENCE_BUCKET","tei-evidence-private")
-        configured_scanner = ClamAVScanner.from_env()
-        self._malware_scan = malware_scan or (configured_scanner.scan if configured_scanner else None)
+        self._scanner = ClamAVScanner.from_env()
+        self._malware_scan = malware_scan or (self._scanner.scan if self._scanner else None)
         if not self.base_url or not self.service_key:
             raise RuntimeError("Supabase Storage credentials are required.")
         if not self.bucket or "/" in self.bucket:
@@ -32,6 +32,17 @@ class SupabasePrivateEvidenceStore:
 
     def delete(self,key:str)->None:
         self._request("DELETE",key,None)
+
+    def check_ready(self) -> dict[str, bool]:
+        """Check scanner and private bucket independently for accurate readiness."""
+        scanner_ready = self._scanner.ping() if self._scanner is not None else False
+        private_bucket_ready = False
+        try:
+            self._verify_private_bucket()
+            private_bucket_ready = True
+        except (httpx.HTTPError, RuntimeError, ValueError):
+            pass
+        return {"private_bucket": private_bucket_ready, "malware_scanner": scanner_ready}
 
     def _verify_private_bucket(self) -> None:
         url = f"{self.base_url}/storage/v1/bucket/{quote(self.bucket, safe='')}"
