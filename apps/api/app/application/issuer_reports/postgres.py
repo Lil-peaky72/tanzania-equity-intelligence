@@ -174,6 +174,128 @@ class PostgresWorkflowStore:
             ))
         return tuple(result)
 
+
+    def lock_candidate(self, candidate_id: UUID) -> None:
+        active = self._connection.get()
+        if active is None:
+            raise RuntimeError("Candidate row locks require an active workflow transaction.")
+        row = active.execute(
+            "select id from public.tei_observation_candidates where id=%s for update",
+            (candidate_id,),
+        ).fetchone()
+        if row is None:
+            raise LookupError("Observation candidate not found.")
+
+    # -- revision, validation and review persistence --------------------
+    def get_candidate(self, candidate_id: UUID) -> ObservationCandidate | None:
+        for report_id_row in [self._execute(
+            "select r.id from public.tei_issuer_reports r join public.tei_evidence_artifacts e on e.report_id=r.id join public.tei_extraction_runs x on x.evidence_artifact_id=e.id join public.tei_observation_candidates c on c.extraction_run_id=x.id where c.id=%s",
+            (candidate_id,), returning=True
+        )]:
+            if not report_id_row:
+                return None
+            candidates = self.list_candidates(report_id_row["id"])
+            return next((item for item in candidates if item.id == candidate_id), None)
+        return None
+
+    def get_candidate_report_id(self, candidate_id: UUID) -> UUID | None:
+        row = self._execute(
+            "select e.report_id from public.tei_observation_candidates c join public.tei_extraction_runs x on x.id=c.extraction_run_id join public.tei_evidence_artifacts e on e.id=x.evidence_artifact_id where c.id=%s",
+            (candidate_id,), returning=True
+        )
+        return row["report_id"] if row else None
+
+    def list_revisions(self, candidate_id: UUID):
+        from .review_workflow import CandidateRevision
+        active = self._connection.get()
+        sql = "select id,candidate_id,revision_number,numeric_value as value,missing_reason,reported_label,source_locator,reason,created_by::text as created_by,created_at from public.tei_observation_revisions where candidate_id=%s order by revision_number"
+        if active is not None:
+            rows = active.execute(sql, (candidate_id,)).fetchall()
+        else:
+            with psycopg.connect(self._database_url, row_factory=dict_row) as conn:
+                rows = conn.execute(sql, (candidate_id,)).fetchall()
+        return tuple(CandidateRevision.model_validate(row) for row in rows)
+
+    def get_revision(self, revision_id: UUID):
+        from .review_workflow import CandidateRevision
+        row = self._execute(
+            "select id,candidate_id,revision_number,numeric_value as value,missing_reason,reported_label,source_locator,reason,created_by::text as created_by,created_at from public.tei_observation_revisions where id=%s",
+            (revision_id,), returning=True
+        )
+        return CandidateRevision.model_validate(row) if row else None
+
+    def add_revision(self, revision) -> None:
+        self._execute(
+            "insert into public.tei_observation_revisions(id,candidate_id,revision_number,numeric_value,missing_reason,reported_label,source_locator,reason,created_by,created_at) values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+            (revision.id,revision.candidate_id,revision.revision_number,revision.value,
+             revision.missing_reason,revision.reported_label,revision.source_locator,
+             revision.reason,revision.created_by,revision.created_at),
+        )
+
+    def add_validation_record(self, record) -> None:
+        self._execute(
+            "insert into public.tei_candidate_validation_reports(id,candidate_id,revision_id,ruleset_version,result,findings,checked_by,checked_at) values (%s,%s,%s,%s,%s,%s,%s,%s)",
+            (record.id,record.candidate_id,record.revision_id,record.ruleset_version,
+             record.result,Jsonb(list(record.findings)),record.checked_by,record.checked_at),
+        )
+
+    def get_validation_record(self, validation_id: UUID):
+        from .review_workflow import ValidationRecord
+        row = self._execute(
+            "select id,candidate_id,revision_id,ruleset_version,result,findings,checked_by::text as checked_by,checked_at from public.tei_candidate_validation_reports where id=%s",
+            (validation_id,), returning=True
+        )
+        if row:
+            row["findings"] = tuple(row["findings"])
+        return ValidationRecord.model_validate(row) if row else None
+
+    def get_review_decision(self, candidate_id: UUID, revision_id: UUID | None):
+        from .review_workflow import ReviewRecord
+        row = self._execute(
+            "select id,candidate_id,revision_id,validation_report_id,decision,reason,reviewer_id::text as reviewer_id,decided_at from public.tei_review_decisions where candidate_id=%s and revision_id is not distinct from %s order by decided_at desc limit 1",
+            (candidate_id,revision_id), returning=True
+        )
+        return ReviewRecord.model_validate(row) if row else None
+
+    def add_review_record(self, record) -> None:
+        self._execute(
+            "insert into public.tei_review_decisions(id,candidate_id,revision_id,validation_report_id,decision,reason,reviewer_id,decided_at) values (%s,%s,%s,%s,%s,%s,%s,%s)",
+            (record.id,record.candidate_id,record.revision_id,record.validation_report_id,
+             record.decision,record.reason,record.reviewer_id,record.decided_at),
+        )
+
+    def append_workflow_audit(self, ctx, entity_type, entity_id, event_type, occurred_at, references):
+        from .models import AuditEvent
+        self.append_audit_event(AuditEvent(
+            entity_type=entity_type, entity_id=entity_id, event_type=event_type,
+            actor_id=ctx.actor_id, actor_roles=tuple(sorted(role.value for role in ctx.roles)),
+            occurred_at=occurred_at, correlation_id=ctx.correlation_id, references=references,
+        ))
+
+    def list_approved_observations(self, report_id: UUID):
+        sql = """select distinct on (c.id)
+            c.id as candidate_id,c.issuer_code,c.concept_code,c.period_start,c.period_end,
+            case when d.revision_id is not null then rv.numeric_value else c.numeric_value end as value,
+            case when d.revision_id is not null then rv.missing_reason else c.missing_reason end as missing_reason,
+            c.currency_code,c.unit,c.scale,
+            case when d.revision_id is not null then rv.reported_label else c.reported_label end as reported_label,
+            d.revision_id,d.validation_report_id,d.reviewer_id::text as approved_by,d.decided_at
+          from public.tei_observation_candidates c
+          join public.tei_extraction_runs x on x.id=c.extraction_run_id
+          join public.tei_evidence_artifacts e on e.id=x.evidence_artifact_id
+          join public.tei_review_decisions d on d.candidate_id=c.id
+          left join public.tei_observation_revisions rv on rv.id=d.revision_id
+          where e.report_id=%s and d.decision='approved'
+            and not exists (select 1 from public.tei_review_decisions newer
+              where newer.candidate_id=d.candidate_id
+                and (newer.decided_at,newer.id)>(d.decided_at,d.id))
+          order by c.id,d.decided_at desc"""
+        active = self._connection.get()
+        if active is not None:
+            return active.execute(sql, (report_id,)).fetchall()
+        with psycopg.connect(self._database_url, row_factory=dict_row) as conn:
+            return conn.execute(sql, (report_id,)).fetchall()
+
     def append_audit_event(self, event: AuditEvent) -> None:
         self._execute(
             """insert into public.tei_workflow_audit_events

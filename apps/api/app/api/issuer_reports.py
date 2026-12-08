@@ -21,6 +21,11 @@ from app.application.issuer_reports.models import (
 from app.application.issuer_reports.services import IssuerReportService
 
 from .issuer_auth import authenticated_issuer_actor
+from app.application.issuer_reports.review_workflow import (
+    RevisionCommand, ReviewCommand, create_revision, decide_review,
+    list_approved_observations, validate_observation,
+)
+
 
 router = APIRouter(prefix="/api/v1/issuer-reports", tags=["issuer reports"])
 
@@ -115,5 +120,56 @@ def record_candidates(
 ):
     try:
         return service.record_candidates(actor, run_id, batch.candidates)
+    except WorkflowError as exc:
+        _raise_http(exc)
+
+
+@router.post("/candidates/{candidate_id}/revisions", status_code=201)
+def revise_candidate(
+    candidate_id: UUID,
+    command: RevisionCommand,
+    actor: ActorContext = Depends(authenticated_issuer_actor),
+    service: IssuerReportService = Depends(get_workflow_service),
+):
+    try:
+        return create_revision(service.workflow_store, actor, candidate_id, command)
+    except WorkflowError as exc:
+        _raise_http(exc)
+
+
+@router.post("/candidates/{candidate_id}/validations", status_code=201)
+def validate_candidate_route(
+    candidate_id: UUID,
+    revision_id: UUID | None = None,
+    actor: ActorContext = Depends(authenticated_issuer_actor),
+    service: IssuerReportService = Depends(get_workflow_service),
+):
+    try:
+        return validate_observation(service.workflow_store, actor, candidate_id, revision_id)
+    except WorkflowError as exc:
+        _raise_http(exc)
+
+
+@router.post("/candidates/{candidate_id}/review-decisions", status_code=201)
+def review_candidate(
+    candidate_id: UUID,
+    command: ReviewCommand,
+    actor: ActorContext = Depends(authenticated_issuer_actor),
+    service: IssuerReportService = Depends(get_workflow_service),
+):
+    try:
+        return decide_review(service.workflow_store, actor, candidate_id, command)
+    except WorkflowError as exc:
+        _raise_http(exc)
+
+
+@router.get("/{report_id}/approved-observations")
+def approved_observations(
+    report_id: UUID,
+    actor: ActorContext = Depends(authenticated_issuer_actor),
+    service: IssuerReportService = Depends(get_workflow_service),
+):
+    try:
+        return list_approved_observations(service.workflow_store, actor, report_id)
     except WorkflowError as exc:
         _raise_http(exc)

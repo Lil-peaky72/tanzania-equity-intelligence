@@ -85,6 +85,11 @@ class IssuerReportService:
         self._clock = clock
         self._max_bytes = max_evidence_bytes
 
+    @property
+    def workflow_store(self) -> WorkflowStore:
+        """Expose the configured persistence port to adjacent workflow use cases."""
+        return self._store
+
     # -- helpers ---------------------------------------------------------
     def _now(self) -> datetime:
         now = self._clock()
