@@ -1,0 +1,184 @@
+"""Versioned, stateless HTTP boundary for deterministic TEI calculations.
+
+This layer deliberately performs no market-data retrieval, persistence, or
+assumption inference. Decimal outputs are serialized as strings to preserve
+financial precision across the JSON boundary.
+"""
+from dataclasses import fields, is_dataclass
+from datetime import date
+from decimal import Decimal
+from enum import Enum
+from typing import Any
+
+from fastapi import APIRouter, HTTPException
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.domains.fixed_income.bond_pricing import (
+    BondCashFlow,
+    calculate_bond_price,
+    solve_yield_to_maturity,
+)
+from app.domains.fixed_income.day_count import DayCountConvention
+from app.domains.fixed_income.risk_measures import calculate_bond_risk_measures
+from app.domains.quantitative_finance.cost_of_capital import (
+    CalculationInputError,
+    calculate_capm,
+    calculate_wacc,
+)
+from app.domains.quantitative_finance.discounted_cash_flow import calculate_dcf
+from app.domains.quantitative_finance.dividend_discount import (
+    calculate_gordon_growth_ddm,
+)
+
+router = APIRouter(prefix="/api/v1/calculations", tags=["calculations"])
+
+
+class StrictRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+class CAPMRequest(StrictRequest):
+    risk_free_rate: Decimal
+    beta: Decimal
+    equity_risk_premium: Decimal
+
+
+class WACCRequest(StrictRequest):
+    market_value_of_equity: Decimal
+    market_value_of_debt: Decimal
+    cost_of_equity: Decimal
+    pre_tax_cost_of_debt: Decimal
+    corporate_tax_rate: Decimal
+
+
+class DCFRequest(StrictRequest):
+    forecast_free_cash_flows: list[Decimal] = Field(min_length=1, max_length=30)
+    wacc: Decimal
+    terminal_growth_rate: Decimal
+    net_debt: Decimal
+    diluted_shares: Decimal
+    other_claims: Decimal = Decimal("0")
+    non_operating_assets: Decimal = Decimal("0")
+
+
+class GordonDDMRequest(StrictRequest):
+    next_dividend_per_share: Decimal
+    cost_of_equity: Decimal
+    perpetual_growth_rate: Decimal
+
+
+class CashFlowRequest(StrictRequest):
+    payment_date: date
+    amount: Decimal
+
+
+class BondPriceRequest(StrictRequest):
+    settlement_date: date
+    cash_flows: list[CashFlowRequest] = Field(min_length=1, max_length=500)
+    annual_effective_yield: Decimal
+    convention: DayCountConvention
+
+
+class YTMRequest(StrictRequest):
+    settlement_date: date
+    cash_flows: list[CashFlowRequest] = Field(min_length=1, max_length=500)
+    dirty_price: Decimal
+    convention: DayCountConvention
+    price_tolerance: Decimal = Decimal("1e-20")
+    max_iterations: int = Field(default=256, ge=1, le=1024)
+
+
+class BondRiskRequest(StrictRequest):
+    settlement_date: date
+    cash_flows: list[CashFlowRequest] = Field(min_length=1, max_length=500)
+    annual_effective_yield: Decimal
+    convention: DayCountConvention
+
+
+def _serialize(value: Any) -> Any:
+    """Serialize result dataclasses without converting Decimal to binary float."""
+    if isinstance(value, Decimal):
+        return str(value)
+    if isinstance(value, (date,)):
+        return value.isoformat()
+    if isinstance(value, Enum):
+        return value.value
+    if is_dataclass(value) and not isinstance(value, type):
+        return {field.name: _serialize(getattr(value, field.name)) for field in fields(value)}
+    if isinstance(value, dict):
+        return {str(key): _serialize(item) for key, item in value.items()}
+    if isinstance(value, (tuple, list)):
+        return [_serialize(item) for item in value]
+    return value
+
+
+def _response(name: str, result: Any) -> JSONResponse:
+    return JSONResponse(
+        content={
+            "calculation": name,
+            "methodology_version": getattr(result, "method_version", "1.0.0"),
+            "result": _serialize(result),
+        }
+    )
+
+
+def _calculate(name: str, operation: Any) -> JSONResponse:
+    try:
+        return _response(name, operation())
+    except CalculationInputError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+def _cash_flows(items: list[CashFlowRequest]) -> tuple[BondCashFlow, ...]:
+    return tuple(BondCashFlow(payment_date=item.payment_date, amount=item.amount) for item in items)
+
+
+@router.post("/capm")
+def capm(payload: CAPMRequest) -> JSONResponse:
+    return _calculate("capm", lambda: calculate_capm(**payload.model_dump()))
+
+
+@router.post("/wacc")
+def wacc(payload: WACCRequest) -> JSONResponse:
+    return _calculate("wacc", lambda: calculate_wacc(**payload.model_dump()))
+
+
+@router.post("/dcf")
+def dcf(payload: DCFRequest) -> JSONResponse:
+    return _calculate("dcf", lambda: calculate_dcf(**payload.model_dump()))
+
+
+@router.post("/ddm/gordon-growth")
+def gordon_growth_ddm(payload: GordonDDMRequest) -> JSONResponse:
+    return _calculate("ddm_gordon_growth", lambda: calculate_gordon_growth_ddm(**payload.model_dump()))
+
+
+@router.post("/fixed-income/bond-price")
+def bond_price(payload: BondPriceRequest) -> JSONResponse:
+    def operation() -> Any:
+        values = payload.model_dump(exclude={"cash_flows"})
+        values["cash_flows"] = _cash_flows(payload.cash_flows)
+        return calculate_bond_price(**values)
+
+    return _calculate("bond_price", operation)
+
+
+@router.post("/fixed-income/ytm")
+def yield_to_maturity(payload: YTMRequest) -> JSONResponse:
+    def operation() -> Any:
+        values = payload.model_dump(exclude={"cash_flows"})
+        values["cash_flows"] = _cash_flows(payload.cash_flows)
+        return solve_yield_to_maturity(**values)
+
+    return _calculate("yield_to_maturity", operation)
+
+
+@router.post("/fixed-income/risk-measures")
+def bond_risk_measures(payload: BondRiskRequest) -> JSONResponse:
+    def operation() -> Any:
+        values = payload.model_dump(exclude={"cash_flows"})
+        values["cash_flows"] = _cash_flows(payload.cash_flows)
+        return calculate_bond_risk_measures(**values)
+
+    return _calculate("bond_risk_measures", operation)

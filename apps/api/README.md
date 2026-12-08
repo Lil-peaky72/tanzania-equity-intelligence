@@ -1,15 +1,60 @@
 # TEI API
 
-The API is a FastAPI application. Domain modules will be added behind explicit service and repository boundaries as the data-governance model is approved.
+The API is a FastAPI application. Deterministic calculation endpoints are
+stateless and call the framework-independent domain engines directly. They do
+not retrieve market data, infer assumptions, persist user inputs, or write
+issuer evidence.
 
-The governance package currently contains framework-independent evidence, candidate,
-validation, review, and versioned-correction rules. There are no issuer-report write
-endpoints, authentication dependencies, persistence adapters, or audit transactions.
-Corrections are immutable revisions; validation and approval are bound to a specific
-revision, and their timestamps must be timezone-aware and chronological.
-Do not expose these domain functions as unauthenticated write routes. Production API
-integration is blocked on the identity, authorization, evidence-storage, persistence,
-and transaction decisions described in the Phase 3 workflow design.
+## Calculation API v1
+
+All calculation routes are under `/api/v1/calculations`:
+
+- `POST /capm`
+- `POST /wacc`
+- `POST /dcf`
+- `POST /ddm/gordon-growth`
+- `POST /fixed-income/bond-price`
+- `POST /fixed-income/ytm`
+- `POST /fixed-income/risk-measures`
+
+Rates and returns are decimal fractions (for example, `"0.12"` means 12%).
+Monetary inputs must use one consistent currency and valuation-date basis.
+Bond calculations require explicit cash-flow dates and a day-count convention.
+Decimal outputs are returned as strings to avoid binary floating-point
+precision loss in JSON clients. Every response identifies its calculation and
+methodology version. Invalid assumptions and unknown request fields are rejected.
+
+Example:
+
+```http
+POST /api/v1/calculations/capm
+Content-Type: application/json
+```
+
+```json
+{
+  "risk_free_rate": "0.1175",
+  "beta": "0.95",
+  "equity_risk_premium": "0.0678"
+}
+```
+
+The API returns a versioned result with decimal strings. See the OpenAPI
+document at `/docs` while the service is running.
+
+These endpoints are stateless calculation primitives, not a complete
+production identity or persistence layer. Before public deployment, the
+hosting boundary must enforce authentication/authorization appropriate to the
+product, rate limits, TLS, request-size limits, and operational monitoring.
+No production database, secrets, market-data provider, or source-rights policy
+is configured or changed by this API layer.
+
+The governance package contains framework-independent evidence, candidate,
+validation, review, and versioned-correction rules. There are no issuer-report
+write endpoints, authentication dependencies, persistence adapters, or audit
+transactions. Do not expose governance write operations as unauthenticated
+routes. Corrections are immutable revisions; validation and approval are bound
+to a specific revision, and their timestamps must be timezone-aware and chronological.
 
 ## Local development
 
@@ -32,4 +77,5 @@ Interactive API documentation: http://127.0.0.1:8000/docs
 py -m pytest apps/api/tests
 ```
 
-No database connection or production secrets are required for the health endpoint.
+No database connection or production secrets are required for the health or
+stateless calculation endpoints.
