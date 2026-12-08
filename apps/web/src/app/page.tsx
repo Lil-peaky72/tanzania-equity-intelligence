@@ -22,7 +22,7 @@ import {
 
 const navigation = [
   { label: "Overview", href: "#overview", icon: Activity, active: true },
-  { label: "Market intelligence", href: "#market", icon: ChartNoAxesCombined },
+  { label: "Market intelligence", href: "/market-intelligence", icon: ChartNoAxesCombined },
   { label: "Company intelligence", href: "/issuer-reports", icon: Building2 },
   { label: "Equity valuation", href: "/equity-valuation", icon: Calculator },
   { label: "Equity liquidity", href: "/equity-liquidity", icon: BarChart3 },
@@ -39,7 +39,7 @@ const modules = [
     title: "Market intelligence",
     description: "Explore DSE securities, market activity, indices and verified price history.",
     icon: ChartNoAxesCombined,
-    href: "#market",
+    href: "/market-intelligence",
     tag: "DSE",
   },
   {
@@ -192,7 +192,7 @@ export default function HomePage() {
             <div className="date-card">
               <span>PLATFORM STATUS</span>
               <strong><i /> Foundation build</strong>
-              <small>Data ingestion not yet enabled</small>
+              <small>Controlled imports · source rights gated</small>
             </div>
           </section>
 
@@ -258,6 +258,8 @@ export default function HomePage() {
                     <Link className="module-link" href={module.href}>Open portfolio risk lab</Link>
                   ) : module.href === "/portfolio-returns" ? (
                     <Link className="module-link" href={module.href}>Open money-weighted returns</Link>
+                  ) : module.href === "/market-intelligence" ? (
+                    <Link className="module-link" href={module.href}>Open market intelligence</Link>
                   ) : module.href === "/thesis-ledger" ? (
                     <Link className="module-link" href={module.href}>Open thesis ledger</Link>
                   ) : (
