@@ -1,7 +1,10 @@
 from datetime import UTC, datetime
+import os
+import secrets
 from typing import Literal
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
 
 from app.api.calculations import router as calculations_router
@@ -27,6 +30,31 @@ app = FastAPI(
 
 app.include_router(calculations_router)
 app.include_router(extended_calculations_router)
+
+
+@app.middleware("http")
+async def calculation_service_authentication(request: Request, call_next):
+    """Require a server-to-server credential for calculation endpoints.
+
+    This protects the service boundary; it is not end-user authentication or
+    authorization. The web server keeps the secret server-side and forwards it
+    only to this API. Health and OpenAPI documentation remain independently
+    usable.
+    """
+    if request.url.path.startswith("/api/v1/calculations/"):
+        expected = os.environ.get("TEI_API_SHARED_SECRET", "")
+        if not expected:
+            return JSONResponse(
+                status_code=503,
+                content={"detail": "Calculation API service authentication is not configured."},
+            )
+        supplied = request.headers.get("x-tei-api-key", "")
+        if not secrets.compare_digest(supplied, expected):
+            return JSONResponse(
+                status_code=401,
+                content={"detail": "Invalid or missing calculation service credential."},
+            )
+    return await call_next(request)
 
 
 @app.get("/health", response_model=HealthResponse, tags=["operations"])
