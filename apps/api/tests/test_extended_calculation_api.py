@@ -224,4 +224,7 @@ def test_nested_financial_statement_request_rejects_infinite_decimal() -> None:
     )
 
     assert response.status_code == 422
-    assert "statements.balance_sheet.total_assets must be finite" in str(response.json()["detail"])
+    assert response.json()["detail"][0]["type"] == "finite_number"
+    assert response.json()["detail"][0]["loc"] == [
+        "body", "statements", "balance_sheet", "total_assets"
+    ]
