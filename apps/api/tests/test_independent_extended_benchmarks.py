@@ -223,3 +223,140 @@ def test_return_statistics_and_annualization_use_declared_denominators():
         )
         assert annualized.annualized_arithmetic_return == D("0.24")
         assert annualized.annualized_volatility == D("0.03") * D("12").sqrt()
+
+
+def test_common_size_and_accounting_equation_against_statement_totals():
+    from app.domains.financial_statement_analysis import (
+        BALANCE_SHEET,
+        INCOME_STATEMENT,
+        FinancialStatementPeriod,
+        analyze_financial_statements,
+    )
+
+    period = FinancialStatementPeriod(
+        period_start=date(2025, 1, 1),
+        period_end=date(2025, 12, 31),
+        duration_months=12,
+        currency="TZS",
+        source_reference="Synthetic annual statement",
+        statements={
+            INCOME_STATEMENT: {
+                "revenue": D("1000"),
+                "cost_of_sales": D("600"),
+                "net_income": D("100"),
+            },
+            BALANCE_SHEET: {
+                "total_assets": D("1000"),
+                "total_liabilities": D("600"),
+                "total_equity": D("400"),
+            },
+        },
+    )
+    result = analyze_financial_statements(period)
+    proportions = {
+        (line.statement_type, line.line_item): line.proportion
+        for line in result.common_size
+    }
+    assert proportions[(INCOME_STATEMENT, "cost_of_sales")] == D("0.6")
+    assert proportions[(INCOME_STATEMENT, "net_income")] == D("0.1")
+    assert proportions[(BALANCE_SHEET, "total_equity")] == D("0.4")
+    assert result.accounting_equation is not None
+    assert result.accounting_equation.liabilities_plus_equity == D("1000")
+    assert result.accounting_equation.difference == D("0")
+    assert result.accounting_equation.balances is True
+
+
+def test_earnings_quality_accrual_and_cash_conversion_ratios_against_reported_inputs():
+    from app.domains.earnings_quality import (
+        EarningsQualityPeriod,
+        analyze_earnings_quality,
+    )
+
+    period = EarningsQualityPeriod(
+        period_start=date(2025, 1, 1),
+        period_end=date(2025, 12, 31),
+        duration_months=12,
+        currency="TZS",
+        source_reference="Synthetic annual report",
+        revenue=D("500"),
+        net_income=D("120"),
+        operating_cash_flow=D("100"),
+        opening_total_assets=D("900"),
+        closing_total_assets=D("1100"),
+        trade_receivables=D("80"),
+        inventory=D("50"),
+    )
+    result = analyze_earnings_quality(period)
+    # Average assets = 1,000; accruals = NI - CFO = 20.
+    assert result.average_total_assets == D("1000")
+    assert result.accruals == D("20")
+    assert result.accrual_ratio == D("0.02")
+    assert result.operating_cash_flow_to_net_income == D("100") / D("120")
+    assert result.operating_cash_flow_margin == D("0.2")
+
+
+def test_descriptive_statistics_pearson_and_ols_against_exact_linear_sample():
+    from app.domains.quantitative_finance.academic_statistics import (
+        calculate_descriptive_statistics,
+        calculate_pearson_correlation,
+        calculate_simple_linear_regression,
+    )
+
+    stats = calculate_descriptive_statistics((D("1"), D("2"), D("3"), D("4")))
+    assert stats.count == 4
+    assert stats.mean == D("2.5")
+    assert stats.median == D("2.5")
+    assert stats.minimum == D("1")
+    assert stats.maximum == D("4")
+    assert stats.range == D("3")
+    assert stats.population_variance == D("1.25")
+    assert stats.sample_variance == D("5") / D("3")
+
+    correlation = calculate_pearson_correlation(
+        (D("1"), D("2"), D("3")),
+        (D("2"), D("4"), D("6")),
+    )
+    assert correlation.observation_count == 3
+    assert correlation.covariance == D("2")
+    assert correlation.correlation_coefficient == D("1")
+
+    regression = calculate_simple_linear_regression(
+        (D("1"), D("2"), D("3")),
+        (D("2"), D("4"), D("6")),
+    )
+    assert regression.intercept == D("0")
+    assert regression.slope == D("2")
+    assert regression.correlation_coefficient == D("1")
+    assert regression.r_squared == D("1")
+    assert regression.residual_sum_of_squares == D("0")
+    assert regression.fitted_values == (D("2"), D("4"), D("6"))
+
+
+def test_credit_spread_cs01_and_scenario_repricing_against_single_cash_flow():
+    from app.domains.fixed_income.bond_pricing import BondCashFlow
+    from app.domains.fixed_income.credit_spread_risk import (
+        CreditSpreadScenario,
+        calculate_credit_spread_risk,
+    )
+    from app.domains.fixed_income.day_count import DayCountConvention
+
+    settlement = date(2025, 1, 1)
+    flows = (BondCashFlow(payment_date=date(2026, 1, 1), amount=D("110")),)
+    result = calculate_credit_spread_risk(
+        settlement_date=settlement,
+        cash_flows=flows,
+        reference_yield=D("0.05"),
+        credit_spread=D("0.05"),
+        convention=DayCountConvention.ACTUAL_365_FIXED,
+        scenarios=(CreditSpreadScenario(name="plus-100bp", spread_change=D("0.01")),),
+    )
+    base_price = D("110") / D("1.10")
+    bumped_price = D("110") / D("1.1001")
+    scenario_price = D("110") / D("1.11")
+    assert result.base_yield == D("0.10")
+    assert result.base_dirty_price == base_price
+    assert abs(result.cs01 - (base_price - bumped_price)) < D("1e-25")
+    assert abs(result.spread_duration - (base_price - bumped_price) / (base_price * D("0.0001"))) < D("1e-22")
+    assert result.scenarios[0].stressed_yield == D("0.11")
+    assert abs(result.scenarios[0].stressed_dirty_price - scenario_price) < D("1e-25")
+    assert abs(result.scenarios[0].price_change - (scenario_price - base_price)) < D("1e-25")
