@@ -196,3 +196,58 @@ def test_dcf_validation_detects_corrupted_output_field() -> None:
     report = validate_dcf_result(replace(result, value_per_share=result.value_per_share + D("1")))
     assert report.status is ValidationStatus.FAILED
     assert any(issue.code == "dcf.value_per_share" for issue in report.issues)
+
+
+
+def test_wacc_validation_reports_invalid_tax_rate_without_arithmetic_failure() -> None:
+    result = WACCResult(
+        market_value_of_equity=D("600"), market_value_of_debt=D("400"),
+        equity_weight=D("0.6"), debt_weight=D("0.4"),
+        cost_of_equity=D("0.18"), pre_tax_cost_of_debt=D("0.10"),
+        corporate_tax_rate=D("-0.05"), after_tax_cost_of_debt=D("0.105"),
+        wacc=D("0.15"),
+    )
+    report = validate_wacc_result(result)
+    assert report.status is ValidationStatus.FAILED
+    assert report.checks_failed == 1
+    assert report.issues[0].code == "wacc.tax_rate_range"
+
+
+def test_dcf_validation_rejects_non_positive_wacc() -> None:
+    from dataclasses import replace
+
+    result = calculate_dcf(
+        forecast_free_cash_flows=(D("100"), D("120")),
+        wacc=D("0.10"), terminal_growth_rate=D("0.03"),
+        net_debt=D("0"), diluted_shares=D("10"),
+    )
+    report = validate_dcf_result(replace(result, wacc=D("-0.01")))
+    assert report.status is ValidationStatus.FAILED
+    assert report.issues[0].code == "dcf.non_positive_wacc"
+
+
+def test_dcf_validation_flags_invalid_forecast_period_number() -> None:
+    from dataclasses import replace
+
+    result = calculate_dcf(
+        forecast_free_cash_flows=(D("100"), D("120")),
+        wacc=D("0.10"), terminal_growth_rate=D("0.03"),
+        net_debt=D("0"), diluted_shares=D("10"),
+    )
+    malformed_period = replace(result.periods[0], period=-1)
+    report = validate_dcf_result(replace(result, periods=(malformed_period, result.periods[1])))
+    assert report.status is ValidationStatus.FAILED
+    assert any(issue.code == "dcf.invalid_period_number" for issue in report.issues)
+
+
+def test_dcf_validation_rejects_non_finite_period_inputs() -> None:
+    from dataclasses import replace
+
+    result = calculate_dcf(
+        forecast_free_cash_flows=(D("100"), D("120")),
+        wacc=D("0.10"), terminal_growth_rate=D("0.03"),
+        net_debt=D("0"), diluted_shares=D("10"),
+    )
+    malformed_period = replace(result.periods[0], free_cash_flow=D("NaN"))
+    with pytest.raises(CalculationInputError, match="must be finite"):
+        validate_dcf_result(replace(result, periods=(malformed_period, result.periods[1])))
