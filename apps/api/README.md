@@ -16,6 +16,7 @@ All calculation routes are under `/api/v1/calculations`:
 - `POST /fixed-income/bond-price`
 - `POST /fixed-income/ytm`
 - `POST /fixed-income/risk-measures`
+- `POST /portfolio/stress`
 
 Rates and returns are decimal fractions (for example, `"0.12"` means 12%).
 Monetary inputs must use one consistent currency and valuation-date basis.

@@ -30,6 +30,10 @@ from app.domains.quantitative_finance.discounted_cash_flow import calculate_dcf
 from app.domains.quantitative_finance.dividend_discount import (
     calculate_gordon_growth_ddm,
 )
+from app.domains.quantitative_finance.stress_testing import (
+    StressScenarioType,
+    calculate_portfolio_stress,
+)
 
 router = APIRouter(prefix="/api/v1/calculations", tags=["calculations"])
 
@@ -66,6 +70,17 @@ class GordonDDMRequest(StrictRequest):
     next_dividend_per_share: Decimal
     cost_of_equity: Decimal
     perpetual_growth_rate: Decimal
+
+
+class PortfolioStressRequest(StrictRequest):
+    scenario_id: str = Field(min_length=1, max_length=128)
+    scenario_name: str = Field(min_length=1, max_length=256)
+    scenario_type: StressScenarioType
+    portfolio_value: Decimal
+    weights: dict[str, Decimal] = Field(min_length=1, max_length=100)
+    asset_shocks: dict[str, Decimal] = Field(min_length=1, max_length=100)
+    source_reference: str | None = Field(default=None, max_length=2048)
+    assumption_notes: str | None = Field(default=None, max_length=2048)
 
 
 class CashFlowRequest(StrictRequest):
@@ -182,3 +197,8 @@ def bond_risk_measures(payload: BondRiskRequest) -> JSONResponse:
         return calculate_bond_risk_measures(**values)
 
     return _calculate("bond_risk_measures", operation)
+
+
+@router.post("/portfolio/stress")
+def portfolio_stress(payload: PortfolioStressRequest) -> JSONResponse:
+    return _calculate("portfolio_stress", lambda: calculate_portfolio_stress(**payload.model_dump()))
