@@ -30,6 +30,7 @@ const navigation = [
   { label: "Market intelligence", href: "#market", icon: ChartNoAxesCombined },
   { label: "Company intelligence", href: "/issuer-reports", icon: Building2 },
   { label: "Equity valuation", href: "/equity-valuation", icon: Calculator },
+  { label: "Cost of capital", href: "/cost-of-capital", icon: Calculator },
   { label: "Equity liquidity", href: "/equity-liquidity", icon: BarChart3 },
   { label: "Fixed income", href: "/fixed-income", icon: Landmark },
   { label: "Portfolio & risk", href: "/portfolio-risk", icon: Wallet },
@@ -60,6 +61,13 @@ const modules = [
     icon: Calculator,
     href: "/equity-valuation",
     tag: "VALUATION",
+  },
+  {
+    title: "Cost of capital laboratory",
+    description: "Build CAPM cost of equity, after-tax debt cost, WACC and levered or unlevered beta assumptions.",
+    icon: Calculator,
+    href: "/cost-of-capital",
+    tag: "WACC",
   },
   {
     title: "Equity liquidity diagnostics",
@@ -271,6 +279,8 @@ export default function HomePage() {
                     <Link className="module-link" href={module.href}>Open report workspace</Link>
                   ) : module.href === "/equity-valuation" ? (
                     <Link className="module-link" href={module.href}>Open valuation lab</Link>
+                  ) : module.href === "/cost-of-capital" ? (
+                    <Link className="module-link" href={module.href}>Open cost of capital lab</Link>
                   ) : module.href === "/equity-liquidity" ? (
                     <Link className="module-link" href={module.href}>Open liquidity diagnostics</Link>
                   ) : module.href === "/fixed-income" ? (
