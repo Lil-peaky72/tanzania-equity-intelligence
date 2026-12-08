@@ -159,7 +159,7 @@ def test_health_remains_available_without_service_credential() -> None:
 
 
 def test_calculation_api_rejects_non_ascii_service_credential_without_server_error() -> None:
-    malformed = TestClient(app, headers={"x-tei-api-key": "é"})
+    malformed = TestClient(app, headers={"x-tei-api-key": b"\xe9"})
     response = malformed.post(
         "/api/v1/calculations/capm",
         json={
