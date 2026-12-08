@@ -150,7 +150,7 @@ def test_benchmark_performance_validation_reconciles_jensen_alpha() -> None:
         asset_arithmetic_mean=D("0.03"),
         benchmark_arithmetic_mean=D("0.02"),
         beta=D("1.2"),
-        jensen_alpha_per_period=D("0.018"),
+        jensen_alpha_per_period=D("0.008"),
         sharpe_ratio_annualized=D("1.5"),
         sortino_ratio_annualized=D("2.0"),
         treynor_ratio_annualized=D("0.2"),
