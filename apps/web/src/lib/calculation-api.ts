@@ -4,6 +4,7 @@ export type CalculationPath =
   | "capm"
   | "wacc"
   | "dcf"
+  | "dcf/reproducible"
   | "ddm/gordon-growth"
   | "fixed-income/bond-price"
   | "fixed-income/ytm"
@@ -110,4 +111,62 @@ export async function getCalculationServiceHealth(): Promise<CalculationServiceH
     throw new Error("Calculation service returned an invalid health response.");
   }
   return payload as unknown as CalculationServiceHealth;
+}
+
+
+export interface ReproducibleDcfRequest {
+  forecast_free_cash_flows: string[];
+  wacc: string;
+  terminal_growth_rate: string;
+  net_debt: string;
+  diluted_shares: string;
+  other_claims?: string;
+  non_operating_assets?: string;
+  valuation_date: string;
+  currency_code: string;
+}
+
+export interface ValuationProvenance {
+  valuation_date: string;
+  currency_code: string;
+  input_snapshot: string;
+  result_snapshot: string;
+  input_sha256: string;
+  result_sha256: string;
+}
+
+export interface ReproducibleDcfEnvelope<TResult> extends CalculationEnvelope<TResult> {
+  provenance: ValuationProvenance;
+}
+
+function isValuationProvenance(value: unknown): value is ValuationProvenance {
+  return (
+    isRecord(value) &&
+    typeof value.valuation_date === "string" &&
+    /^\\d{4}-\\d{2}-\\d{2}$/.test(value.valuation_date) &&
+    typeof value.currency_code === "string" &&
+    /^[A-Z]{3}$/.test(value.currency_code) &&
+    typeof value.input_snapshot === "string" &&
+    typeof value.result_snapshot === "string" &&
+    typeof value.input_sha256 === "string" &&
+    /^[a-f0-9]{64}$/.test(value.input_sha256) &&
+    typeof value.result_sha256 === "string" &&
+    /^[a-f0-9]{64}$/.test(value.result_sha256)
+  );
+}
+
+/** Run a DCF with a canonical, hash-addressed assumption and result snapshot. */
+export async function postReproducibleDcf<TResult = unknown>(
+  input: ReproducibleDcfRequest,
+): Promise<ReproducibleDcfEnvelope<TResult>> {
+  const envelope = await postCalculation<ReproducibleDcfRequest, TResult>(
+    "dcf/reproducible",
+    input,
+  );
+  const provenance = (envelope as CalculationEnvelope<TResult> & { provenance?: unknown })
+    .provenance;
+  if (!isValuationProvenance(provenance)) {
+    throw new Error("Calculation service returned invalid DCF provenance.");
+  }
+  return { ...envelope, provenance } as ReproducibleDcfEnvelope<TResult>;
 }
