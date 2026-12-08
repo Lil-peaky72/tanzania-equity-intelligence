@@ -36,27 +36,29 @@ See [System Architecture](docs/architecture/overview.md), [Development Roadmap](
 - Next.js web application, FastAPI service, shared contracts, and GitHub Actions quality gates.
 - Deterministic calculation domains covering equity valuation, fixed income, portfolio/risk, financial-statement analysis, capital budgeting, statistical research, and related methods.
 - Versioned calculation API routes with request validation, decimal-safe responses, service authentication, and API tests.
-- Governance domain foundations for source evidence, observation candidates, deterministic validation, maker-checker review, immutable correction revisions, restatements, and point-in-time selection.
-- Frontend workspaces for issuer-report intake/review demonstrations, portfolio-risk analysis, and investment-thesis tracking.
+- Authenticated issuer-report API workflow: report registration/listing, private evidence intake, manual extraction-run and candidate recording, immutable revisions, revision-bound validation, maker-checker review, approved-observation retrieval, and append-only audit events.
+- Durable PostgreSQL workflow adapter and private Supabase evidence-storage adapter, with fail-closed configuration and a `/ready` dependency probe. These are implemented in code but have not yet been configured against production infrastructure.
+- Frontend workspaces for authenticated issuer-report intake/review, portfolio-risk analysis, and investment-thesis tracking.
 - Audited issuer financial facts for FY2020–FY2025 covering **9 listed issuers, 54 issuer-year records, and 408 selected facts**: CRDB, NMB, TCC, TBL, DCB, TOL, SWIS, TPCC, and DSE.
 
 ### Important limitations
 
-- Issuer-report and governance workflows are not yet backed by production persistence. The issuer-report workspace includes a demonstration adapter; it is not evidence of a deployed ingestion or approval service.
+- The issuer-report workflow has API routes and durable adapter implementations, but hosted database migrations, RLS, Supabase roles/users, private bucket, malware scanner, and deployment secrets are not configured or approved for production. The live workflow must not be treated as operational until `/ready` passes against isolated staging infrastructure and end-to-end tests succeed.
 - The captured FY2020–FY2025 issuer datasets remain `research_capture_not_approved_for_publication`. They must not be represented as automatically approved public data or used to bypass the review and publication gates.
 - Historical DSE prices, volumes, turnover, indices, market capitalisation, and valuation multiples are not included in the issuer-fact coverage. DSE market-data access and usage rights must be cleared before ingestion or redistribution.
-- The database model, authentication/identity mapping, row-level security, audit retention, evidence-storage controls, and persistence migrations still require review and approval.
+- Automated document extraction is not implemented; extraction runs are currently recorded from manual/import workflows.
+- Identity/role mapping, statement-concept taxonomy, retention, security review, and production operations still require formal review.
 - Production deployment readiness, local-device smoke testing, end-to-end workflow testing, and security/operational reviews remain outstanding.
 
 ## Next release gates
 
 1. Approve the issuer, reporting-period, statement-concept, identity/role, audit, and correction model.
-2. Complete the persistence and API implementation plan, then review migrations, RLS, and transaction-level maker-checker enforcement before any database deployment.
-3. Confirm source-specific rights, publication timestamps, retention, and redistribution rules before automated ingestion or public display.
-4. Replace demonstration adapters with authenticated APIs and prove the full evidence-to-approved-observation-to-calculation workflow.
+2. Review migrations, RLS, and transaction-level maker-checker enforcement before any database deployment.
+3. Configure isolated staging infrastructure and verify the authenticated evidence-to-approved-observation workflow.
+4. Confirm source-specific rights, publication timestamps, retention, and redistribution rules before automated ingestion or public display.
 5. Complete security, accessibility, performance, backup/recovery, monitoring, and end-to-end release checks.
 
-The current Phase 3 workflow contract and persistence plan are design documents, **not authorization to change production schemas, secrets, storage policies, or data**. See [Phase 3 Evidence Workflow Contract](docs/phase-3-evidence-workflow-contract.md) and [Phase 3 Persistence/API Plan](docs/phase-3-persistence-api-implementation-plan.md).
+The Phase 3 workflow contract and persistence plan are design and implementation references, **not authorization to change production schemas, secrets, storage policies, or data**. See [Phase 3 Evidence Workflow Contract](docs/phase-3-evidence-workflow-contract.md), [Phase 3 Persistence/API Plan](docs/phase-3-persistence-api-implementation-plan.md), and the [completion register](docs/status/completion-register.md).
 
 ## Non-negotiable principles
 

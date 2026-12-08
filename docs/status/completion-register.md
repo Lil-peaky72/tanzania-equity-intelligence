@@ -65,3 +65,30 @@ Verified absent before this work: an `IssuerReport` entity, any application-serv
 - Candidate concept codes are only pattern-checked; the statement taxonomy is an open decision.
 - Duplicate-evidence detection is per report by SHA-256 only.
 - No upload scanning; extraction runs are recorded only once finished (no running state).
+
+
+## 4. Superseding status update — 8 December 2026 (PR #106)
+
+The sections above record an earlier baseline and must not be used as the current status for the issuer-report vertical workflow. PR #106 subsequently added the authenticated HTTP workflow and production adapter implementations. The current code includes:
+
+- `apps/api/app/api/issuer_reports.py`: authenticated report registration/workspace, evidence intake, manual extraction-run and candidate submission, revision and validation history, revision creation, validation, review decisions, and approved-observation routes.
+- `apps/api/app/api/issuer_auth.py`: authenticated actor resolution and issuer-scoped role context.
+- `apps/api/app/application/issuer_reports/postgres.py`: durable PostgreSQL workflow store, including report/evidence/extraction/candidate/revision/validation/review/audit persistence and transaction-scoped operations.
+- `apps/api/app/application/issuer_reports/supabase_storage.py`: private evidence storage adapter with private-bucket and malware-scanner readiness checks.
+- `apps/api/app/main.py`: mounts the issuer-report router and fails closed when required workflow adapters are not configured; `/ready` checks PostgreSQL, private storage, and malware scanning.
+- `apps/web/src/features/issuer-reports/`: authenticated browser API workflow; the page is no longer limited to the old demonstration adapter.
+
+Accordingly, the earlier statements that issuer-report HTTP routes, the authenticated actor dependency, the PostgreSQL adapter, private storage adapter, revision/review orchestration, and typed frontend API adapter were absent are historical and superseded.
+
+### Still not production-ready / still outstanding
+
+- Hosted database migrations and RLS have not been applied or approved for production.
+- Vercel frontend environment variables are not configured; the FastAPI service has not been deployed/configured with its secrets and dependencies.
+- The durable adapters have not passed a live `/ready` probe against operator-provided infrastructure.
+- Supabase Auth users, role grants, private bucket, PostgreSQL schema, and ClamAV network service require setup and security review.
+- Manual extraction is supported; automated document extraction is not implemented.
+- Role names and the statement-concept taxonomy still require formal review.
+- Evidence rights remain `unassessed` until reviewed; DSE market-data licensing remains a separate external gate.
+- End-to-end browser testing against an isolated staging database, security testing, backup/restore rehearsal, and independent calculation-reference audits remain outstanding.
+
+The frontend's successful Vercel build proves compilation and static generation only. It does not prove API availability, authentication, database readiness, or the end-to-end evidence-to-approved-observation workflow.

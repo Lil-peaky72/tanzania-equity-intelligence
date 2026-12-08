@@ -21,19 +21,24 @@ The roadmap is gated by evidence and review, not by a fixed number of coding pha
 - [x] Add domain-level human review and independent maker-checker transition rules
 - [ ] Finalise issuer, security, source, observation, validation, review, and audit schema
 - [ ] Approve roles, identity mapping, RLS, audit retention, and correction/version semantics
-- [ ] Implement persistence, migrations, migration tests, and database security review
+- [ ] Review and approve migrations, RLS, migration tests, and database security before deployment
 
 ## Phase 3 — First vertical workflow
-- [x] Implement an isolated frontend demonstration workspace for issuer report intake, extraction review, provenance, and validation (no API or persistence)
-- [x] Add immutable, versioned correction revisions and revision-bound validation/review to the in-memory governance domain (no API or persistence)
-- [x] Add in-memory application layer for report intake, evidence registration, extraction runs and candidate recording (no API, durable persistence or object storage); see [completion register](status/completion-register.md)
-- Import one issuer annual report as preserved source evidence
-- Extract a small, explicitly scoped set of statement values
-- Run deterministic validation checks
-- Route uncertain values to human review
-- Approve selected values with full provenance
-- Calculate a small set of ratios from approved values
-- Produce a reproducible output with source references
+- [x] Implement issuer-report domain and application services for report intake, evidence registration, manual extraction runs, and candidate recording
+- [x] Add authenticated issuer-scoped HTTP routes and server-derived actor context
+- [x] Add durable PostgreSQL workflow adapter with transaction-scoped writes and audit events
+- [x] Add private Supabase evidence-storage adapter with SHA-256, private-bucket checks, and malware-scan fail-closed behavior
+- [x] Add immutable candidate revisions, revision-bound validation, separate reviewer decisions, and approved-only observation retrieval
+- [x] Connect the frontend issuer workspace to the authenticated API
+- [x] Add liveness and dependency-readiness endpoints; absent infrastructure fails closed
+- [ ] Review and approve issuer/observation schema, role mapping, RLS, audit and retention policy
+- [ ] Apply migrations and configure isolated staging Auth, database, private bucket, and malware scanner
+- [ ] Complete a staging end-to-end test from evidence upload through approval
+- [ ] Import one issuer annual report as preserved source evidence and manually extract a scoped set of statement values
+- [ ] Connect approved observations to reproducible ratios and valuation lineage
+- [ ] Implement automated document extraction and extraction-job lifecycle
+
+See the [completion register](status/completion-register.md) for the verified implementation boundary and outstanding release gates.
 
 ## Phase 4 — Market intelligence
 - [x] Assess DSE official data products and document acquisition / licensing gates
