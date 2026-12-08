@@ -137,3 +137,15 @@ def test_valuation_provenance_rejects_ambiguous_or_invalid_values(
     values.update(overrides)
     with pytest.raises(CalculationInputError, match=message):
         create_valuation_provenance(**values)  # type: ignore[arg-type]
+
+
+def test_valuation_provenance_requires_structured_result_snapshot() -> None:
+    with pytest.raises(CalculationInputError, match="mapping or calculation result dataclass"):
+        create_valuation_provenance(
+            model_name="FCFF DCF",
+            method_version="1.0.0",
+            valuation_date=date(2026, 12, 8),
+            currency_code="TZS",
+            inputs={"wacc": D("0.10")},
+            result="not a structured calculation result",
+        )
