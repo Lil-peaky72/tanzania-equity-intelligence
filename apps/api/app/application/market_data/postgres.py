@@ -118,7 +118,7 @@ class PostgresMarketDataImportStore:
                    (id,batch_id,source_id,index_code,trade_date,close_level,
                     currency_code,source_record_reference,captured_at)
                    values (%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
-                (UUID(int=0),batch_id,row.source_id,row.index_code,row.trade_date,
+                (row.id,batch_id,row.source_id,row.index_code,row.trade_date,
                  row.close_level,row.currency_code,row.source_record_reference,row.captured_at),
             )
 
