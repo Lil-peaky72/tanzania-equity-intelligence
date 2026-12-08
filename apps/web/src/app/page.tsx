@@ -7,7 +7,6 @@ import {
   Activity,
   ArrowUpRight,
   BarChart3,
-  BookOpen,
   Building2,
   Calculator,
   ChartNoAxesCombined,
@@ -37,7 +36,6 @@ const navigation = [
   { label: "Money-weighted returns", href: "/portfolio-returns", icon: Activity },
   { label: "Academic research", href: "/academic-research", icon: FlaskConical },
   { label: "Investment thesis ledger", href: "/thesis-ledger", icon: BookOpenText },
-  { label: "Research library", href: "/academic-research", icon: BookOpen },
 ];
 
 const modules = [
