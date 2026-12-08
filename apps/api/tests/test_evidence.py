@@ -127,7 +127,6 @@ def test_source_url_must_be_valid_http_url() -> None:
         make_artifact(source_url="javascript:alert(1)")
 
 
-
 def test_assessed_rights_require_actor_timestamp_and_basis() -> None:
     with pytest.raises(ValidationError, match="requires rights_assessed_by"):
         make_artifact(rights_status=SourceRightsStatus.PERMITTED)
@@ -150,7 +149,7 @@ def test_unassessed_rights_cannot_claim_assessment_metadata() -> None:
 
 
 def test_rights_assessment_timestamp_must_be_timezone_aware() -> None:
-    with pytest.raises(ValidationError, match="timezone-aware"):
+    with pytest.raises(ValidationError, match="must include a timezone"):
         make_artifact(
             rights_status=SourceRightsStatus.RESTRICTED,
             rights_notes="Internal use only.",
