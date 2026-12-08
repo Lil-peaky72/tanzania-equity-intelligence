@@ -310,12 +310,20 @@ class PostgresWorkflowStore:
         ))
 
     def list_approved_observations(self, report_id: UUID):
+        """Return only approved values for each candidate's current revision.
+
+        A later correction invalidates the analytical use of an older approval
+        until the new revision is independently validated and reviewed.
+        """
         sql = """select distinct on (c.id)
             c.id as candidate_id,c.issuer_code,c.concept_code,c.period_start,c.period_end,
             case when d.revision_id is not null then rv.numeric_value else c.numeric_value end as value,
             case when d.revision_id is not null then rv.missing_reason else c.missing_reason end as missing_reason,
             c.currency_code,c.unit,c.scale,
             case when d.revision_id is not null then rv.reported_label else c.reported_label end as reported_label,
+            case when d.revision_id is not null then rv.source_locator else c.source_locator end as source_locator,
+            e.id as evidence_artifact_id,e.source_name,e.title as source_title,e.source_url,
+            e.sha256 as source_sha256,e.published_at,e.retrieved_at,e.rights_status,
             d.revision_id,d.validation_report_id,d.reviewer_id::text as approved_by,d.decided_at
           from public.tei_observation_candidates c
           join public.tei_extraction_runs x on x.id=c.extraction_run_id
@@ -326,6 +334,19 @@ class PostgresWorkflowStore:
             and not exists (select 1 from public.tei_review_decisions newer
               where newer.candidate_id=d.candidate_id
                 and (newer.decided_at,newer.id)>(d.decided_at,d.id))
+            and (
+              (d.revision_id is null and not exists (
+                select 1 from public.tei_observation_revisions any_revision
+                where any_revision.candidate_id=c.id
+              ))
+              or
+              (d.revision_id is not null and d.revision_id = (
+                select latest_revision.id from public.tei_observation_revisions latest_revision
+                where latest_revision.candidate_id=c.id
+                order by latest_revision.revision_number desc
+                limit 1
+              ))
+            )
           order by c.id,d.decided_at desc"""
         active = self._connection.get()
         if active is not None:

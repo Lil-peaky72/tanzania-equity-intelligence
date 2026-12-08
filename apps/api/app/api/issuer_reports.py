@@ -7,21 +7,28 @@ from __future__ import annotations
 
 import base64
 import binascii
-from datetime import datetime
-from uuid import UUID
+from datetime import UTC, datetime
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl
 
 from app.application.issuer_reports.context import (
     ActorContext, AuthorizationError, ConflictError, InvalidInputError,
-    NotFoundError, WorkflowError,
+    NotFoundError, Role, WorkflowError,
 )
 from app.application.issuer_reports.models import (
     CandidateInput, RecordExtractionRunCommand, RegisterEvidenceCommand,
     RegisterReportCommand,
 )
 from app.application.issuer_reports.services import IssuerReportService
+from app.application.issuer_reports.models import AuditEvent
+from app.application.issuer_reports.valuation import (
+    ApprovedObservationDCFRequest, ApprovedObservationValuationError,
+    calculate_dcf_from_approved_observations,
+)
+from app.domains.quantitative_finance.cost_of_capital import CalculationInputError
+from app.api.calculations import _serialize
 
 from .issuer_auth import authenticated_issuer_actor
 from app.application.issuer_reports.review_workflow import (
@@ -241,3 +248,86 @@ def approved_observations(
         return list_approved_observations(service.workflow_store, actor, report_id)
     except WorkflowError as exc:
         _raise_http(exc)
+
+
+
+@router.post("/{report_id}/valuations/dcf")
+def value_report_from_approved_observations(
+    report_id: UUID,
+    command: ApprovedObservationDCFRequest,
+    actor: ActorContext = Depends(authenticated_issuer_actor),
+    service: IssuerReportService = Depends(get_workflow_service),
+):
+    """Calculate FCFF DCF using only explicitly mapped, currently approved facts."""
+    store = service.workflow_store
+    run_id = uuid4()
+    now = datetime.now(UTC)
+
+    # Keep the approved-fact read, candidate locks, re-read, and audit insert in
+    # one transaction. The second read happens after row locks are acquired so
+    # a concurrent correction cannot make an old approval feed this valuation.
+    with store.transaction():
+        report = store.get_report(report_id)
+        if report is None:
+            raise HTTPException(status_code=404, detail="Issuer report not found.")
+        if not actor.has_any_role_for_issuer({Role.ANALYST, Role.DATA_ADMIN}, report.issuer_code):
+            raise HTTPException(
+                status_code=403,
+                detail="An issuer-scoped analyst or data-admin role is required to run a valuation.",
+            )
+        try:
+            initial_approved = list_approved_observations(store, actor, report_id)
+            for item in initial_approved:
+                store.lock_candidate(UUID(str(item["candidate_id"])))
+            approved = list_approved_observations(store, actor, report_id)
+            valuation = calculate_dcf_from_approved_observations(
+                report=report,
+                observations=approved,
+                request=command,
+            )
+        except WorkflowError as exc:
+            _raise_http(exc)
+        except LookupError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from None
+        except (ApprovedObservationValuationError, CalculationInputError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+
+        store.append_audit_event(AuditEvent(
+            entity_type="valuation_run",
+            entity_id=run_id,
+            event_type="valuation.calculated",
+            actor_id=actor.actor_id,
+            actor_roles=actor.role_labels,
+            occurred_at=now,
+            correlation_id=actor.correlation_id,
+            references={
+                "report_id": str(report_id),
+                "calculation": valuation.calculation,
+                "methodology_version": valuation.methodology_version,
+                "input_sha256": valuation.provenance.input_sha256,
+                "result_sha256": valuation.provenance.result_sha256,
+                "source_candidate_ids": ",".join(
+                    item["candidate_id"] for item in valuation.source_observations
+                ),
+            },
+        ))
+
+    return {
+        "valuation_run_id": str(run_id),
+        "calculation": valuation.calculation,
+        "methodology_version": valuation.methodology_version,
+        "valuation_date": command.valuation_date.isoformat(),
+        "currency_code": command.currency_code,
+        "result": _serialize(valuation.result),
+        "provenance": {
+            "input_snapshot": valuation.provenance.input_snapshot,
+            "result_snapshot": valuation.provenance.result_snapshot,
+            "input_sha256": valuation.provenance.input_sha256,
+            "result_sha256": valuation.provenance.result_sha256,
+        },
+        "source_observations": list(valuation.source_observations),
+        "publication_note": (
+            "This calculation is an internal research output. Source rights "
+            "must be reviewed separately before public display or redistribution."
+        ),
+    }

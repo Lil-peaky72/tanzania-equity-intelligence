@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useMemo, useState, type FormEvent } from "react";
-import { issuerReportApi, signInWithPassword, type AuthSession, type CandidateRecord, type ReportWorkspace } from "../issuer-report-api";
+import { issuerReportApi, signInWithPassword, type ApprovedObservationDcfResponse, type ApprovedObservationRecord, type AuthSession, type CandidateRecord, type ReportWorkspace } from "../issuer-report-api";
 
 const fieldClass = "live-issuer-field";
 
@@ -18,7 +18,8 @@ export function LiveIssuerReportWorkspace() {
   const [busy, setBusy] = useState(false);
   const [validations, setValidations] = useState<Record<string, { id: string; result: string }>>({});
   const [revisions, setRevisions] = useState<Record<string, string>>({});
-  const [approved, setApproved] = useState<Array<Record<string, unknown>>>([]);
+  const [approved, setApproved] = useState<ApprovedObservationRecord[]>([]);
+  const [valuationResult, setValuationResult] = useState<ApprovedObservationDcfResponse | null>(null);
 
   const withSession = useCallback(async <T,>(action: (token: string) => Promise<T>) => {
     if (!session) throw new Error("Sign in again to continue.");
@@ -58,6 +59,7 @@ export function LiveIssuerReportWorkspace() {
     setValidations(nextValidations);
     setRevisions(nextRevisions);
     setApproved([]);
+    setValuationResult(null);
   }, [session]);
 
   async function handleSignIn(event: FormEvent<HTMLFormElement>) {
@@ -156,7 +158,7 @@ export function LiveIssuerReportWorkspace() {
         concept_code: String(data.get("concept_code")).trim().toUpperCase(),
         period_start: String(data.get("period_start")),
         period_end: String(data.get("period_end")),
-        value: rawValue ? Number(rawValue) : null,
+        value: rawValue || null,
         missing_reason: missingReason || undefined,
         currency_code: String(data.get("currency_code") || "") || undefined,
         unit: String(data.get("unit")).trim(),
@@ -188,7 +190,7 @@ export function LiveIssuerReportWorkspace() {
     setBusy(true); setError(""); setNotice("");
     try {
       const result = await withSession(token => issuerReportApi.reviseCandidate(token, candidate.id, {
-        value: String(data.get("value")).trim() ? Number(data.get("value")) : null,
+        value: String(data.get("value")).trim() || null,
         missing_reason: String(data.get("missing_reason") || "") || undefined,
         reported_label: String(data.get("reported_label")).trim(),
         locator: String(data.get("locator")).trim(),
@@ -218,7 +220,7 @@ export function LiveIssuerReportWorkspace() {
 
   async function loadApproved() {
     if (!workspace) return;
-    setBusy(true); setError("");
+    setBusy(true); setError(""); setValuationResult(null);
     try {
       const rows = await withSession(token => issuerReportApi.approvedObservations(token, workspace.report.id));
       setApproved(rows);
@@ -226,7 +228,48 @@ export function LiveIssuerReportWorkspace() {
     finally { setBusy(false); }
   }
 
+  async function calculateApprovedDcf(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!workspace || !approved.length) return;
+    const data = new FormData(event.currentTarget);
+    const growthRates = String(data.get("forecast_growth_rates") ?? "")
+      .split(",").map(value => value.trim()).filter(Boolean);
+    const decimalPattern = /^-?(?:\d+(?:\.\d*)?|\.\d+)$/;
+    const wacc = String(data.get("wacc") ?? "").trim();
+    const terminalGrowthRate = String(data.get("terminal_growth_rate") ?? "").trim();
+    if (!growthRates.length || growthRates.some(value => !decimalPattern.test(value))) {
+      setError("Enter one or more annual growth rates as decimal fractions, for example 0.10, 0.08, 0.05.");
+      return;
+    }
+    if (!decimalPattern.test(wacc) || !decimalPattern.test(terminalGrowthRate)) {
+      setError("WACC and terminal growth must be decimal fractions, for example 0.15 and 0.04.");
+      return;
+    }
+    setBusy(true); setError(""); setNotice(""); setValuationResult(null);
+    try {
+      const result = await withSession(token => issuerReportApi.calculateApprovedDcf(token, workspace.report.id, {
+        period_start: workspace.report.period_start,
+        period_end: workspace.report.period_end,
+        valuation_date: String(data.get("valuation_date")),
+        currency_code: workspace.report.reporting_currency,
+        monetary_unit: String(data.get("monetary_unit")).trim(),
+        share_unit: String(data.get("share_unit")).trim(),
+        free_cash_flow_concept_code: String(data.get("free_cash_flow_concept_code")),
+        net_debt_concept_code: String(data.get("net_debt_concept_code")),
+        diluted_shares_concept_code: String(data.get("diluted_shares_concept_code")),
+        forecast_growth_rates: growthRates,
+        wacc,
+        terminal_growth_rate: terminalGrowthRate,
+      }));
+      setValuationResult(result);
+      setNotice("DCF calculated from currently approved observations. Source lineage and calculation fingerprints are attached.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Approved-observation DCF calculation failed.");
+    } finally { setBusy(false); }
+  }
+
   const selectedReport = useMemo(() => reports.find(item => item.id === reportId), [reports, reportId]);
+  const approvedConceptCodes = useMemo(() => Array.from(new Set(approved.map(item => item.concept_code))).sort(), [approved]);
 
   if (!session) {
     return (
@@ -348,7 +391,34 @@ export function LiveIssuerReportWorkspace() {
               </form></details>
             </article>)}</div> : <p className="live-issuer-muted">No extraction candidates recorded yet.</p>}
             <button className="live-issuer-secondary" disabled={busy} onClick={() => void loadApproved()}>Load approved observations</button>
-            {approved.length ? <pre className="live-issuer-json">{JSON.stringify(approved, null, 2)}</pre> : null}
+            {approved.length ? <>
+              <p className="live-issuer-muted">{approved.length} approved observations are available for controlled analytical use. The concept codes below must be mapped explicitly; no statement taxonomy is guessed.</p>
+              <form className="live-issuer-grid" onSubmit={calculateApprovedDcf}>
+                <label className={fieldClass}>Historical FCFF concept<select name="free_cash_flow_concept_code" required>{approvedConceptCodes.map(code => <option key={code} value={code}>{code}</option>)}</select></label>
+                <label className={fieldClass}>Net debt concept<select name="net_debt_concept_code" required>{approvedConceptCodes.map(code => <option key={code} value={code}>{code}</option>)}</select></label>
+                <label className={fieldClass}>Diluted shares concept<select name="diluted_shares_concept_code" required>{approvedConceptCodes.map(code => <option key={code} value={code}>{code}</option>)}</select></label>
+                <label className={fieldClass}>Monetary unit<input name="monetary_unit" defaultValue="currency" required /></label>
+                <label className={fieldClass}>Share unit<input name="share_unit" defaultValue="shares" required /></label>
+                <label className={fieldClass}>Valuation date<input name="valuation_date" type="date" defaultValue={workspace.report.period_end} required /></label>
+                <label className={fieldClass}>Annual forecast growth rates<input name="forecast_growth_rates" placeholder="0.10, 0.08, 0.05" required /></label>
+                <label className={fieldClass}>WACC (decimal)<input name="wacc" type="number" step="any" defaultValue="0.15" required /></label>
+                <label className={fieldClass}>Terminal growth (decimal)<input name="terminal_growth_rate" type="number" step="any" defaultValue="0.04" required /></label>
+                <button className="live-issuer-primary" disabled={busy}>Calculate FCFF DCF from approved facts</button>
+              </form>
+              <p className="live-issuer-muted">Rates are decimal fractions: 0.10 means 10%. The selected observations must match the report period, currency and declared units. Unsupported scales or duplicate concept matches are rejected.</p>
+              {valuationResult ? <div className="live-issuer-list">
+                <article><div><strong>Intrinsic value per share</strong><small>{valuationResult.result.value_per_share} {valuationResult.currency_code}</small></div><span>{valuationResult.methodology_version}</span></article>
+                <article><div><strong>Enterprise value</strong><small>{valuationResult.result.enterprise_value} {valuationResult.currency_code}</small></div><span>FCFF DCF</span></article>
+                <article><div><strong>Equity value</strong><small>{valuationResult.result.equity_value} {valuationResult.currency_code}</small></div><span>After claims and net debt</span></article>
+                <details><summary>Calculation provenance and source lineage</summary>
+                  <p className="live-issuer-muted">Input SHA-256: <code>{valuationResult.provenance.input_sha256}</code></p>
+                  <p className="live-issuer-muted">Result SHA-256: <code>{valuationResult.provenance.result_sha256}</code></p>
+                  <pre className="live-issuer-json">{JSON.stringify(valuationResult.source_observations, null, 2)}</pre>
+                  <p className="live-issuer-muted">{valuationResult.publication_note}</p>
+                </details>
+              </div> : null}
+              <pre className="live-issuer-json">{JSON.stringify(approved, null, 2)}</pre>
+            </> : null}
           </section>
         </> : <section className="live-issuer-card"><p>Select an existing report or register a new one to begin.</p></section>}
         <p className="live-issuer-muted">All decisions are enforced by the API. The submitter cannot validate or approve their own candidate; a separate validator and reviewer are required.</p>
