@@ -159,11 +159,11 @@ def test_rights_assessment_timestamp_must_be_timezone_aware() -> None:
         )
 
 
-def test_rights_assessment_cannot_precede_source_retrieval() -> None:
-    with pytest.raises(ValidationError, match="cannot precede retrieved_at"):
-        make_artifact(
-            rights_status=SourceRightsStatus.PROHIBITED,
-            rights_notes="Terms prohibit storage.",
-            rights_assessed_by="reviewer-01",
-            rights_assessed_at=NOW - timedelta(minutes=1),
-        )
+def test_rights_assessment_may_precede_retrieval() -> None:
+    artifact = make_artifact(
+        rights_status=SourceRightsStatus.PERMITTED,
+        rights_notes="Terms permit internal use; checked before download.",
+        rights_assessed_by="reviewer-01",
+        rights_assessed_at=NOW - timedelta(minutes=1),
+    )
+    assert artifact.rights_status is SourceRightsStatus.PERMITTED
