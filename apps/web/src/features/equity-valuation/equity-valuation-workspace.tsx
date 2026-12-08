@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import {
   ArrowLeft,
+  BarChart3,
   Calculator,
   CheckCircle2,
   LockKeyhole,
@@ -129,6 +130,7 @@ export function EquityValuationWorkspace() {
         <nav className="main-nav" aria-label="Valuation navigation">
           <Link className="nav-item" href="/"><ArrowLeft size={17} /><span>Overview</span></Link>
           <Link className="nav-item active" href="/equity-valuation"><Calculator size={17} /><span>DCF valuation</span><span className="active-dot" /></Link>
+          <Link className="nav-item" href="/equity-liquidity"><BarChart3 size={17} /><span>Liquidity diagnostics</span></Link>
           <Link className="nav-item" href="/portfolio-risk"><ShieldCheck size={17} /><span>Portfolio &amp; risk</span></Link>
         </nav>
         <div className="sidebar-bottom">
