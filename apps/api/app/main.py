@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from pydantic import BaseModel, ConfigDict
 
 from app.api.calculations import router as calculations_router
+from app.api.extended_calculations import router as extended_calculations_router
 
 
 class HealthResponse(BaseModel):
@@ -25,6 +26,7 @@ app = FastAPI(
 )
 
 app.include_router(calculations_router)
+app.include_router(extended_calculations_router)
 
 
 @app.get("/health", response_model=HealthResponse, tags=["operations"])
