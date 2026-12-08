@@ -40,6 +40,13 @@ class PostgresMarketDataImportStore:
             finally:
                 self._connection.reset(token)
 
+    def _fetchall(self, sql: str, params=()):
+        active = self._connection.get()
+        if active is not None:
+            return active.execute(sql, params).fetchall()
+        with psycopg.connect(self._database_url, row_factory=dict_row) as conn:
+            return conn.execute(sql, params).fetchall()
+
     def _execute(self, sql: str, params=(), *, returning=False):
         active = self._connection.get()
         if active is not None:
@@ -185,13 +192,6 @@ class PostgresMarketDataImportStore:
              batch.status,batch.id),
         )
 
-
-    def _fetchall(self, sql: str, params=()):
-        active = self._connection.get()
-        if active is not None:
-            return active.execute(sql, params).fetchall()
-        with psycopg.connect(self._database_url, row_factory=dict_row) as conn:
-            return conn.execute(sql, params).fetchall()
 
     def list_sources(self):
         rows = self._fetchall(
