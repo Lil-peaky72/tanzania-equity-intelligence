@@ -160,6 +160,12 @@ def validate_wacc_result(result: WACCResult) -> ModelValidationReport:
             "Market values of equity and debt cannot be negative.",
             ("market_value_of_equity", "market_value_of_debt"),
         )])
+    if result.pre_tax_cost_of_debt < _ZERO:
+        return _report("WACC", [ValidationIssue(
+            "wacc.negative_debt_cost", ValidationSeverity.ERROR,
+            "Pre-tax cost of debt cannot be negative.",
+            ("pre_tax_cost_of_debt",),
+        )])
     total = equity + debt
     if total <= _ZERO:
         return _report("WACC", [ValidationIssue(
