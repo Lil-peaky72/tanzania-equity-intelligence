@@ -21,6 +21,7 @@ from .valuation_analysis import (
     calculate_multistage_ddm_sensitivity,
 )
 from .beta_estimation import BetaEstimationResult, estimate_thin_trading_beta
+from .valuation_provenance import ValuationProvenance, create_valuation_provenance
 from .cost_of_capital import (
     CAPMResult,
     WACCResult,
@@ -43,6 +44,8 @@ from .portfolio_analytics import (
 )
 
 __all__ = [
+    "ValuationProvenance",
+    "create_valuation_provenance",
     "BetaEstimationResult",
     "estimate_thin_trading_beta",
     "CAPMResult",
