@@ -20,46 +20,45 @@ _BPS = Decimal("0.0001")
 
 
 def validate_portfolio_risk_result(result) -> ModelValidationReport:
-    """Reconcile portfolio weights, variance and Euler risk attribution."""
+    """Reconcile the production portfolio-risk result's weights and risk attribution."""
     required = (
-        "asset_ids", "weights", "expected_return", "variance",
-        "standard_deviation", "component_contributions",
-        "covariance_matrix",
+        "asset_weights", "portfolio_variance", "portfolio_standard_deviation",
+        "component_risk_contributions", "covariance_matrix",
+        "asset_expected_returns", "expected_period_return",
     )
     if any(not hasattr(result, name) for name in required):
         raise CalculationInputError("result is not a supported portfolio risk result.")
+    weights = tuple(_finite_decimal(f"asset_weights[{i}]", value)
+                    for i, value in enumerate(result.asset_weights))
+    components = tuple(_finite_decimal(f"component_risk_contributions[{i}]", value)
+                       for i, value in enumerate(result.component_risk_contributions))
+    expected_returns = tuple(_finite_decimal(f"asset_expected_returns[{i}]", value)
+                             for i, value in enumerate(result.asset_expected_returns))
+    variance = _finite_decimal("portfolio_variance", result.portfolio_variance)
+    deviation = _finite_decimal("portfolio_standard_deviation", result.portfolio_standard_deviation)
+    _finite_decimal("expected_period_return", result.expected_period_return)
+    matrix = result.covariance_matrix
+    size = len(weights)
     issues = []
-    asset_ids = tuple(result.asset_ids)
-    weights = tuple(value for _, value in result.weights)
-    components = tuple(value for _, value in result.component_contributions)
-    variance = _finite_decimal("variance", result.variance)
-    deviation = _finite_decimal("standard_deviation", result.standard_deviation)
-    expected_return = _finite_decimal("expected_return", result.expected_return)
-
-    if not asset_ids or len(weights) != len(asset_ids) or len(components) != len(asset_ids):
+    if size == 0 or len(components) != size or len(expected_returns) != size:
         return _report("Portfolio risk", [ValidationIssue(
             "portfolio.result_dimensions", ValidationSeverity.ERROR,
-            "Portfolio asset, weight and contribution dimensions do not agree.",
-            ("asset_ids", "weights", "component_contributions"),
+            "Portfolio weights, expected returns and risk contributions must have matching non-empty dimensions.",
+            ("asset_weights", "asset_expected_returns", "component_risk_contributions"),
         )])
-    for index, value in enumerate(weights):
-        _finite_decimal(f"weights[{index}]", value)
-    for index, value in enumerate(components):
-        _finite_decimal(f"component_contributions[{index}]", value)
-
     weight_total = sum(weights, _ZERO)
     issues.append(ValidationIssue(
         "portfolio.weights_sum",
         ValidationSeverity.INFO if weight_total == _ONE else ValidationSeverity.ERROR,
         "Portfolio weights sum to 100%." if weight_total == _ONE
         else f"Portfolio weights sum to {weight_total}, not 1.",
-        ("weights",),
+        ("asset_weights",),
     ))
     if variance < _ZERO or deviation < _ZERO:
         issues.append(ValidationIssue(
             "portfolio.negative_risk_measure", ValidationSeverity.ERROR,
             "Portfolio variance and standard deviation cannot be negative.",
-            ("variance", "standard_deviation"),
+            ("portfolio_variance", "portfolio_standard_deviation"),
         ))
     else:
         expected_deviation = variance.sqrt()
@@ -69,64 +68,50 @@ def validate_portfolio_risk_result(result) -> ModelValidationReport:
             "Portfolio standard deviation reconciles to the square root of variance."
             if deviation == expected_deviation
             else "Portfolio standard deviation does not reconcile to the square root of variance.",
-            ("variance", "standard_deviation"),
+            ("portfolio_variance", "portfolio_standard_deviation"),
         ))
-
     if deviation > _ZERO:
         component_total = sum(components, _ZERO)
         issues.append(ValidationIssue(
             "portfolio.euler_contributions",
             ValidationSeverity.INFO if component_total == deviation else ValidationSeverity.ERROR,
-            "Euler component risk contributions sum to portfolio volatility."
+            "Component risk contributions sum to portfolio volatility."
             if component_total == deviation
-            else "Euler component risk contributions do not sum to portfolio volatility.",
-            ("component_contributions", "standard_deviation"),
+            else "Component risk contributions do not sum to portfolio volatility.",
+            ("component_risk_contributions", "portfolio_standard_deviation"),
         ))
     else:
         issues.append(ValidationIssue(
-            "portfolio.zero_volatility",
-            ValidationSeverity.WARNING,
+            "portfolio.zero_volatility", ValidationSeverity.WARNING,
             "Portfolio volatility is zero; marginal risk attribution may be undefined.",
-            ("standard_deviation",),
+            ("portfolio_standard_deviation",),
         ))
-
-    covariance = result.covariance_matrix
-    matrix = getattr(covariance, "values", None)
-    if matrix is None:
+    if len(matrix) != size or any(len(row) != size for row in matrix):
         issues.append(ValidationIssue(
-            "portfolio.covariance_missing", ValidationSeverity.WARNING,
-            "Covariance matrix was unavailable for an independent structural review.",
+            "portfolio.covariance_dimensions", ValidationSeverity.ERROR,
+            "Covariance matrix dimensions do not match the portfolio assets.",
+            ("covariance_matrix", "asset_weights"),
+        ))
+    else:
+        symmetric = all(matrix[i][j] == matrix[j][i]
+                        for i in range(size) for j in range(size))
+        issues.append(ValidationIssue(
+            "portfolio.covariance_symmetry",
+            ValidationSeverity.INFO if symmetric else ValidationSeverity.ERROR,
+            "Covariance matrix is symmetric." if symmetric
+            else "Covariance matrix is not symmetric.",
             ("covariance_matrix",),
         ))
-    else:
-        size = len(asset_ids)
-        if len(matrix) != size or any(len(row) != size for row in matrix):
-            issues.append(ValidationIssue(
-                "portfolio.covariance_dimensions", ValidationSeverity.ERROR,
-                "Covariance matrix dimensions do not match the portfolio assets.",
-                ("covariance_matrix", "asset_ids"),
-            ))
-        else:
-            symmetric = all(matrix[i][j] == matrix[j][i]
-                            for i in range(size) for j in range(size))
-            issues.append(ValidationIssue(
-                "portfolio.covariance_symmetry",
-                ValidationSeverity.INFO if symmetric else ValidationSeverity.ERROR,
-                "Covariance matrix is symmetric." if symmetric
-                else "Covariance matrix is not symmetric.",
-                ("covariance_matrix",),
-            ))
-            diagonal_valid = all(_finite_decimal(f"covariance[{i}][{i}]", matrix[i][i]) >= _ZERO
-                                 for i in range(size))
-            issues.append(ValidationIssue(
-                "portfolio.covariance_diagonal",
-                ValidationSeverity.INFO if diagonal_valid else ValidationSeverity.ERROR,
-                "Covariance diagonal variances are non-negative." if diagonal_valid
-                else "Covariance matrix contains a negative variance on its diagonal.",
-                ("covariance_matrix",),
-            ))
+        diagonal_valid = all(_finite_decimal(f"covariance[{i}][{i}]", matrix[i][i]) >= _ZERO
+                             for i in range(size))
+        issues.append(ValidationIssue(
+            "portfolio.covariance_diagonal",
+            ValidationSeverity.INFO if diagonal_valid else ValidationSeverity.ERROR,
+            "Covariance diagonal variances are non-negative." if diagonal_valid
+            else "Covariance matrix contains a negative variance on its diagonal.",
+            ("covariance_matrix",),
+        ))
     return _report("Portfolio risk", issues)
-
 
 def validate_bond_price_result(result) -> ModelValidationReport:
     """Reconcile explicit discounted cash flows to the reported dirty price."""
