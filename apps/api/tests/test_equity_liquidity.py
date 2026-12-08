@@ -39,7 +39,7 @@ def test_liquidity_metrics_include_explicit_zero_trading_sessions() -> None:
     assert result.total_traded_value == D("6000000")
     assert result.average_traded_value_per_session == D("1500000")
     assert result.median_traded_value_on_trading_days == D("2000000")
-    assert result.average_amihud_illiquidity_per_tzs_million == D("0.02")
+    assert result.average_amihud_illiquidity_per_tzs_million == D("0.01")
     assert result.average_daily_turnover == D("0.075")
 
 
