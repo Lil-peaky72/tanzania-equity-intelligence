@@ -22,6 +22,8 @@ class InMemoryWorkflowStore:
         self._evidence_report: dict[UUID, UUID] = {}
         self._runs: dict[UUID, ExtractionRun] = {}
         self._candidates: dict[UUID, ObservationCandidate] = {}
+        self._validations: dict[UUID, object] = {}
+        self._revisions: dict[UUID, object] = {}
         self._audit: list[AuditEvent] = []
 
     # -- transaction -----------------------------------------------------
@@ -33,6 +35,8 @@ class InMemoryWorkflowStore:
             dict(self._evidence_report),
             dict(self._runs),
             dict(self._candidates),
+            dict(self._validations),
+            dict(self._revisions),
             list(self._audit),
         )
         try:
@@ -44,6 +48,8 @@ class InMemoryWorkflowStore:
                 self._evidence_report,
                 self._runs,
                 self._candidates,
+                self._validations,
+                self._revisions,
                 self._audit,
             ) = snapshot
             raise
@@ -56,6 +62,9 @@ class InMemoryWorkflowStore:
 
     def get_report(self, report_id: UUID) -> IssuerReport | None:
         return self._reports.get(report_id)
+
+    def list_reports(self) -> tuple[IssuerReport, ...]:
+        return tuple(sorted(self._reports.values(), key=lambda item: (item.registered_at, str(item.id)), reverse=True))
 
     # -- evidence --------------------------------------------------------
     def add_evidence(self, report_id: UUID, artifact: EvidenceArtifact) -> None:
@@ -125,6 +134,27 @@ class InMemoryWorkflowStore:
                 key=lambda c: (c.concept_code, c.period_end, str(c.id)),
             )
         )
+
+    def get_candidate(self, candidate_id: UUID) -> ObservationCandidate | None:
+        return self._candidates.get(candidate_id)
+
+    def list_validation_records(self, candidate_id: UUID):
+        return tuple(sorted(
+            (record for record in self._validations.values() if record.candidate_id == candidate_id),
+            key=lambda record: (record.checked_at, str(record.id)),
+        ))
+
+    def add_validation_record(self, record) -> None:
+        self._validations[record.id] = record
+
+    def list_revisions(self, candidate_id: UUID):
+        return tuple(sorted(
+            (item for item in self._revisions.values() if item.candidate_id == candidate_id),
+            key=lambda item: item.revision_number,
+        ))
+
+    def add_revision(self, revision) -> None:
+        self._revisions[revision.id] = revision
 
     # -- audit -----------------------------------------------------------
     def append_audit_event(self, event: AuditEvent) -> None:

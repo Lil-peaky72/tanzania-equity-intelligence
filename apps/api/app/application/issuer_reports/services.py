@@ -127,6 +127,33 @@ class IssuerReportService:
         return report
 
     # -- use cases -------------------------------------------------------
+    def list_reports(self, ctx: ActorContext) -> tuple[IssuerReport, ...]:
+        """List only reports visible through the actor's global or issuer grant."""
+        return tuple(
+            report for report in self._store.list_reports()
+            if ctx.has_any_role_for_issuer(_WORKSPACE_ROLES, report.issuer_code)
+        )
+
+    def list_candidate_revisions(self, ctx: ActorContext, candidate_id: UUID):
+        candidate = self._store.get_candidate(candidate_id)
+        if candidate is None:
+            raise NotFoundError("Observation candidate not found.")
+        if not ctx.has_any_role_for_issuer(_WORKSPACE_ROLES, candidate.issuer_code):
+            raise AuthorizationError(
+                f"Not permitted to view revision history for issuer {candidate.issuer_code}."
+            )
+        return self._store.list_revisions(candidate_id)
+
+    def list_candidate_validations(self, ctx: ActorContext, candidate_id: UUID):
+        candidate = self._store.get_candidate(candidate_id)
+        if candidate is None:
+            raise NotFoundError("Observation candidate not found.")
+        if not ctx.has_any_role_for_issuer(_WORKSPACE_ROLES, candidate.issuer_code):
+            raise AuthorizationError(
+                f"Not permitted to view validation history for issuer {candidate.issuer_code}."
+            )
+        return self._store.list_validation_records(candidate_id)
+
     def register_report(
         self, ctx: ActorContext, command: RegisterReportCommand
     ) -> IssuerReport:

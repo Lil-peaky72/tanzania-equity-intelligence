@@ -58,3 +58,62 @@ def test_issuer_report_routes_fail_closed_without_durable_service():
     client = TestClient(app)
     response = client.get(f"/api/v1/issuer-reports/{uuid4()}")
     assert response.status_code == 503
+
+def test_evidence_upload_endpoint_decodes_base64_before_service_call():
+    from app.api.issuer_reports import get_workflow_service
+    from app.application.issuer_reports.context import ActorContext, Role
+
+    class Service:
+        def register_evidence(self, actor, report_id, command):
+            assert command.content == b"%PDF-1.7 test"
+            assert command.media_type == "application/pdf"
+            return {"accepted": True}
+
+    app = FastAPI()
+    app.include_router(__import__("app.api.issuer_reports", fromlist=["router"]).router)
+    app.state.issuer_report_service = Service()
+    app.dependency_overrides[authenticated_issuer_actor] = lambda: ActorContext(
+        actor_id=str(uuid4()), roles=frozenset({Role.ANALYST}), correlation_id="upload-test"
+    )
+    app.dependency_overrides[get_workflow_service] = lambda: app.state.issuer_report_service
+    client = TestClient(app)
+    import base64
+    from datetime import UTC, datetime
+
+    response = client.post(
+        f"/api/v1/issuer-reports/{uuid4()}/evidence/upload",
+        json={
+            "source_name": "Synthetic source",
+            "title": "Synthetic annual report",
+            "media_type": "application/pdf",
+            "content_base64": base64.b64encode(b"%PDF-1.7 test").decode("ascii"),
+            "retrieved_at": datetime.now(UTC).isoformat(),
+        },
+    )
+    assert response.status_code == 201
+    assert response.json() == {"accepted": True}
+
+
+def test_evidence_upload_rejects_invalid_base64():
+    from app.api.issuer_reports import get_workflow_service
+    from app.application.issuer_reports.context import ActorContext, Role
+    from datetime import UTC, datetime
+
+    app = FastAPI()
+    app.include_router(__import__("app.api.issuer_reports", fromlist=["router"]).router)
+    app.state.issuer_report_service = object()
+    app.dependency_overrides[authenticated_issuer_actor] = lambda: ActorContext(
+        actor_id=str(uuid4()), roles=frozenset({Role.ANALYST}), correlation_id="upload-test"
+    )
+    app.dependency_overrides[get_workflow_service] = lambda: app.state.issuer_report_service
+    response = TestClient(app).post(
+        f"/api/v1/issuer-reports/{uuid4()}/evidence/upload",
+        json={
+            "source_name": "Synthetic source",
+            "title": "Synthetic annual report",
+            "media_type": "application/pdf",
+            "content_base64": "not-base64",
+            "retrieved_at": datetime.now(UTC).isoformat(),
+        },
+    )
+    assert response.status_code == 422

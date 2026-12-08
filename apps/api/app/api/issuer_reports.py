@@ -5,10 +5,13 @@ a durable service adapter; absent configuration fails closed with HTTP 503.
 """
 from __future__ import annotations
 
+import base64
+import binascii
+from datetime import datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl
 
 from app.application.issuer_reports.context import (
     ActorContext, AuthorizationError, ConflictError, InvalidInputError,
@@ -33,6 +36,18 @@ router = APIRouter(prefix="/api/v1/issuer-reports", tags=["issuer reports"])
 class CandidateBatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
     candidates: list[CandidateInput] = Field(min_length=1, max_length=500)
+
+
+class EvidenceUploadCommand(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    source_name: str = Field(min_length=2, max_length=200)
+    title: str = Field(min_length=1, max_length=300)
+    media_type: str = Field(pattern=r"^(application/pdf|text/csv)$")
+    content_base64: str = Field(min_length=4, max_length=70_000_000)
+    retrieved_at: datetime
+    published_at: datetime | None = None
+    source_url: HttpUrl | None = None
+    claimed_sha256: str | None = Field(default=None, pattern=r"^[a-fA-F0-9]{64}$")
 
 
 def get_workflow_service(request: Request) -> IssuerReportService:
@@ -83,6 +98,35 @@ def get_workspace(
         _raise_http(exc)
 
 
+@router.post("/{report_id}/evidence/upload", status_code=201)
+def upload_evidence(
+    report_id: UUID,
+    command: EvidenceUploadCommand,
+    actor: ActorContext = Depends(authenticated_issuer_actor),
+    service: IssuerReportService = Depends(get_workflow_service),
+):
+    try:
+        content = base64.b64decode(command.content_base64, validate=True)
+    except (binascii.Error, ValueError):
+        raise HTTPException(status_code=422, detail="Evidence content must be valid base64.") from None
+    evidence_command = RegisterEvidenceCommand(
+        source_name=command.source_name,
+        title=command.title,
+        media_type=command.media_type,
+        content=content,
+        retrieved_at=command.retrieved_at,
+        published_at=command.published_at,
+        source_url=command.source_url,
+        claimed_sha256=command.claimed_sha256,
+    )
+    try:
+        return service.register_evidence(actor, report_id, evidence_command)
+    except WorkflowError as exc:
+        _raise_http(exc)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from None
+
+
 @router.post("/{report_id}/evidence", status_code=201)
 def register_evidence(
     report_id: UUID,
@@ -120,6 +164,30 @@ def record_candidates(
 ):
     try:
         return service.record_candidates(actor, run_id, batch.candidates)
+    except WorkflowError as exc:
+        _raise_http(exc)
+
+
+@router.get("/candidates/{candidate_id}/revisions")
+def list_candidate_revisions(
+    candidate_id: UUID,
+    actor: ActorContext = Depends(authenticated_issuer_actor),
+    service: IssuerReportService = Depends(get_workflow_service),
+):
+    try:
+        return service.list_candidate_revisions(actor, candidate_id)
+    except WorkflowError as exc:
+        _raise_http(exc)
+
+
+@router.get("/candidates/{candidate_id}/validations")
+def list_candidate_validations(
+    candidate_id: UUID,
+    actor: ActorContext = Depends(authenticated_issuer_actor),
+    service: IssuerReportService = Depends(get_workflow_service),
+):
+    try:
+        return service.list_candidate_validations(actor, candidate_id)
     except WorkflowError as exc:
         _raise_http(exc)
 

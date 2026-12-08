@@ -4,6 +4,7 @@ import secrets
 from typing import Literal
 
 from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
 
@@ -33,6 +34,21 @@ app = FastAPI(
     docs_url="/docs",
     redoc_url=None,
 )
+
+# Browser origins must be explicitly allow-listed by the API operator.
+web_origins = [
+    origin.strip()
+    for origin in os.getenv("TEI_WEB_ORIGINS", "").split(",")
+    if origin.strip()
+]
+if web_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=web_origins,
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "X-Correlation-ID"],
+    )
 
 app.include_router(calculations_router)
 app.include_router(extended_calculations_router)

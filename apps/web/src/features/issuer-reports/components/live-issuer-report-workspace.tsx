@@ -1,0 +1,367 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useMemo, useState, type FormEvent } from "react";
+import { issuerReportApi, signInWithPassword, type AuthSession, type CandidateRecord, type ReportWorkspace } from "../issuer-report-api";
+
+const fieldClass = "live-issuer-field";
+
+export function LiveIssuerReportWorkspace() {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [session, setSession] = useState<AuthSession | null>(null);
+  const [reports, setReports] = useState<Awaited<ReturnType<typeof issuerReportApi.listReports>>>([]);
+  const [reportId, setReportId] = useState("");
+  const [workspace, setWorkspace] = useState<ReportWorkspace | null>(null);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [validations, setValidations] = useState<Record<string, { id: string; result: string }>>({});
+  const [revisions, setRevisions] = useState<Record<string, string>>({});
+  const [approved, setApproved] = useState<Array<Record<string, unknown>>>([]);
+
+  const withSession = useCallback(async <T,>(action: (token: string) => Promise<T>) => {
+    if (!session) throw new Error("Sign in again to continue.");
+    return action(session.access_token);
+  }, [session]);
+
+  const refreshReports = useCallback(async (token: string) => {
+    const rows = await issuerReportApi.listReports(token);
+    setReports(rows);
+    return rows;
+  }, []);
+
+  const loadWorkspace = useCallback(async (id: string, token = session?.access_token) => {
+    if (!token || !id) return;
+    const result = await issuerReportApi.getWorkspace(token, id);
+    const histories = await Promise.all(
+      result.candidates.map(async candidate => ({
+        candidateId: candidate.id,
+        validations: await issuerReportApi.listValidations(token, candidate.id),
+        revisions: await issuerReportApi.listRevisions(token, candidate.id),
+      })),
+    );
+    const nextValidations: Record<string, { id: string; result: string }> = {};
+    const nextRevisions: Record<string, string> = {};
+    for (const history of histories) {
+      const latestValidation = history.validations[history.validations.length - 1];
+      const latestRevision = history.revisions[history.revisions.length - 1];
+      if (latestRevision) nextRevisions[history.candidateId] = latestRevision.id;
+      const validationMatchesCurrentRevision =
+        (latestValidation?.revision_id ?? null) === (latestRevision?.id ?? null);
+      if (latestValidation && validationMatchesCurrentRevision) {
+        nextValidations[history.candidateId] = { id: latestValidation.id, result: latestValidation.result };
+      }
+    }
+    setWorkspace(result);
+    setReportId(id);
+    setValidations(nextValidations);
+    setRevisions(nextRevisions);
+    setApproved([]);
+  }, [session]);
+
+  async function handleSignIn(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const next = await signInWithPassword(email.trim(), password);
+      setSession(next);
+      const rows = await refreshReports(next.access_token);
+      if (rows.length) await loadWorkspace(rows[0].id, next.access_token);
+      setNotice("Signed in. Issuer reports are loaded from the authenticated API.");
+      setPassword("");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Sign-in failed.");
+    } finally { setBusy(false); }
+  }
+
+  async function handleCreateReport(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const report = await withSession(token => issuerReportApi.createReport(token, {
+        issuer_code: String(data.get("issuer_code")).trim().toUpperCase(),
+        title: String(data.get("title")).trim(),
+        period_type: String(data.get("period_type")) as "annual" | "interim" | "quarter",
+        period_start: String(data.get("period_start")),
+        period_end: String(data.get("period_end")),
+        consolidation_scope: String(data.get("consolidation_scope")) as "consolidated" | "separate" | "unknown",
+        reporting_currency: String(data.get("reporting_currency")).trim().toUpperCase(),
+      }));
+      const rows = await withSession(token => refreshReports(token));
+      setReports(rows);
+      await withSession(token => loadWorkspace(report.id, token));
+      setNotice("Issuer report registered in durable workflow storage.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not register report."); }
+    finally { setBusy(false); }
+  }
+
+  async function handleUpload(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!workspace) return;
+    const data = new FormData(event.currentTarget);
+    const file = data.get("file");
+    if (!(file instanceof File) || !file.size) { setError("Choose a PDF or CSV file."); return; }
+    if (file.size > 50 * 1024 * 1024) { setError("The evidence file must be 50 MB or smaller."); return; }
+    const mediaType = file.type === "application/pdf" || file.type === "text/csv"
+      ? file.type : file.name.toLowerCase().endsWith(".csv") ? "text/csv"
+      : file.name.toLowerCase().endsWith(".pdf") ? "application/pdf" : "";
+    if (!mediaType) { setError("Only PDF and UTF-8 CSV evidence is accepted."); return; }
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await withSession(token => issuerReportApi.uploadEvidence(token, workspace.report.id, file, {
+        source_name: String(data.get("source_name")).trim(),
+        title: String(data.get("title")).trim(),
+        retrieved_at: new Date().toISOString(),
+        published_at: data.get("published_at") ? new Date(String(data.get("published_at"))).toISOString() : undefined,
+        source_url: String(data.get("source_url") || "") || undefined,
+      }));
+      await withSession(token => loadWorkspace(workspace.report.id, token));
+      setNotice("Evidence uploaded, malware-scanned and registered with a server-computed SHA-256.");
+
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Evidence upload failed."); }
+    finally { setBusy(false); }
+  }
+
+  async function handleExtraction(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!workspace) return;
+    const data = new FormData(event.currentTarget);
+    const now = new Date().toISOString();
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await withSession(token => issuerReportApi.recordExtractionRun(token, workspace.report.id, {
+        evidence_artifact_id: String(data.get("evidence_artifact_id")),
+        method: "manual", extractor_name: "manual-entry", extractor_version: "1",
+        status: "completed", started_at: now, completed_at: now,
+      }));
+      await withSession(token => loadWorkspace(workspace.report.id, token));
+      setNotice("Manual extraction run recorded. Add statement candidates next.");
+
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not record extraction run."); }
+    finally { setBusy(false); }
+  }
+
+  async function handleCandidate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!workspace) return;
+    const data = new FormData(event.currentTarget);
+    const rawValue = String(data.get("value") ?? "").trim();
+    const missingReason = String(data.get("missing_reason") ?? "").trim();
+    if (!rawValue && !missingReason) { setError("Enter a value, including 0, or explain why the value is missing."); return; }
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await withSession(token => issuerReportApi.recordCandidates(token, String(data.get("run_id")), [{
+        concept_code: String(data.get("concept_code")).trim().toUpperCase(),
+        period_start: String(data.get("period_start")),
+        period_end: String(data.get("period_end")),
+        value: rawValue ? Number(rawValue) : null,
+        missing_reason: missingReason || undefined,
+        currency_code: String(data.get("currency_code") || "") || undefined,
+        unit: String(data.get("unit")).trim(),
+        scale: String(data.get("scale")).trim(),
+        reported_label: String(data.get("reported_label")).trim(),
+        locator: String(data.get("locator")).trim(),
+      }]));
+      await withSession(token => loadWorkspace(workspace.report.id, token));
+      setNotice("Unreviewed candidate recorded with its source evidence lineage.");
+
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Candidate submission failed."); }
+    finally { setBusy(false); }
+  }
+
+  async function validate(candidateId: string, revisionId?: string) {
+    if (!workspace) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await withSession(token => issuerReportApi.validateCandidate(token, candidateId, revisionId));
+      setValidations(current => ({ ...current, [candidateId]: result }));
+      setNotice(`Validation saved: ${result.result}. Validation does not approve the value.`);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Validation failed."); }
+    finally { setBusy(false); }
+  }
+
+  async function revise(event: FormEvent<HTMLFormElement>, candidate: CandidateRecord) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await withSession(token => issuerReportApi.reviseCandidate(token, candidate.id, {
+        value: String(data.get("value")).trim() ? Number(data.get("value")) : null,
+        missing_reason: String(data.get("missing_reason") || "") || undefined,
+        reported_label: String(data.get("reported_label")).trim(),
+        locator: String(data.get("locator")).trim(),
+        reason: String(data.get("reason")).trim(),
+      }));
+      setRevisions(current => ({ ...current, [candidate.id]: result.id }));
+      setValidations(current => { const next = { ...current }; delete next[candidate.id]; return next; });
+      setNotice("Revision saved. Validate this exact revision before maker-checker review.");
+
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Revision failed."); }
+    finally { setBusy(false); }
+  }
+
+  async function review(candidateId: string, decision: "approved" | "rejected") {
+    const validation = validations[candidateId];
+    if (!validation) { setError("Validate the candidate or revision before review."); return; }
+    const reason = decision === "rejected" ? window.prompt("Reason for rejection?") ?? "" : undefined;
+    if (decision === "rejected" && !(reason ?? "").trim()) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await withSession(token => issuerReportApi.reviewCandidate(token, candidateId, validation.id, decision, reason));
+      await withSession(token => loadWorkspace(workspace!.report.id, token));
+      setNotice(`Final review decision recorded: ${decision}.`);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Review decision failed."); }
+    finally { setBusy(false); }
+  }
+
+  async function loadApproved() {
+    if (!workspace) return;
+    setBusy(true); setError("");
+    try {
+      const rows = await withSession(token => issuerReportApi.approvedObservations(token, workspace.report.id));
+      setApproved(rows);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not load approved observations."); }
+    finally { setBusy(false); }
+  }
+
+  const selectedReport = useMemo(() => reports.find(item => item.id === reportId), [reports, reportId]);
+
+  if (!session) {
+    return (
+      <main className="live-issuer-shell">
+        <header className="live-issuer-header"><Link href="/">TEI</Link><span>ISSUER WORKFLOW</span></header>
+        <section className="live-issuer-card live-issuer-auth">
+          <span className="live-issuer-kicker">AUTHENTICATED RESEARCH</span>
+          <h1>Issuer report workspace</h1>
+          <p>Sign in with your Supabase account. Your assigned issuer roles determine which reports and workflow actions you can access.</p>
+          <form onSubmit={handleSignIn}>
+            <label className={fieldClass}>Email<input type="email" autoComplete="username" required value={email} onChange={event => setEmail(event.target.value)} /></label>
+            <label className={fieldClass}>Password<input type="password" autoComplete="current-password" required value={password} onChange={event => setPassword(event.target.value)} /></label>
+            <button className="live-issuer-primary" disabled={busy}>{busy ? "Signing in…" : "Sign in securely"}</button>
+          </form>
+          <p className="live-issuer-muted">The access token stays in memory in this browser tab. Refreshing the page requires signing in again.</p>
+          <ConfigNotice />
+          <Feedback error={error} notice={notice} />
+        </section>
+      </main>
+    );
+  }
+
+  return (
+    <main className="live-issuer-shell">
+      <header className="live-issuer-header"><Link href="/">TEI</Link><span>ISSUER WORKFLOW</span><span className="live-issuer-user">{session.user.email ?? session.user.id} · <button onClick={() => { setSession(null); setWorkspace(null); setReports([]); }}>Sign out</button></span></header>
+      <div className="live-issuer-content">
+        <header className="live-issuer-title"><div><span className="live-issuer-kicker">EVIDENCE-FIRST RESEARCH</span><h1>Issuer report workflow</h1><p>Report intake → evidence → extraction → candidates → validation → independent approval.</p></div><span className="live-issuer-live">LIVE API</span></header>
+        <Feedback error={error} notice={notice} />
+        <section className="live-issuer-card">
+          <h2>Reports you can access</h2>
+          <div className="live-issuer-row">
+            <select value={reportId} onChange={event => { setReportId(event.target.value); void loadWorkspace(event.target.value); }}>
+              <option value="">Select a report</option>
+              {reports.map(report => <option key={report.id} value={report.id}>{report.issuer_code} · {report.title} · {report.period_end}</option>)}
+            </select>
+            <button className="live-issuer-secondary" disabled={!reportId || busy} onClick={() => void loadWorkspace(reportId)}>Refresh</button>
+          </div>
+          {selectedReport ? <p className="live-issuer-muted">Report ID: <code>{selectedReport.id}</code></p> : null}
+        </section>
+
+        <section className="live-issuer-card">
+          <h2>Register an issuer report</h2>
+          <form className="live-issuer-grid" onSubmit={handleCreateReport}>
+            <label className={fieldClass}>Issuer code<input name="issuer_code" placeholder="TBL" required maxLength={32} /></label>
+            <label className={fieldClass}>Report title<input name="title" placeholder="Annual report 2025" required /></label>
+            <label className={fieldClass}>Period type<select name="period_type"><option value="annual">Annual</option><option value="interim">Interim</option><option value="quarter">Quarter</option></select></label>
+            <label className={fieldClass}>Reporting currency<input name="reporting_currency" defaultValue="TZS" pattern="[A-Z]{3}" required /></label>
+            <label className={fieldClass}>Period start<input name="period_start" type="date" required /></label>
+            <label className={fieldClass}>Period end<input name="period_end" type="date" required /></label>
+            <label className={fieldClass}>Consolidation scope<select name="consolidation_scope"><option value="unknown">Unknown</option><option value="consolidated">Consolidated</option><option value="separate">Separate</option></select></label>
+            <button className="live-issuer-primary" disabled={busy}>Register report</button>
+          </form>
+        </section>
+
+        {workspace ? <>
+          <section className="live-issuer-card">
+            <div className="live-issuer-section-heading"><div><span className="live-issuer-kicker">{workspace.report.issuer_code} · {workspace.report.reporting_currency}</span><h2>{workspace.report.title}</h2><p>{workspace.report.period_start} to {workspace.report.period_end} · {workspace.report.consolidation_scope}</p></div><span className="live-issuer-status">{workspace.derived_status.replaceAll("_", " ")}</span></div>
+            <div className="live-issuer-metrics"><span>{workspace.counts.evidence} evidence files</span><span>{workspace.counts.extraction_runs} extraction runs</span><span>{workspace.counts.candidates} candidates</span></div>
+          </section>
+
+          <section className="live-issuer-card">
+            <h2>1 · Preserve source evidence</h2>
+            <form className="live-issuer-grid" onSubmit={handleUpload}>
+              <label className={fieldClass}>Source organisation<input name="source_name" required defaultValue={workspace.report.issuer_code} /></label>
+              <label className={fieldClass}>Document title<input name="title" required placeholder="Annual report 2025" /></label>
+              <label className={fieldClass}>Publication date<input name="published_at" type="datetime-local" /></label>
+              <label className={fieldClass}>Source URL<input name="source_url" type="url" placeholder="https://" /></label>
+              <label className={fieldClass}>Original PDF or CSV<input name="file" type="file" accept=".pdf,.csv,application/pdf,text/csv" required /></label>
+              <button className="live-issuer-primary" disabled={busy}>Upload, scan and preserve</button>
+            </form>
+            <div className="live-issuer-list">{workspace.evidence.map(item => <article key={item.id}><div><strong>{item.title}</strong><small>{item.source_name} · {item.media_type} · {item.byte_size.toLocaleString()} bytes</small><small>SHA-256: <code>{item.sha256}</code></small></div><span>{item.rights_status}</span></article>)}</div>
+            <p className="live-issuer-muted">Evidence rights remain unassessed until explicitly reviewed. Upload is blocked if private storage or malware scanning is unavailable.</p>
+          </section>
+
+          <section className="live-issuer-card">
+            <h2>2 · Record extraction</h2>
+            <form className="live-issuer-grid" onSubmit={handleExtraction}>
+              <label className={fieldClass}>Evidence file<select name="evidence_artifact_id" required>{workspace.evidence.map(item => <option key={item.id} value={item.id}>{item.title} · {item.id.slice(0, 8)}</option>)}</select></label>
+              <button className="live-issuer-primary" disabled={busy || !workspace.evidence.length}>Record manual extraction run</button>
+            </form>
+            <div className="live-issuer-list">{workspace.extraction_runs.map(run => <article key={run.id}><div><strong>{run.method} extraction</strong><small>{run.id}</small></div><span>{run.status}</span></article>)}</div>
+          </section>
+
+          <section className="live-issuer-card">
+            <h2>3 · Enter statement candidates</h2>
+            <form className="live-issuer-grid" onSubmit={handleCandidate}>
+              <label className={fieldClass}>Extraction run<select name="run_id" required>{workspace.extraction_runs.map(run => <option key={run.id} value={run.id}>{run.status} · {run.id.slice(0, 8)}</option>)}</select></label>
+              <label className={fieldClass}>Concept code<input name="concept_code" placeholder="REVENUE" required pattern="[A-Za-z][A-Za-z0-9_.-]{1,63}" /></label>
+              <label className={fieldClass}>Reported label<input name="reported_label" placeholder="Revenue" required /></label>
+              <label className={fieldClass}>Numeric value<input name="value" type="number" step="any" /></label>
+              <label className={fieldClass}>Missing-value reason<input name="missing_reason" placeholder="Required only if no numeric value" /></label>
+              <label className={fieldClass}>Currency<input name="currency_code" defaultValue={workspace.report.reporting_currency} /></label>
+              <label className={fieldClass}>Unit<input name="unit" defaultValue="currency" required /></label>
+              <label className={fieldClass}>Scale<input name="scale" defaultValue="millions" required /></label>
+              <label className={fieldClass}>Source locator<input name="locator" placeholder="Page 18, income statement" required /></label>
+              <label className={fieldClass}>Period start<input name="period_start" type="date" defaultValue={workspace.report.period_start} required /></label>
+              <label className={fieldClass}>Period end<input name="period_end" type="date" defaultValue={workspace.report.period_end} required /></label>
+              <button className="live-issuer-primary" disabled={busy || !workspace.extraction_runs.length}>Save unreviewed candidate</button>
+            </form>
+          </section>
+
+          <section className="live-issuer-card">
+            <h2>4 · Validate and independently review</h2>
+            {workspace.candidates.length ? <div className="live-issuer-list">{workspace.candidates.map(candidate => <article className="live-issuer-candidate" key={candidate.id}>
+              <div><strong>{candidate.reported_label} · {candidate.concept_code}</strong><small>{candidate.value ?? candidate.missing_reason} · {candidate.currency_code ?? "No currency"} · {candidate.source.locator}</small><small>Candidate ID: {candidate.id}</small></div>
+              <div className="live-issuer-actions">
+                <button className="live-issuer-secondary" disabled={busy} onClick={() => void validate(candidate.id, revisions[candidate.id])}>Validate {revisions[candidate.id] ? "revision" : "candidate"}</button>
+                {validations[candidate.id] ? <span className="live-issuer-validation">{validations[candidate.id].result}</span> : null}
+                <button className="live-issuer-primary" disabled={busy || !validations[candidate.id] || validations[candidate.id].result === "failed"} onClick={() => void review(candidate.id, "approved")}>Approve</button>
+                <button className="live-issuer-secondary" disabled={busy || !validations[candidate.id]} onClick={() => void review(candidate.id, "rejected")}>Reject</button>
+              </div>
+              <details><summary>Revise candidate</summary><form className="live-issuer-grid" onSubmit={event => void revise(event, candidate)}>
+                <label className={fieldClass}>Revised value<input name="value" type="number" step="any" defaultValue={candidate.value == null ? "" : String(candidate.value)} /></label>
+                <label className={fieldClass}>Missing reason<input name="missing_reason" /></label>
+                <label className={fieldClass}>Reported label<input name="reported_label" defaultValue={candidate.reported_label} required /></label>
+                <label className={fieldClass}>Source locator<input name="locator" defaultValue={candidate.source.locator} required /></label>
+                <label className={fieldClass}>Reason for revision<input name="reason" minLength={10} required /></label>
+                <button className="live-issuer-secondary" disabled={busy}>Save revision</button>
+              </form></details>
+            </article>)}</div> : <p className="live-issuer-muted">No extraction candidates recorded yet.</p>}
+            <button className="live-issuer-secondary" disabled={busy} onClick={() => void loadApproved()}>Load approved observations</button>
+            {approved.length ? <pre className="live-issuer-json">{JSON.stringify(approved, null, 2)}</pre> : null}
+          </section>
+        </> : <section className="live-issuer-card"><p>Select an existing report or register a new one to begin.</p></section>}
+        <p className="live-issuer-muted">All decisions are enforced by the API. The submitter cannot validate or approve their own candidate; a separate validator and reviewer are required.</p>
+      </div>
+    </main>
+  );
+}
+
+function Feedback({ error, notice }: { error: string; notice: string }) {
+  return <>{error ? <p className="live-issuer-error" role="alert">{error}</p> : null}{notice ? <p className="live-issuer-notice" role="status">{notice}</p> : null}</>;
+}
+
+function ConfigNotice() {
+  const configured = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY && process.env.NEXT_PUBLIC_TEI_API_URL);
+  return configured ? null : <p className="live-issuer-error">The web deployment needs NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY and NEXT_PUBLIC_TEI_API_URL before sign-in can work.</p>;
+}
