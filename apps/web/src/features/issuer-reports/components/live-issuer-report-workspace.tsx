@@ -61,11 +61,11 @@ type PdfTextItem = {str:string;transform:number[];width:number;};
 async function extractPdfFinancialRows(file:File):Promise<{candidates:PdfFinancialCandidate[];pages:number;skipped:number;reason:string}>{
  const pdfjs=await import("pdfjs-dist/legacy/build/pdf.mjs");
  const document=await pdfjs.getDocument({data:new Uint8Array(await file.arrayBuffer()),disableWorker:true}).promise;
- if(document.numPages>300){await document.destroy();throw new Error("PDF extraction is limited to 300 pages per report.");}
+ const pageCount=document.numPages;if(pageCount>300){await document.destroy();throw new Error("PDF extraction is limited to 300 pages per report.");}
  const aliases=new Map<string,string>();for(const [code,names] of CONCEPT_ALIASES)for(const name of names)aliases.set(name,code);
  const candidates:PdfFinancialCandidate[]=[];let skipped=0;
  try{
-  for(let pageNo=1;pageNo<=document.numPages;pageNo++){
+  for(let pageNo=1;pageNo<=pageCount;pageNo++){
    const page=await document.getPage(pageNo);const content=await page.getTextContent();
    const items=(content.items as PdfTextItem[]).filter(item=>typeof item.str==="string"&&item.str.trim()&&Array.isArray(item.transform));
    const rows:Array<{y:number;items:PdfTextItem[]}>=[];
@@ -92,7 +92,7 @@ async function extractPdfFinancialRows(file:File):Promise<{candidates:PdfFinanci
  }finally{await document.destroy();}
  const unique=new Map<string,PdfFinancialCandidate>();for(const c of candidates)unique.set(c.concept_code+"|"+c.locator,c);
  const result=[...unique.values()];
- return {candidates:result,pages:document.numPages,skipped,reason:result.length?"":"No extractable text-based financial rows were recognized. This may be a scanned PDF; OCR is not available in this stage."};
+ return {candidates:result,pages:pageCount,skipped,reason:result.length?"":"No extractable text-based financial rows were recognized. This may be a scanned PDF; OCR is not available in this stage."};
 }
 
 const fieldClass = "live-issuer-field";
@@ -273,6 +273,11 @@ export function LiveIssuerReportWorkspace() {
     if(file.size>25*1024*1024){setError("PDF text extraction is limited to 25 MB per file.");return;}
     const evidenceId=String(data.get("evidence_artifact_id")??"");
     if(!evidenceId){setError("Upload and select the original PDF evidence record first.");return;}
+    const evidence=workspace.evidence.find(item=>item.id===evidenceId);
+    if(!evidence){setError("The selected PDF evidence does not belong to this report.");return;}
+    const digest=await crypto.subtle.digest("SHA-256",await file.arrayBuffer());
+    const fileSha256=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,"0")).join("");
+    if(fileSha256.toLowerCase()!==evidence.sha256.toLowerCase()){setError("The selected PDF does not match the registered evidence file hash. Choose the exact original file that was uploaded.");return;}
     setBusy(true);setError("");setNotice("");
     try{
       const parsed=await extractPdfFinancialRows(file);
