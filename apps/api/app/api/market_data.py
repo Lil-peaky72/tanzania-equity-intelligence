@@ -3,7 +3,9 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
 from app.application.issuer_reports.context import ActorContext, Role
-from app.application.market_data.csv_import import MarketSeriesType, import_dse_csv
+from app.application.market_data.csv_import import (
+    DuplicateMarketDataImport, MarketSeriesType, import_dse_csv,
+)
 from app.application.market_data.postgres import PostgresMarketDataImportStore
 from app.api.issuer_auth import authenticated_issuer_actor
 
@@ -45,6 +47,8 @@ async def import_market_csv(
             filename=filename, content=content, imported_by=actor.actor_id,
             imported_at=datetime.now(UTC),
         )
+    except DuplicateMarketDataImport as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
     except RuntimeError as exc:
