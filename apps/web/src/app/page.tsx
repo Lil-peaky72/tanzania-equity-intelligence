@@ -34,6 +34,7 @@ const navigation = [
   { label: "Fixed income", href: "/fixed-income", icon: Landmark },
   { label: "Portfolio & risk", href: "/portfolio-risk", icon: Wallet },
   { label: "Money-weighted returns", href: "/portfolio-returns", icon: Activity },
+  { label: "Financial metrics", href: "/financial-metrics", icon: Calculator },
   { label: "Academic research", href: "/academic-research", icon: FlaskConical },
   { label: "Investment thesis ledger", href: "/thesis-ledger", icon: BookOpenText },
 ];
@@ -87,6 +88,13 @@ const modules = [
     icon: Activity,
     href: "/portfolio-returns",
     tag: "XIRR",
+  },
+  {
+    title: "Financial metrics calculator",
+    description: "Calculate beta, Jensen alpha, CAPM, Sharpe, Treynor, Sortino and benchmark-relative performance.",
+    icon: Calculator,
+    href: "/financial-metrics",
+    tag: "METRICS",
   },
   {
     title: "Academic research lab",
@@ -245,7 +253,7 @@ export default function HomePage() {
               <h2>Explore the laboratories</h2>
               <p>Purpose-built tools for Tanzanian financial research.</p>
             </div>
-            <span className="section-count">09 MODULES</span>
+            <span className="section-count">10 MODULES</span>
           </section>
 
           <section className="module-grid">
@@ -271,6 +279,8 @@ export default function HomePage() {
                     <Link className="module-link" href={module.href}>Open portfolio risk lab</Link>
                   ) : module.href === "/portfolio-returns" ? (
                     <Link className="module-link" href={module.href}>Open money-weighted returns</Link>
+                  ) : module.href === "/financial-metrics" ? (
+                    <Link className="module-link" href={module.href}>Open financial metrics calculator</Link>
                   ) : module.href === "/academic-research" ? (
                     <Link className="module-link" href={module.href}>Open academic research lab</Link>
                   ) : module.href === "/thesis-ledger" ? (
