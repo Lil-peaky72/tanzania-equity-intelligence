@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import "./research-report.css";
 
@@ -12,13 +13,45 @@ function escapeHtml(s:string){return s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&
 function pct(price:string,target:string){const p=Number(price),t=Number(target);return p>0&&Number.isFinite(t)?((t/p-1)*100).toFixed(2)+"%":"Not calculated";}
 export function ResearchReportWorkspace(){
  const [report,setReport]=useState<Report>(initial);const [loaded,setLoaded]=useState(false);const [notice,setNotice]=useState("");
- useEffect(()=>{try{const raw=localStorage.getItem(KEY);let draft=initial;if(raw){const parsed=JSON.parse(raw);if(parsed&&typeof parsed==="object")draft={...initial,...parsed};}const dcfRaw=localStorage.getItem("tei.latest-reproducible-dcf.v1");if(dcfRaw){const dcf=JSON.parse(dcfRaw);const provenance=dcf?.provenance;const result=dcf?.result;if(provenance&&result&&typeof result.value_per_share==="string"){draft={...draft,dcfValue:result.value_per_share,dcfDate:provenance.valuation_date??draft.dcfDate,dcfMethod:dcf.methodology_version??result.method_version??draft.dcfMethod,dcfInputHash:provenance.input_sha256??draft.dcfInputHash,dcfResultHash:provenance.result_sha256??draft.dcfResultHash,wacc:result.wacc??draft.wacc,growth:result.terminal_growth_rate??draft.growth};setNotice("Latest reproducible DCF result imported from this browser.");}}setReport(draft);}catch{setNotice("A saved draft or DCF snapshot could not be read.");}finally{setLoaded(true);}},[]);
- useEffect(()=>{if(loaded){try{localStorage.setItem(KEY,JSON.stringify(report));}catch{setNotice("Browser storage is unavailable; export your report backup.");}}},[report,loaded]);
+ useEffect(() => {
+  let active = true;
+  queueMicrotask(() => {
+   if (!active) return;
+   try {
+    const raw = localStorage.getItem(KEY);
+    let draft = initial;
+    if (raw) {
+     const parsed: unknown = JSON.parse(raw);
+     if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) draft = { ...initial, ...parsed };
+    }
+    const dcfRaw = localStorage.getItem("tei.latest-reproducible-dcf.v1");
+    if (dcfRaw) {
+     const dcf = JSON.parse(dcfRaw);
+     const provenance = dcf?.provenance;
+     const result = dcf?.result;
+     if (provenance && result && typeof result.value_per_share === "string") {
+      draft = { ...draft, dcfValue: result.value_per_share, dcfDate: provenance.valuation_date ?? draft.dcfDate, dcfMethod: dcf.methodology_version ?? result.method_version ?? draft.dcfMethod, dcfInputHash: provenance.input_sha256 ?? draft.dcfInputHash, dcfResultHash: provenance.result_sha256 ?? draft.dcfResultHash, wacc: result.wacc ?? draft.wacc, growth: result.terminal_growth_rate ?? draft.growth };
+      setNotice("Latest reproducible DCF result imported from this browser.");
+     }
+    }
+    setReport(draft);
+   } catch {
+    setNotice("A saved draft or DCF snapshot could not be read.");
+   } finally {
+    setLoaded(true);
+   }
+  });
+  return () => { active = false; };
+ }, []);
+ useEffect(() => {
+  if (!loaded) return;
+  try { localStorage.setItem(KEY, JSON.stringify(report)); } catch { /* Export remains available when storage is blocked. */ }
+ }, [report, loaded]);
  function update(key:keyof Report,value:string){setReport(old=>({...old,[key]:value}));}
  function exportMarkdown(){const title=report.company||"Issuer research";const sections=fields.map(f=>`## ${f.label}\n\n${report[f.key]||"Not provided."}`).join("\n\n");const text=`# ${title} (${report.ticker||"Ticker not entered"})\n\n**Sector:** ${report.sector||"Not stated"}  \n**As of:** ${report.asOf}  \n**Analyst:** ${report.analyst||"Not stated"}  \n**View:** ${report.rating}  \n**Target price:** ${report.targetPrice?report.currency+" "+report.targetPrice:"Not stated"}  \n**Current price:** ${report.currentPrice?report.currency+" "+report.currentPrice:"Not stated"}  \n**Implied upside/downside:** ${pct(report.currentPrice,report.targetPrice)}\n\n${sections}\n\n## DCF audit trail\n\n- Value per share: ${report.dcfValue||"Not linked"}\n- Valuation date: ${report.dcfDate||"Not stated"}\n- Method: ${report.dcfMethod||"Not stated"}\n- WACC / terminal growth: ${report.wacc||"Not stated"} / ${report.growth||"Not stated"}\n- Input SHA-256: ${report.dcfInputHash||"Not recorded"}\n- Result SHA-256: ${report.dcfResultHash||"Not recorded"}\n\n*Research material for information and education. Not personal investment advice. Verify all inputs and source rights before publication.*`;const blob=new Blob([text],{type:"text/markdown;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=(report.ticker||"issuer")+"-research-report.md";a.click();URL.revokeObjectURL(url);setNotice("Markdown report exported.");}
  function clearDraft(){if(window.confirm("Clear this report draft from this browser?")){setReport(initial);setNotice("Draft cleared.");}}
- return <main className="rr-shell"><header className="rr-top"><a href="/">TEI</a><span>TANZANIA EQUITY INTELLIGENCE</span><span>RESEARCH PUBLICATIONS</span></header><div className="rr-content">
- <div className="rr-heading"><div><div className="rr-kicker">INSTITUTIONAL RESEARCH DESK</div><h1>Equity Research Report Generator</h1><p>Build a structured, evidence-led issuer report with valuation provenance and an export-ready print layout.</p></div><div className="rr-actions"><a href="/equity-valuation">Open DCF valuation ↗</a><button type="button" onClick={()=>window.print()}>Print / Save PDF</button><button type="button" onClick={exportMarkdown}>Export Markdown</button></div></div>
+ return <main className="rr-shell"><header className="rr-top"><Link href="/">TEI</Link><span>TANZANIA EQUITY INTELLIGENCE</span><span>RESEARCH PUBLICATIONS</span></header><div className="rr-content">
+ <div className="rr-heading"><div><div className="rr-kicker">INSTITUTIONAL RESEARCH DESK</div><h1>Equity Research Report Generator</h1><p>Build a structured, evidence-led issuer report with valuation provenance and an export-ready print layout.</p></div><div className="rr-actions"><Link href="/equity-valuation">Open DCF valuation ↗</Link><button type="button" onClick={()=>window.print()}>Print / Save PDF</button><button type="button" onClick={exportMarkdown}>Export Markdown</button></div></div>
  <div className="rr-notice"><strong>Evidence and audit discipline</strong><span>Only enter verified facts and cite each source. This workspace stores drafts in this browser; it does not independently validate source rights, approve research or publish reports.</span></div>
  {notice?<p className="rr-status" role="status">{notice}</p>:null}
  <div>
