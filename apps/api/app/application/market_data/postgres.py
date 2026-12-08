@@ -184,3 +184,58 @@ class PostgresMarketDataImportStore:
             (batch.accepted_count,batch.quarantined_count,batch.duplicate_count,
              batch.status,batch.id),
         )
+
+
+    def _fetchall(self, sql: str, params=()):
+        active = self._connection.get()
+        if active is not None:
+            return active.execute(sql, params).fetchall()
+        with psycopg.connect(self._database_url, row_factory=dict_row) as conn:
+            return conn.execute(sql, params).fetchall()
+
+    def list_sources(self):
+        rows = self._fetchall(
+            """select source_code,display_name,source_type,rights_status,
+                      terms_version,terms_url,rights_reviewed_at,permitted_uses,
+                      rights_review_notes
+               from public.tei_market_data_sources order by source_code"""
+        )
+        return [dict(row) for row in rows]
+
+    def list_coverage(self):
+        rows = self._fetchall(
+            """select source_code,series_type,series_code,observation_count,
+                      first_trade_date,last_trade_date,latest_capture_at,
+                      rights_status,analytics_eligible
+               from public.tei_market_data_coverage
+               order by series_type,series_code,source_code"""
+        )
+        return [dict(row) for row in rows]
+
+    def list_analytics_daily_bars(self, instrument_code: str, start_date: date,
+                                  end_date: date, limit: int):
+        rows = self._fetchall(
+            """select b.instrument_code,b.trade_date,b.open_price,b.high_price,
+                      b.low_price,b.close_price,b.volume,b.turnover,b.deal_count,
+                      b.currency_code,s.source_code,b.source_record_reference,
+                      b.captured_at,b.adjustment_basis,b.adjustment_method
+               from public.tei_analytics_equity_daily_bars b
+               join public.tei_market_data_sources s on s.id=b.source_id
+               where b.instrument_code=%s and b.trade_date between %s and %s
+               order by b.trade_date asc limit %s""",
+            (instrument_code,start_date,end_date,limit),
+        )
+        return [dict(row) for row in rows]
+
+    def list_analytics_index_levels(self, index_code: str, start_date: date,
+                                    end_date: date, limit: int):
+        rows = self._fetchall(
+            """select d.index_code,d.trade_date,d.close_level,d.currency_code,
+                      s.source_code,d.source_record_reference,d.captured_at
+               from public.tei_analytics_index_daily_levels d
+               join public.tei_market_data_sources s on s.id=d.source_id
+               where d.index_code=%s and d.trade_date between %s and %s
+               order by d.trade_date asc limit %s""",
+            (index_code,start_date,end_date,limit),
+        )
+        return [dict(row) for row in rows]
