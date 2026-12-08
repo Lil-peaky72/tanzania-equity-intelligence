@@ -43,6 +43,18 @@ VALUES (
   1,
   '{"version":1}'
 );
+DO $
+BEGIN
+  BEGIN
+    UPDATE public.research_workspaces
+    SET owner_id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+    WHERE id = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+    RAISE EXCEPTION 'workspace ownership reassignment unexpectedly succeeded';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+END
+$;
 
 -- User B cannot read A's rows, forge ownership, or attach a project to A's workspace.
 RESET ROLE;
