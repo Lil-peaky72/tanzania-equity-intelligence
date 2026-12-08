@@ -37,6 +37,13 @@ class IssuerRestatement(EvidenceModel):
             raise ValueError("approved_at must include a timezone")
         return value
 
+    @field_validator("value")
+    @classmethod
+    def restated_value_must_be_finite(cls, value: Decimal | None) -> Decimal | None:
+        if value is not None and not value.is_finite():
+            raise ValueError("Restated value must be finite")
+        return value
+
     @model_validator(mode="after")
     def validate_restatement(self) -> "IssuerRestatement":
         if self.value is None and not self.missing_reason:
@@ -89,6 +96,14 @@ def select_observation_as_of(
     """
     if original_approved_at.tzinfo is None or original_approved_at.utcoffset() is None:
         raise PointInTimeSelectionError("original_approved_at must include a timezone")
+    if original_approved_at < candidate.source.retrieved_at:
+        raise PointInTimeSelectionError(
+            "Original observation cannot be approved before its source is retrieved"
+        )
+    if original_approved_at < candidate.submitted_at:
+        raise PointInTimeSelectionError(
+            "Original observation cannot be approved before it is submitted"
+        )
     if original_approved_at.date() < (
         candidate.source.publication_date or candidate.submitted_at.date()
     ):
@@ -106,6 +121,14 @@ def select_observation_as_of(
         seen_ids.add(item.id)
         if item.candidate_id != candidate.id:
             raise PointInTimeSelectionError("Restatement belongs to a different candidate")
+        if item.approved_by == candidate.submitted_by:
+            raise PointInTimeSelectionError(
+                "Restatement must be independently approved by someone other than the submitter"
+            )
+        if item.approved_at < item.source.retrieved_at:
+            raise PointInTimeSelectionError(
+                "Restatement cannot be approved before its source is retrieved"
+            )
         if item.published_at <= as_of_date and item.approved_at.date() <= as_of_date:
             eligible.append(item)
 

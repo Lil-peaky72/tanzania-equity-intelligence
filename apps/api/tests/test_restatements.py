@@ -164,3 +164,54 @@ def test_history_rejects_non_issuer_restatement_records() -> None:
             candidate(), original_approved_at=APPROVED, as_of_date=date(2025, 7, 1),
             restatements=(object(),),  # type: ignore[arg-type]
         )
+
+
+def test_restatement_submitter_cannot_approve_their_own_restatement() -> None:
+    original = candidate()
+    submitted_by_approver = restatement(original).model_copy(
+        update={"approved_by": original.submitted_by}
+    )
+    with pytest.raises(PointInTimeSelectionError, match="independently approved"):
+        select_observation_as_of(
+            original, original_approved_at=APPROVED, as_of_date=date(2025, 7, 1),
+            restatements=(submitted_by_approver,),
+        )
+
+
+def test_restatement_cannot_be_approved_before_source_retrieval() -> None:
+    original = candidate()
+    item = restatement(original).model_copy(
+        update={"approved_at": datetime(2025, 6, 2, 12, tzinfo=UTC)}
+    )
+    with pytest.raises(PointInTimeSelectionError, match="before its source is retrieved"):
+        select_observation_as_of(
+            original, original_approved_at=APPROVED, as_of_date=date(2025, 7, 1),
+            restatements=(item,),
+        )
+
+
+def test_original_observation_cannot_be_approved_before_source_retrieval() -> None:
+    with pytest.raises(PointInTimeSelectionError, match="before its source is retrieved"):
+        select_observation_as_of(
+            candidate(),
+            original_approved_at=datetime(2025, 3, 3, 11, tzinfo=UTC),
+            as_of_date=date(2025, 3, 4),
+        )
+
+
+def test_original_observation_cannot_be_approved_before_submission() -> None:
+    original = candidate().model_copy(
+        update={"submitted_at": datetime(2025, 3, 3, 13, tzinfo=UTC)}
+    )
+    with pytest.raises(PointInTimeSelectionError, match="before it is submitted"):
+        select_observation_as_of(
+            original, original_approved_at=APPROVED, as_of_date=date(2025, 3, 4)
+        )
+
+
+@pytest.mark.parametrize("bad_value", [D("NaN"), D("Infinity"), D("-Infinity")])
+def test_restatement_rejects_non_finite_values(bad_value: Decimal) -> None:
+    original = candidate()
+    item = restatement(original)
+    with pytest.raises(ValidationError, match="finite"):
+        IssuerRestatement(**{**item.model_dump(), "value": bad_value})
