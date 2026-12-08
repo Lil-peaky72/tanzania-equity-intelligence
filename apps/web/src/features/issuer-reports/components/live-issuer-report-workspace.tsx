@@ -100,7 +100,7 @@ async function extractPdfFinancialRows(file:File,runOcr:boolean):Promise<{candid
     const viewport=page.getViewport({scale:1.65});
     const canvas=globalThis.document.createElement("canvas");canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
     const context=canvas.getContext("2d");if(!context)throw new Error("This browser could not create a PDF rendering surface for OCR.");
-    await page.render({canvasContext:context,viewport}).promise;
+    await page.render({canvas,viewport}).promise;
     const result=await ocrWorker.recognize(canvas);
     const lines=result.data.text.split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
     for(const line of lines){const candidate=mapPdfFinancialLine(line,"OCR PDF page "+pageNo+" · "+line.slice(0,180));if(candidate)candidates.push(candidate);else skipped++;}
