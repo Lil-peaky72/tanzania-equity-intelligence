@@ -39,7 +39,7 @@ def estimate_thin_trading_beta(
     slopes, adjusted by 1 + 2*rho_m where rho_m is first-order market
     autocorrelation. Dimson beta is the sum of coefficients from a multiple
     regression of asset_t on market_(t-1), market_t and market_(t+1), with an
-    intercept. At least four aligned observations are required.
+    intercept. At least six aligned observations are required.
     """
     asset = _validated_series("asset_returns", asset_returns)
     market = _validated_series("market_returns", market_returns)
@@ -47,9 +47,9 @@ def estimate_thin_trading_beta(
         raise CalculationInputError(
             "Asset and market returns must have equal, pre-aligned observation counts."
         )
-    if len(asset) < 4:
+    if len(asset) < 6:
         raise CalculationInputError(
-            "At least 4 aligned observations are required for lead/lag beta estimation."
+            "At least 6 aligned observations are required for lead/lag beta estimation."
         )
 
     ols_beta, ols_r_squared = _simple_regression_beta(asset, market)
