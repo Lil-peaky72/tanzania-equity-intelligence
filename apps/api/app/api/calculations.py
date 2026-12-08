@@ -36,6 +36,20 @@ from app.domains.quantitative_finance.stress_testing import (
     calculate_portfolio_stress,
 )
 
+from app.domains.quantitative_finance.model_validation import (
+    validate_benchmark_performance_result,
+    validate_capm_result,
+    validate_dcf_result,
+    validate_wacc_result,
+)
+from app.domains.quantitative_finance.model_validation_integrations import (
+    validate_bond_price_result,
+    validate_bond_risk_measures_result,
+    validate_credit_spread_risk_result,
+    validate_portfolio_risk_result,
+    validate_ytm_result,
+)
+
 router = APIRouter(prefix="/api/v1/calculations", tags=["calculations"])
 
 
@@ -263,17 +277,4 @@ def bond_risk_measures(payload: BondRiskRequest) -> JSONResponse:
 @router.post("/portfolio/stress")
 def portfolio_stress(payload: PortfolioStressRequest) -> JSONResponse:
     return _calculate("portfolio_stress", lambda: calculate_portfolio_stress(**payload.model_dump()))
-from app.domains.quantitative_finance.model_validation import (
-    validate_benchmark_performance_result,
-    validate_capm_result,
-    validate_dcf_result,
-    validate_wacc_result,
-)
-from app.domains.quantitative_finance.model_validation_integrations import (
-    validate_bond_price_result,
-    validate_bond_risk_measures_result,
-    validate_credit_spread_risk_result,
-    validate_portfolio_risk_result,
-    validate_ytm_result,
-)
 
