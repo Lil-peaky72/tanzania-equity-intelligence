@@ -63,7 +63,7 @@ class PostgresWorkflowStore:
         )
 
     def get_report(self, report_id: UUID) -> IssuerReport | None:
-        row = self._execute("select * from public.tei_issuer_reports where id=%s",(report_id,),returning=True)
+        row = self._execute("select id,issuer_code,title,period_type,period_start,period_end,consolidation_scope,reporting_currency,registered_by::text as registered_by,registered_at from public.tei_issuer_reports where id=%s",(report_id,),returning=True)
         return IssuerReport.model_validate(row) if row else None
 
     def add_evidence(self, report_id: UUID, artifact: EvidenceArtifact) -> None:
@@ -82,7 +82,7 @@ class PostgresWorkflowStore:
         return EvidenceArtifact.model_validate(row)
 
     def get_evidence(self, artifact_id: UUID) -> EvidenceArtifact | None:
-        row=self._execute("select * from public.tei_evidence_artifacts where id=%s",(artifact_id,),returning=True)
+        row=self._execute("select id,source_name,title,media_type,byte_size,sha256,private_storage_key,source_url,published_at,retrieved_at,rights_status,rights_notes from public.tei_evidence_artifacts where id=%s",(artifact_id,),returning=True)
         return self._evidence(row) if row else None
 
     def get_evidence_report_id(self, artifact_id: UUID) -> UUID | None:
@@ -92,14 +92,14 @@ class PostgresWorkflowStore:
     def list_evidence(self, report_id: UUID) -> tuple[EvidenceArtifact,...]:
         active=self._connection.get()
         if active is not None:
-            rows=active.execute("select * from public.tei_evidence_artifacts where report_id=%s order by retrieved_at,id",(report_id,)).fetchall()
+            rows=active.execute("select id,source_name,title,media_type,byte_size,sha256,private_storage_key,source_url,published_at,retrieved_at,rights_status,rights_notes from public.tei_evidence_artifacts where report_id=%s order by retrieved_at,id",(report_id,)).fetchall()
         else:
             with psycopg.connect(self._database_url,row_factory=dict_row) as conn:
                 rows=conn.execute("select * from public.tei_evidence_artifacts where report_id=%s order by retrieved_at,id",(report_id,)).fetchall()
         return tuple(self._evidence(row) for row in rows)
 
     def find_evidence_by_sha256(self, report_id: UUID, sha256: str) -> EvidenceArtifact | None:
-        row=self._execute("select * from public.tei_evidence_artifacts where report_id=%s and lower(sha256)=lower(%s)",(report_id,sha256),returning=True)
+        row=self._execute("select id,source_name,title,media_type,byte_size,sha256,private_storage_key,source_url,published_at,retrieved_at,rights_status,rights_notes from public.tei_evidence_artifacts where report_id=%s and lower(sha256)=lower(%s)",(report_id,sha256),returning=True)
         return self._evidence(row) if row else None
 
     def add_extraction_run(self, run: ExtractionRun) -> None:
@@ -114,12 +114,12 @@ class PostgresWorkflowStore:
         )
 
     def get_extraction_run(self, run_id: UUID) -> ExtractionRun | None:
-        row=self._execute("select * from public.tei_extraction_runs where id=%s",(run_id,),returning=True)
+        row=self._execute("select id,evidence_artifact_id,method,extractor_name,extractor_version,initiated_by::text as initiated_by,started_at,completed_at,status,output_sha256,failure_reason from public.tei_extraction_runs where id=%s",(run_id,),returning=True)
         return ExtractionRun.model_validate(row) if row else None
 
     def list_extraction_runs(self, report_id: UUID) -> tuple[ExtractionRun,...]:
         active=self._connection.get()
-        sql="""select x.* from public.tei_extraction_runs x
+        sql="""select x.id,x.evidence_artifact_id,x.method,x.extractor_name,x.extractor_version,x.initiated_by::text as initiated_by,x.started_at,x.completed_at,x.status,x.output_sha256,x.failure_reason from public.tei_extraction_runs x
         join public.tei_evidence_artifacts e on e.id=x.evidence_artifact_id
         where e.report_id=%s order by x.started_at,x.id"""
         if active is not None:
@@ -143,7 +143,7 @@ class PostgresWorkflowStore:
         )
 
     def list_candidates(self, report_id: UUID) -> tuple[ObservationCandidate,...]:
-        sql="""select c.*,e.id as ev_id,e.source_name,e.source_url,e.title as document_title,
+        sql="""select c.id,c.extraction_run_id,c.concept_code,c.issuer_code,c.period_start,c.period_end,c.numeric_value,c.missing_reason,c.currency_code,c.unit,c.scale,c.reported_label,c.source_locator,c.submitted_by::text as submitted_by,c.submitted_at,e.id as ev_id,e.source_name,e.source_url,e.title as document_title,
         e.published_at,e.retrieved_at,e.sha256
         from public.tei_observation_candidates c
         join public.tei_extraction_runs x on x.id=c.extraction_run_id
