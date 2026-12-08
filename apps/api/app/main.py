@@ -10,6 +10,8 @@ from pydantic import BaseModel, ConfigDict
 from app.api.calculations import router as calculations_router
 from app.api.extended_calculations import router as extended_calculations_router
 from app.api.issuer_reports import router as issuer_reports_router
+from app.api.market_data import router as market_data_router
+from app.application.market_data.postgres import PostgresMarketDataImportStore
 from app.application.issuer_reports.postgres import PostgresWorkflowStore
 from app.application.issuer_reports.services import IssuerReportService
 from app.application.issuer_reports.supabase_storage import SupabasePrivateEvidenceStore
@@ -35,6 +37,7 @@ app = FastAPI(
 app.include_router(calculations_router)
 app.include_router(extended_calculations_router)
 app.include_router(issuer_reports_router)
+app.include_router(market_data_router)
 
 # Durable adapters are enabled only when explicit server-side configuration exists.
 # No in-memory fallback is permitted for the HTTP workflow.
@@ -44,6 +47,11 @@ if os.getenv("TEI_DATABASE_URL") and os.getenv("SUPABASE_URL") and os.getenv("SU
     )
 else:
     app.state.issuer_report_service = None
+
+if os.getenv("TEI_DATABASE_URL"):
+    app.state.market_data_import_store = PostgresMarketDataImportStore()
+else:
+    app.state.market_data_import_store = None
 
 
 @app.middleware("http")
