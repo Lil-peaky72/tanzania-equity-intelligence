@@ -29,7 +29,7 @@ const navigation = [
   { label: "Fixed income", href: "/fixed-income", icon: Landmark },
   { label: "Portfolio & risk", href: "/portfolio-risk", icon: Wallet },
   { label: "Money-weighted returns", href: "/portfolio-returns", icon: Activity },
-  { label: "Academic research", href: "#research", icon: FlaskConical },
+  { label: "Academic research", href: "/academic-research", icon: FlaskConical },
   { label: "Investment thesis ledger", href: "/thesis-ledger", icon: BookOpenText },
   { label: "Research library", href: "#library", icon: BookOpen },
 ];
@@ -88,7 +88,7 @@ const modules = [
     title: "Academic research lab",
     description: "Prepare reproducible datasets, statistical analysis and research outputs.",
     icon: FlaskConical,
-    href: "#research",
+    href: "/academic-research",
     tag: "RESEARCH",
   },
   {
@@ -260,6 +260,8 @@ export default function HomePage() {
                     <Link className="module-link" href={module.href}>Open portfolio risk lab</Link>
                   ) : module.href === "/portfolio-returns" ? (
                     <Link className="module-link" href={module.href}>Open money-weighted returns</Link>
+                  ) : module.href === "/academic-research" ? (
+                    <Link className="module-link" href={module.href}>Open academic research lab</Link>
                   ) : module.href === "/thesis-ledger" ? (
                     <Link className="module-link" href={module.href}>Open thesis ledger</Link>
                   ) : (
