@@ -27,6 +27,7 @@ from app.domains.quantitative_finance.cost_of_capital import (
     calculate_wacc,
 )
 from app.domains.quantitative_finance.discounted_cash_flow import calculate_dcf
+from app.domains.quantitative_finance.valuation_provenance import create_valuation_provenance
 from app.domains.quantitative_finance.dividend_discount import (
     calculate_gordon_growth_ddm,
 )
@@ -64,6 +65,11 @@ class DCFRequest(StrictRequest):
     diluted_shares: Decimal
     other_claims: Decimal = Decimal("0")
     non_operating_assets: Decimal = Decimal("0")
+
+
+class ReproducibleDCFRequest(DCFRequest):
+    valuation_date: date
+    currency_code: str = Field(pattern=r"^[A-Z]{3}$")
 
 
 class GordonDDMRequest(StrictRequest):
@@ -162,6 +168,41 @@ def wacc(payload: WACCRequest) -> JSONResponse:
 @router.post("/dcf")
 def dcf(payload: DCFRequest) -> JSONResponse:
     return _calculate("dcf", lambda: calculate_dcf(**payload.model_dump()))
+
+
+@router.post("/dcf/reproducible")
+def reproducible_dcf(payload: ReproducibleDCFRequest) -> JSONResponse:
+    """Run FCFF DCF and return canonical input/result provenance without persistence."""
+    try:
+        calculation_inputs = payload.model_dump(
+            exclude={"valuation_date", "currency_code"}
+        )
+        result = calculate_dcf(**calculation_inputs)
+        provenance = create_valuation_provenance(
+            model_name="FCFF DCF",
+            method_version=result.method_version,
+            valuation_date=payload.valuation_date,
+            currency_code=payload.currency_code,
+            inputs=calculation_inputs,
+            result=result,
+        )
+        return JSONResponse(
+            content={
+                "calculation": "dcf",
+                "methodology_version": result.method_version,
+                "result": _serialize(result),
+                "provenance": {
+                    "valuation_date": provenance.valuation_date.isoformat(),
+                    "currency_code": provenance.currency_code,
+                    "input_snapshot": provenance.input_snapshot,
+                    "result_snapshot": provenance.result_snapshot,
+                    "input_sha256": provenance.input_sha256,
+                    "result_sha256": provenance.result_sha256,
+                },
+            }
+        )
+    except CalculationInputError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @router.post("/ddm/gordon-growth")
