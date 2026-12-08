@@ -1,7 +1,7 @@
 # Source Rights and Ingestion Gate — December 2026
 
 **Status:** Research-based implementation gate; not legal advice or a licence grant  
-**Reviewed:** 7 December 2026  
+**Reviewed:** 8 December 2026  
 **Scope:** DSE market data, DSE-hosted issuer filings, issuer-published reports, Bank of Tanzania publications, and future source adapters.
 
 This addendum supplements [the Tanzania source catalog](./tanzania-source-catalog.md) and [the data provenance policy](../governance/data-quality-and-provenance.md). It records current public-facing evidence and defines what TEI must establish before collecting, storing, displaying, or redistributing source material.
@@ -159,3 +159,58 @@ All pages below were accessed on 7 December 2026. These links are evidence for t
 - Bank of Tanzania disclaimer: https://www.bot.go.tz/Home/Disclaimer
 - Existing TEI source inventory: [Tanzania Source Catalog](./tanzania-source-catalog.md)
 - Existing TEI provenance policy: [Financial Data Provenance and Quality Policy](../governance/data-quality-and-provenance.md)
+
+
+## 8. DSE policy detail checked on 8 December 2026
+
+A further review of the DSE's June 2024 *Market Data Policies* document and the current DSE market-data pages makes the education pathway more specific. This section supersedes any shorthand interpretation that student access is automatically free.
+
+### 8.1 Academic and student access is an application, not an automatic waiver
+
+The DSE's Data for Education Policy (section 17) says schools, universities, colleges and individual students may submit a written request to `data@dse.co.tz`. For academic research, the request must include:
+
+- frequency with which data is required;
+- how the data will be made available (for example, an institutional terminal, web access or DSE Library subscription);
+- a signed non-disclosure agreement;
+- a valid student/institution identification document for an individual student request;
+- a dean-of-studies recognition letter and/or study documentation for the research; and
+- any other details reasonably requested by DSE.
+
+The institution or student must enter a **Data for Education Agreement** with DSE before using the data. Section 17.7 states that fees may be provided at an agreed rate; the policy does not promise a blanket free dataset or fee waiver.
+
+**TEI consequence:** a student using a DSE dataset for a university assignment and a TEI-operated web platform are not automatically the same permitted use. TEI must describe the platform, audience, frequency, access method, retention, derived calculations, export/display behavior and any freemium/commercial plans in writing. Obtain DSE's written confirmation that the specific arrangement is permitted before any DSE feed or dataset is loaded.
+
+### 8.2 Historical data, derived data and redistribution need separate treatment
+
+The June 2024 DSE policy defines historical data as market data older than 24 hours. Its historical-data section says contracted users may build and maintain historical data only for data types licensed under their agreement. Ad-hoc historical-data purchases have use-specific fees, and redistribution requires express prior written permission.
+
+The derived-data section distinguishes New Original Works, index calculation and non-display usage. It also contains separate provisions for other derived data and historical-data use. These clauses are technical and context-dependent; they should not be interpreted as a blanket licence for TEI's valuation models, downloadable research, dashboards or commercial platform. In particular:
+
+- do not create or publish an index from DSE data without the applicable written permission;
+- do not assume that a valuation ratio, chart, signal, ranking or other transformed value is automatically redistributable;
+- do not assume that a chart or graph exception overrides public-display, attribution, website or agreement restrictions;
+- do not expose raw values or derived values from which licensed underlying data may be readily reverse-engineered;
+- ask DSE to classify TEI's intended calculations and outputs in writing.
+
+### 8.3 Current DSE product information
+
+The current DSE market-data pages describe live/intraday, delayed, end-of-day, historical, reference, corporate-event and regulatory-news products, and indicate that organisations can license structured data feeds for commercial or research use. The investor portal directs data subscribers to DSE licensing and support. This supports a formal licensing enquiry; it does not itself grant TEI access or redistribution rights.
+
+The DSE's public website terms separately state that website content and market data are DSE copyright and that website access/use is personal and non-commercial unless otherwise authorised. Read those terms together with the current Data Vending Policy, the product price list and the specific agreement that DSE offers to TEI. The agreement and written permission for the intended TEI use must govern the release decision.
+
+### 8.4 Updated implementation decision
+
+DSE remains **PERMISSION_PENDING / BLOCKED** for TEI market-data ingestion, persistent storage, display, export and redistribution until a written agreement explicitly covers each intended operation. The education route is a promising enquiry path for student research, but it must not be used as a substitute for a platform licence or as permission to serve a broader user base.
+
+For the initial TEI pilot, continue to:
+- link users to official DSE pages and issuer filings rather than mirror market-data datasets;
+- use synthetic fixtures only where a working demonstration requires numerical data, visibly labelled as synthetic;
+- keep source rights and permitted-use checks fail-closed;
+- record the actual agreement, permitted use cases, user categories, retention and display/export constraints in the rights register once DSE responds.
+
+### 8.5 Additional official evidence reviewed
+
+- DSE Data Vending Policy (June 2024; especially sections 16, 17, 20 and 23): https://dse.co.tz/storage/extras/Data%20Vending%20Policy%20EN%201.2.pdf
+- DSE Market Data Services and 2026 product information: https://www.dse.co.tz/en/market-data-services/market-data/overview
+- DSE Investor Portal — Market Data and subscriber/licensing information: https://investor-v2.dse.co.tz/market-data
+- DSE website terms: https://dse.co.tz/en
