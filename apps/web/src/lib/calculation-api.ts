@@ -1,3 +1,4 @@
+import type { ModelValidationReport } from "@/components/model-validation-panel";
 /** Typed same-origin client for the allowlisted TEI calculation API. */
 
 export type CalculationPath =
@@ -38,6 +39,7 @@ export interface CalculationEnvelope<TResult> {
   calculation: string;
   methodology_version: string;
   result: TResult;
+  validation_report?: ModelValidationReport;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
