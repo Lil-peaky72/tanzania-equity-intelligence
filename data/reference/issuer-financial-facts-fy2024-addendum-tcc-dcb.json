@@ -1,0 +1,165 @@
+{
+  "dataset_id": "tei-issuer-financial-facts-fy2024-addendum-tcc-dcb",
+  "dataset_version": "0.1.0",
+  "status": "research_capture_not_approved_for_publication",
+  "captured_on": "2026-12-08",
+  "reporting_period": "FY2024",
+  "currency": "TZS",
+  "purpose": "FY2024 bridge facts for TCC and DCB, sourced from FY2025 issuer annual reports' audited FY2024 comparatives, to complete the five-issuer historical panel from FY2020 through FY2025.",
+  "limitations": [
+    "Selected facts only; not a complete financial statement dataset.",
+    "TCC observations are Company scope; DCB observations are Bank scope. Do not relabel as Group consolidated.",
+    "TCC figures are reported in TZS million and EPS in TZS per share.",
+    "DCB audited statement values are presented in TZS thousands and converted to TZS million by dividing by 1,000; three decimal places are retained.",
+    "Negative DCB profit and EPS values are valid and remain negative.",
+    "This is a separate FY2024 addendum to the existing FY2024 CRDB, NMB and TBL dataset. Both files share the FY2024 reporting period but cover disjoint issuer sets.",
+    "Report approval/signing dates are not verified public-availability timestamps. These facts are not approved for point-in-time scoring or publication.",
+    "No DSE prices, volumes, turnover, index levels, market capitalisation or valuation multiples are included."
+  ],
+  "issuers": [
+    {
+      "issuer_code": "TCC",
+      "issuer_name": "Tanzania Cigarette Public Limited Company",
+      "sector": "Commercial Services",
+      "source": {
+        "title": "TCC Plc Integrated Report 2025 — Annual Report and Audited Financial Statements",
+        "publisher": "Tanzania Cigarette Public Limited Company",
+        "url": "https://dse.co.tz/storage/securities/TCC/financial_statement/Annual/xxfd56DjlpDQsZcZzV41WACrQUTT1Q2cSkwkEQmb.pdf",
+        "reporting_period": "year ended 31 December 2025 with FY2024 comparatives",
+        "scope": "Company",
+        "source_type": "issuer_published_audited_annual_financial_statements",
+        "locators": "Audited statement of profit or loss, statement of financial position and EPS note; FY2024 comparative column"
+      },
+      "facts": [
+        {
+          "metric": "revenue",
+          "value": "454629",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_rounded_to_nearest_million",
+          "source_locator": "Audited statement of profit or loss, FY2024 comparative column"
+        },
+        {
+          "metric": "gross_profit",
+          "value": "280085",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_rounded_to_nearest_million",
+          "source_locator": "Audited statement of profit or loss, FY2024 comparative column"
+        },
+        {
+          "metric": "total_assets",
+          "value": "374670",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_rounded_to_nearest_million",
+          "source_locator": "Audited statement of financial position, 31 Dec 2024 comparative"
+        },
+        {
+          "metric": "profit_before_tax",
+          "value": "168412",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_rounded_to_nearest_million",
+          "source_locator": "Audited statement of profit or loss, FY2024 comparative column"
+        },
+        {
+          "metric": "profit_for_year",
+          "value": "115273",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_rounded_to_nearest_million",
+          "source_locator": "Audited statement of profit or loss, FY2024 comparative column"
+        },
+        {
+          "metric": "earnings_per_share",
+          "value": "1153",
+          "unit": "TZS per share",
+          "scope": "company",
+          "precision": "audited_basic_and_diluted",
+          "source_locator": "Audited statement of profit or loss and EPS note, FY2024 comparative column"
+        }
+      ]
+    },
+    {
+      "issuer_code": "DCB",
+      "issuer_name": "DCB Commercial Bank Plc",
+      "sector": "Banks, Finance & Investments",
+      "source": {
+        "title": "DCB Commercial Bank Plc Annual Report and Financial Statements 2025",
+        "publisher": "DCB Commercial Bank Plc",
+        "url": "https://www.dcb.co.tz/storage/files/MpCq5ELdTzj8xMpFnhtsUN257lv3rInYgccNH5WH.pdf",
+        "reporting_period": "year ended 31 December 2025 with FY2024 comparatives",
+        "scope": "Bank",
+        "source_type": "issuer_published_audited_annual_financial_statements",
+        "locators": "Audited statement of profit or loss, printed page 127; statement of financial position, printed page 128; EPS and performance disclosures"
+      },
+      "facts": [
+        {
+          "metric": "total_operating_income",
+          "value": "17157.528",
+          "unit": "TZS million",
+          "scope": "bank",
+          "precision": "audited_statement_TZS_thousands_converted_to_millions",
+          "source_locator": "Audited statement of profit or loss, FY2024 comparative column, TZS thousands"
+        },
+        {
+          "metric": "net_interest_income",
+          "value": "13043.647",
+          "unit": "TZS million",
+          "scope": "bank",
+          "precision": "audited_statement_TZS_thousands_converted_to_millions",
+          "source_locator": "Audited statement of profit or loss, FY2024 comparative column, TZS thousands"
+        },
+        {
+          "metric": "profit_before_tax",
+          "value": "-1715.308",
+          "unit": "TZS million",
+          "scope": "bank",
+          "precision": "audited_statement_TZS_thousands_converted_to_millions",
+          "source_locator": "Audited statement of profit or loss, FY2024 comparative column, TZS thousands"
+        },
+        {
+          "metric": "profit_for_year",
+          "value": "-969.043",
+          "unit": "TZS million",
+          "scope": "bank",
+          "precision": "audited_statement_TZS_thousands_converted_to_millions",
+          "source_locator": "Audited statement of profit or loss, FY2024 comparative column, TZS thousands"
+        },
+        {
+          "metric": "total_assets",
+          "value": "259136.309",
+          "unit": "TZS million",
+          "scope": "bank",
+          "precision": "audited_statement_TZS_thousands_converted_to_millions",
+          "source_locator": "Audited statement of financial position, FY2024 comparative column, TZS thousands"
+        },
+        {
+          "metric": "customer_deposits",
+          "value": "152039.156",
+          "unit": "TZS million",
+          "scope": "bank",
+          "precision": "audited_statement_TZS_thousands_converted_to_millions",
+          "source_locator": "Audited statement of financial position, FY2024 comparative column, TZS thousands"
+        },
+        {
+          "metric": "net_loans_and_advances",
+          "value": "132406.004",
+          "unit": "TZS million",
+          "scope": "bank",
+          "precision": "audited_statement_TZS_thousands_converted_to_millions",
+          "source_locator": "Audited statement of financial position, FY2024 comparative column, TZS thousands"
+        },
+        {
+          "metric": "earnings_per_share",
+          "value": "-5.95",
+          "unit": "TZS per share",
+          "scope": "bank",
+          "precision": "audited_basic_and_diluted",
+          "source_locator": "Audited statement of profit or loss and performance indicators, FY2024 comparative"
+        }
+      ]
+    }
+  ]
+}
