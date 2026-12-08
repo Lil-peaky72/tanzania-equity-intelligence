@@ -1,4 +1,5 @@
 import { AlertCircle, CheckCircle2, ShieldAlert } from "lucide-react";
+import "./model-validation-panel.css";
 
 export type ModelValidationStatus = "passed" | "warning" | "failed";
 export type ModelValidationIssue = {
