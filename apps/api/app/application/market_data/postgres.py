@@ -15,7 +15,7 @@ from app.domains.governance.evidence import SourceRightsStatus
 from app.domains.market_data.models import MarketDataSource, MarketDataSourceType
 from .csv_import import (
     EquityMarketCapSnapshot, IndexDailyLevel, MarketDailySummary,
-    MarketDataImportBatch, QuarantinedRow,
+    DuplicateMarketDataImport, MarketDataImportBatch, QuarantinedRow,
 )
 
 
@@ -81,7 +81,7 @@ class PostgresMarketDataImportStore:
             (batch.source_id,batch.content_sha256), returning=True,
         )
         if row is None or row["id"] != batch.id:
-            raise ValueError("This exact source file has already been imported.")
+            raise DuplicateMarketDataImport("This exact source file has already been imported.")
 
     def contains_daily_bar(self, source_id: UUID, instrument_code: str, trade_date: date) -> bool:
         row = self._execute(
