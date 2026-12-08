@@ -58,42 +58,60 @@ function mapCsvFinancialRows(input:string):{candidates:ParsedCsvCandidate[];skip
 
 type PdfFinancialCandidate = {concept_code:string;reported_label:string;value:string;locator:string;};
 type PdfTextItem = {str:string;transform:number[];width:number;};
-async function extractPdfFinancialRows(file:File):Promise<{candidates:PdfFinancialCandidate[];pages:number;skipped:number;reason:string}>{
+function mapPdfFinancialLine(line:string,locator:string):PdfFinancialCandidate|null{
+ const normalized=line.toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+ let match:[string,string]|undefined;
+ for(const [code,names] of CONCEPT_ALIASES)for(const label of names){
+  const escaped=label.replace(/[.*+?^${}()|[\]\\]/g,"\\$&").replace(/\s+/g,"\\s+");
+  if(new RegExp("(^|\\\\b)"+escaped+"($|\\\\b)","i").test(normalized)&&(!match||label.length>match[0].length))match=[label,code];
+ }
+ if(!match)return null;
+ const labelAt=normalized.indexOf(match[0]);
+ const rawTail=line.slice(Math.min(line.length,labelAt+match[0].length));
+ const tokens=rawTail.match(/\\(?-?\\s*(?:TZS\\s*)?(?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?\\s*\\)?/gi)??[];
+ const raw=tokens.at(-1)?.trim();if(!raw)return null;
+ const numeric=raw.replace(/TZS|,/gi,"").replace(/\\s/g,"").replace(/^\\((.*)\\)$/,"-$1");
+ if(!/^[-+]?(?:\\d+\\.?\\d*|\\.\\d+)$/.test(numeric))return null;
+ return {concept_code:match[1],reported_label:match[0],value:numeric,locator};
+}
+async function extractPdfFinancialRows(file:File,runOcr:boolean):Promise<{candidates:PdfFinancialCandidate[];pages:number;skipped:number;ocrPages:number;reason:string}>{
  const pdfjs=await import("pdfjs-dist/legacy/build/pdf.mjs");
  pdfjs.GlobalWorkerOptions.workerSrc=new URL("pdfjs-dist/legacy/build/pdf.worker.mjs",import.meta.url).toString();
  const document=await pdfjs.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
  const pageCount=document.numPages;if(pageCount>300){await document.destroy();throw new Error("PDF extraction is limited to 300 pages per report.");}
- const aliases=new Map<string,string>();for(const [code,names] of CONCEPT_ALIASES)for(const name of names)aliases.set(name,code);
- const candidates:PdfFinancialCandidate[]=[];let skipped=0;
+ const candidates:PdfFinancialCandidate[]=[];let skipped=0,ocrPages=0;
+ let ocrWorker:Awaited<ReturnType<typeof import("tesseract.js")["createWorker"]>>|null=null;
  try{
+  if(runOcr){const tesseract=await import("tesseract.js");ocrWorker=await tesseract.createWorker("eng");}
   for(let pageNo=1;pageNo<=pageCount;pageNo++){
    const page=await document.getPage(pageNo);const content=await page.getTextContent();
    const items=(content.items as PdfTextItem[]).filter(item=>typeof item.str==="string"&&item.str.trim()&&Array.isArray(item.transform));
    const rows:Array<{y:number;items:PdfTextItem[]}>=[];
    for(const item of items){const y=item.transform[5];let row=rows.find(r=>Math.abs(r.y-y)<=3);if(!row){row={y,items:[]};rows.push(row);}row.items.push(item);}
    rows.sort((a,b)=>b.y-a.y);
+   let pageFound=0;
    for(const row of rows){
     const cells=row.items.sort((a,b)=>a.transform[4]-b.transform[4]);
     const line=cells.map(x=>x.str.trim()).filter(Boolean).join(" ").replace(/\s+/g," ").trim();
-    const normalized=line.toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
-    let match:[string,string]|undefined;
-    for(const [label,code] of aliases){const at=normalized.indexOf(label);if(at>=0&&(!match||label.length>match[0].length))match=[label,code];}
-    if(!match)continue;
-    const labelAt=normalized.indexOf(match[0]);
-    const rawTail=line.slice(Math.min(line.length,labelAt+match[0].length));
-    const tokens=rawTail.match(/\(?-?\s*(?:TZS\s*)?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?\s*\)?/gi)??[];
-    const raw=tokens.at(-1)?.trim();
-    if(!raw){skipped++;continue;}
-    const numeric=raw.replace(/TZS|,/gi,"").replace(/\s/g,"").replace(/^\((.*)\)$/,"-$1");
-    if(!/^[-+]?(?:\d+\.?\d*|\.\d+)$/.test(numeric)){skipped++;continue;}
-    candidates.push({concept_code:match[1],reported_label:match[0],value:numeric,locator:"PDF page "+pageNo+" · "+line.slice(0,180)});
+    const candidate=mapPdfFinancialLine(line,"PDF page "+pageNo+" · "+line.slice(0,180));
+    if(candidate){candidates.push(candidate);pageFound++;}else if(line)skipped++;
+   }
+   if(runOcr&&pageFound===0&&ocrWorker){
+    const viewport=page.getViewport({scale:1.65});
+    const canvas=document.createElement("canvas");canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+    const context=canvas.getContext("2d");if(!context)throw new Error("This browser could not create a PDF rendering surface for OCR.");
+    await page.render({canvasContext:context,canvas,viewport}).promise;
+    const result=await ocrWorker.recognize(canvas);
+    const lines=result.data.text.split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
+    for(const line of lines){const candidate=mapPdfFinancialLine(line,"OCR PDF page "+pageNo+" · "+line.slice(0,180));if(candidate)candidates.push(candidate);else skipped++;}
+    ocrPages++;canvas.width=0;canvas.height=0;
    }
    page.cleanup();
   }
- }finally{await document.destroy();}
- const unique=new Map<string,PdfFinancialCandidate>();for(const c of candidates)unique.set(c.concept_code+"|"+c.locator,c);
+ }finally{if(ocrWorker)await ocrWorker.terminate();await document.destroy();}
+ const unique=new Map<string,PdfFinancialCandidate>();for(const c of candidates)unique.set(c.concept_code+"|"+c.locator, c);
  const result=[...unique.values()];
- return {candidates:result,pages:pageCount,skipped,reason:result.length?"":"No extractable text-based financial rows were recognized. This may be a scanned PDF; OCR is not available in this stage."};
+ return {candidates:result,pages:pageCount,skipped,ocrPages,reason:result.length?"":"No recognized financial rows were found. If this is a scanned document, enable OCR; otherwise verify the PDF contains selectable financial-statement text."};
 }
 
 const fieldClass = "live-issuer-field";
@@ -281,11 +299,11 @@ export function LiveIssuerReportWorkspace() {
       const digest=await crypto.subtle.digest("SHA-256",await file.arrayBuffer());
       const fileSha256=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,"0")).join("");
       if(fileSha256.toLowerCase()!==evidence.sha256.toLowerCase())throw new Error("The selected PDF does not match the registered evidence file hash. Choose the exact original file that was uploaded.");
-      const parsed=await extractPdfFinancialRows(file);
+      const parsed=await extractPdfFinancialRows(file,data.get("run_ocr")==="on");
       if(!parsed.candidates.length)throw new Error(parsed.reason);
       const now=new Date().toISOString();
       const run=await withSession(token=>issuerReportApi.recordExtractionRun(token,workspace.report.id,{
-        evidence_artifact_id:evidenceId,method:"pdf_text",extractor_name:"tei-pdf-text-table-rules",extractor_version:"1.0.0",
+        evidence_artifact_id:evidenceId,method:data.get("run_ocr")==="on"?"pdf_ocr":"pdf_text",extractor_name:data.get("run_ocr")==="on"?"tei-pdfjs-tesseract-hybrid":"tei-pdf-text-table-rules",extractor_version:"1.1.0",
         status:"completed",started_at:now,completed_at:now,
       }));
       await withSession(token=>issuerReportApi.recordCandidates(token,run.id,parsed.candidates.map(item=>({
@@ -294,7 +312,7 @@ export function LiveIssuerReportWorkspace() {
         scale:String(data.get("scale")||"units"),reported_label:item.reported_label,locator:item.locator,
       }))));
       await withSession(token=>loadWorkspace(workspace.report.id,token));
-      setNotice("PDF text extraction scanned "+parsed.pages+" pages and created "+parsed.candidates.length+" unreviewed candidates; "+parsed.skipped+" recognized rows lacked a usable amount. Verify every amount, comparative-year column, unit and scale against the PDF before validation.");
+      setNotice("PDF extraction scanned "+parsed.pages+" pages ("+parsed.ocrPages+" scanned pages OCR-processed) and created "+parsed.candidates.length+" unreviewed candidates; "+parsed.skipped+" rows were not mapped. Verify every amount, comparative-year column, unit and scale against the PDF before validation.");
       event.currentTarget.reset();
     }catch(cause){setError(cause instanceof Error?cause.message:"PDF extraction failed.");}
     finally{setBusy(false);}
@@ -522,14 +540,15 @@ export function LiveIssuerReportWorkspace() {
 
           <section className="live-issuer-card">
             <h2>4 · PDF annual-report text extraction</h2>
-            <p className="live-issuer-muted">Extract selectable PDF text and reconstruct statement rows using text positions. Recognized values become unreviewed candidates with page and row references. This does not read scanned images; those require OCR in a later stage.</p>
+            <p className="live-issuer-muted">Extract selectable PDF text and reconstruct statement rows using text positions. Recognized values become unreviewed candidates with page and row references. For scanned pages, enable OCR below. OCR runs locally in this browser and may take several minutes.</p>
             <form className="live-issuer-grid" onSubmit={handlePdfExtraction}>
               <label className={fieldClass}>Original PDF evidence record<select name="evidence_artifact_id" required defaultValue=""><option value="" disabled>Select uploaded PDF evidence</option>{workspace.evidence.filter(item=>item.media_type==="application/pdf").map(item=><option key={item.id} value={item.id}>{item.title} · {item.id.slice(0,8)}</option>)}</select></label>
               <label className={fieldClass}>PDF file to parse<input name="pdf_file" type="file" accept="application/pdf,.pdf" required /></label>
+              <label className={fieldClass}>Scanned-page OCR<input type="checkbox" name="run_ocr" />Run OCR on pages without extractable text (slower; uses this device)</label>
               <label className={fieldClass}>Values are reported in<select name="scale" defaultValue="millions"><option value="units">Units</option><option value="thousands">Thousands</option><option value="millions">Millions</option><option value="billions">Billions</option></select></label>
               <button className="live-issuer-primary" disabled={busy||!workspace.evidence.some(item=>item.media_type==="application/pdf")}>Extract PDF statement rows</button>
             </form>
-            <p className="live-issuer-muted">Supported labels include revenue, cost of sales, gross and operating profit, profit before tax, net profit, assets, liabilities, equity, cash flows, EPS and dividends. The parser selects the last numeric amount on a recognized line; comparative-year columns must be checked manually. Scanned/image-only PDFs are reported as unsupported rather than silently treated as empty financial statements.</p>
+            <p className="live-issuer-muted">Supported labels include revenue, cost of sales, gross and operating profit, profit before tax, net profit, assets, liabilities, equity, cash flows, EPS and dividends. The parser selects the last numeric amount on a recognized line; comparative-year columns must be checked manually. When enabled, scanned pages are rendered in-browser and processed with English OCR; processing time depends on page count and device speed.</p>
           </section>
 
           <section className="live-issuer-card">
