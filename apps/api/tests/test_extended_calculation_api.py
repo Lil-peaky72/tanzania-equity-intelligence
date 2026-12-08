@@ -228,3 +228,41 @@ def test_nested_financial_statement_request_rejects_infinite_decimal() -> None:
     assert response.json()["detail"][0]["loc"] == [
         "body", "statements", "balance_sheet", "total_assets"
     ]
+
+
+
+def test_portfolio_xirr_endpoint_returns_annualized_and_since_inception_results():
+    response = client.post(
+        "/api/v1/calculations/portfolio/xirr",
+        json={
+            "cash_flows": [
+                {"flow_date": "2025-01-01", "amount": "-100"},
+                {"flow_date": "2026-01-01", "amount": "110"},
+            ]
+        },
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["calculation"] == "portfolio_money_weighted_return"
+    assert payload["result"]["annualized_xirr"] == "0.1"
+    assert payload["result"]["since_inception_return"] == "0.1"
+    assert payload["result"]["elapsed_days"] == 365
+    assert payload["result"]["cash_flow_count"] == 2
+
+
+def test_portfolio_xirr_endpoint_rejects_non_conventional_cash_flows():
+    response = client.post(
+        "/api/v1/calculations/portfolio/xirr",
+        json={
+            "cash_flows": [
+                {"flow_date": "2025-01-01", "amount": "-100"},
+                {"flow_date": "2025-06-01", "amount": "20"},
+                {"flow_date": "2025-12-01", "amount": "-30"},
+                {"flow_date": "2026-01-01", "amount": "150"},
+            ]
+        },
+    )
+
+    assert response.status_code == 422
+    assert "exactly one sign transition" in response.json()["detail"]
