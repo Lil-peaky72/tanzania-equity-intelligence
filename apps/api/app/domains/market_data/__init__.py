@@ -15,3 +15,7 @@ __all__ = [
     "validate_bar_for_analytics",
     "validate_source_for_analytics",
 ]
+
+from .fx_translation import FXQuote, FXTranslationResult, translate_currency
+
+__all__ += ["FXQuote", "FXTranslationResult", "translate_currency"]
