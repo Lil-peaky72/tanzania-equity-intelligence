@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, HttpUrl
 
 from app.application.issuer_reports.context import (
     ActorContext, AuthorizationError, ConflictError, InvalidInputError,
-    NotFoundError, WorkflowError,
+    NotFoundError, Role, WorkflowError,
 )
 from app.application.issuer_reports.models import (
     CandidateInput, RecordExtractionRunCommand, RegisterEvidenceCommand,
