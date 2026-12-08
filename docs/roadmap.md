@@ -65,7 +65,11 @@ See the [completion register](status/completion-register.md) for the verified im
 ## Phase 6 — Academic research
 - Reproducible datasets and transformations
 - Descriptive statistics, regression, and hypothesis testing
-- Exportable research outputs and methodology notes
+- [x] Immutable calculation-run snapshots with inputs, assumptions, outputs, method/engine versions, source references, and SHA-256 fingerprints (Supabase schema applied; application integration in PR #138)
+- [ ] Deterministic replay against retained calculation-method versions and source-data snapshots
+- [ ] Exportable research outputs and methodology/provenance notes
+- [ ] Project search, sorting, comparisons, and revision-diff views
+- [ ] End-to-end tests for authentication, owner isolation, save/load, immutable run history, and replay using isolated test infrastructure
 
 ## Phase 7 — Reliability and public release
 - Security and access-control testing
