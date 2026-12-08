@@ -2,24 +2,28 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Callable
 from urllib.parse import quote
 
 import httpx
 
 
 class SupabasePrivateEvidenceStore:
-    def __init__(self) -> None:
+    def __init__(self, malware_scan: Callable[[bytes], bool] | None = None) -> None:
         self.base_url=os.getenv("SUPABASE_URL","").rstrip("/")
         self.service_key=os.getenv("SUPABASE_SERVICE_ROLE_KEY","")
         self.bucket=os.getenv("TEI_EVIDENCE_BUCKET","tei-evidence-private")
+        self._malware_scan=malware_scan
         if not self.base_url or not self.service_key:
             raise RuntimeError("Supabase Storage credentials are required.")
         if not self.bucket or "/" in self.bucket:
             raise RuntimeError("TEI_EVIDENCE_BUCKET must be a bucket name.")
 
     def put(self,key:str,content:bytes)->None:
-        if os.getenv("TEI_EVIDENCE_UPLOADS_ENABLED","").lower()!="true":
-            raise RuntimeError("Evidence uploads are disabled until private-bucket and malware-scanning controls are approved.")
+        if self._malware_scan is None:
+            raise RuntimeError("Evidence uploads are disabled until a malware scanner is configured.")
+        if not self._malware_scan(content):
+            raise RuntimeError("Evidence upload rejected by malware scanning.")
         self._request("POST",key,content)
 
     def delete(self,key:str)->None:
