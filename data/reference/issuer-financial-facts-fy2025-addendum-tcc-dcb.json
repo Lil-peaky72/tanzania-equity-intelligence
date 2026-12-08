@@ -1,0 +1,202 @@
+{
+  "dataset_id": "tei-issuer-financial-facts-fy2025-addendum-tcc-dcb",
+  "dataset_version": "0.1.0",
+  "status": "research_capture_not_approved_for_publication",
+  "captured_on": "2026-12-08",
+  "reporting_period": "FY2025",
+  "currency": "TZS",
+  "purpose": "Additional FY2025 issuer financial facts for TCC Plc and DCB Commercial Bank Plc, transcribed from issuer-published audited financial statements.",
+  "limitations": [
+    "Selected facts only; not complete financial statement datasets.",
+    "TCC values are from the company financial statements; DCB values are from the Bank financial statements. Do not relabel these as consolidated group figures.",
+    "TCC statements are rounded to TZS million. DCB audited statements are reported in TZS thousands; values here are converted to TZS million by dividing by 1,000.",
+    "Negative DCB loss values are retained as negative numbers and must not be converted to missing values or absolute values.",
+    "Source approval/signing dates are not evidence of public availability timestamps. These observations are not approved for historical point-in-time factor scoring.",
+    "Independent maker-checker verification and TEI source approval remain outstanding.",
+    "No DSE prices, volume, turnover, index, market capitalisation or valuation multiples are included."
+  ],
+  "issuers": [
+    {
+      "issuer_code": "TCC",
+      "issuer_name": "Tanzania Cigarette Public Limited Company",
+      "sector": "Consumer Goods",
+      "source": {
+        "title": "TCC Plc Integrated Report 2025 — Annual Report and Audited Financial Statements",
+        "publisher": "Tanzania Cigarette Public Limited Company",
+        "url": "https://dse.co.tz/storage/securities/TCC/financial_statement/Annual/xxfd56DjlpDQsZcZzV41WACrQUTT1Q2cSkwkEQmb.pdf",
+        "reporting_period": "year ended 2025-12-31",
+        "scope": "Company",
+        "source_type": "issuer_published_audited_annual_financial_statements",
+        "locators": "Audited statement of profit or loss and statement of financial position, printed pages 142-145; EPS note 14, printed page 167"
+      },
+      "facts": [
+        {
+          "metric": "revenue",
+          "value": "507281",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_rounded_to_nearest_million",
+          "comparison_period": "FY2024",
+          "comparison_value": "454629",
+          "source_locator": "Audited statement of profit or loss, printed pages 142-143"
+        },
+        {
+          "metric": "gross_profit",
+          "value": "314146",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_rounded_to_nearest_million",
+          "comparison_period": "FY2024",
+          "comparison_value": "280085",
+          "source_locator": "Audited statement of profit or loss, printed pages 142-143"
+        },
+        {
+          "metric": "profit_before_tax",
+          "value": "195688",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_rounded_to_nearest_million",
+          "comparison_period": "FY2024",
+          "comparison_value": "168412",
+          "source_locator": "Audited statement of profit or loss, printed pages 142-143"
+        },
+        {
+          "metric": "profit_for_year",
+          "value": "135381",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_rounded_to_nearest_million",
+          "comparison_period": "FY2024",
+          "comparison_value": "115273",
+          "source_locator": "Audited statement of profit or loss, printed pages 142-143"
+        },
+        {
+          "metric": "total_assets",
+          "value": "396483",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_rounded_to_nearest_million",
+          "comparison_period": "FY2024",
+          "comparison_value": "374670",
+          "source_locator": "Audited statement of financial position, printed pages 142-143"
+        },
+        {
+          "metric": "earnings_per_share",
+          "value": "1354",
+          "unit": "TZS per share",
+          "scope": "company",
+          "precision": "audited_basic_and_diluted",
+          "comparison_period": "FY2024",
+          "comparison_value": "1153",
+          "source_locator": "Audited statement of profit or loss and Note 14, printed pages 145 and 167"
+        },
+        {
+          "metric": "return_on_equity",
+          "value": "55",
+          "unit": "percent",
+          "scope": "company",
+          "precision": "issuer_kpi_rounded_as_reported",
+          "comparison_period": "FY2024",
+          "comparison_value": "60",
+          "source_locator": "Key performance indicators, printed page 119"
+        }
+      ]
+    },
+    {
+      "issuer_code": "DCB",
+      "issuer_name": "DCB Commercial Bank Plc",
+      "sector": "Banks, Finance & Investments",
+      "source": {
+        "title": "DCB Commercial Bank Plc Annual Report and Financial Statements 2025",
+        "publisher": "DCB Commercial Bank Plc",
+        "url": "https://www.dcb.co.tz/storage/files/MpCq5ELdTzj8xMpFnhtsUN257lv3rInYgccNH5WH.pdf",
+        "reporting_period": "year ended 2025-12-31",
+        "scope": "Bank",
+        "source_type": "issuer_published_audited_annual_financial_statements",
+        "locators": "Independent auditor's report dated 31 March 2026; statement of profit or loss, printed page 127; statement of financial position, printed page 128; performance indicators, printed page 30 and report page 68"
+      },
+      "facts": [
+        {
+          "metric": "total_operating_income",
+          "value": "19350.139",
+          "unit": "TZS million",
+          "scope": "bank",
+          "precision": "audited_statement_TZS_thousands_converted_to_millions",
+          "comparison_period": "FY2024",
+          "comparison_value": "17157.528",
+          "source_locator": "Statement of profit or loss, printed page 127"
+        },
+        {
+          "metric": "net_interest_income",
+          "value": "15344.481",
+          "unit": "TZS million",
+          "scope": "bank",
+          "precision": "audited_statement_TZS_thousands_converted_to_millions",
+          "comparison_period": "FY2024",
+          "comparison_value": "13043.647",
+          "source_locator": "Statement of profit or loss, printed page 127"
+        },
+        {
+          "metric": "profit_before_tax",
+          "value": "-346.670",
+          "unit": "TZS million",
+          "scope": "bank",
+          "precision": "audited_statement_TZS_thousands_converted_to_millions",
+          "comparison_period": "FY2024",
+          "comparison_value": "-1715.308",
+          "source_locator": "Statement of profit or loss, printed page 127"
+        },
+        {
+          "metric": "profit_for_year",
+          "value": "-634.675",
+          "unit": "TZS million",
+          "scope": "bank",
+          "precision": "audited_statement_TZS_thousands_converted_to_millions",
+          "comparison_period": "FY2024",
+          "comparison_value": "-969.043",
+          "source_locator": "Statement of profit or loss, printed page 127"
+        },
+        {
+          "metric": "total_assets",
+          "value": "260844.199",
+          "unit": "TZS million",
+          "scope": "bank",
+          "precision": "audited_statement_TZS_thousands_converted_to_millions",
+          "comparison_period": "FY2024",
+          "comparison_value": "259136.309",
+          "source_locator": "Statement of financial position, printed page 128"
+        },
+        {
+          "metric": "customer_deposits",
+          "value": "150526.851",
+          "unit": "TZS million",
+          "scope": "bank",
+          "precision": "audited_statement_TZS_thousands_converted_to_millions",
+          "comparison_period": "FY2024",
+          "comparison_value": "152039.156",
+          "source_locator": "Statement of financial position, printed page 128"
+        },
+        {
+          "metric": "net_loans_and_advances",
+          "value": "133317.973",
+          "unit": "TZS million",
+          "scope": "bank",
+          "precision": "audited_statement_TZS_thousands_converted_to_millions",
+          "comparison_period": "FY2024",
+          "comparison_value": "132406.004",
+          "source_locator": "Statement of financial position, printed page 128"
+        },
+        {
+          "metric": "earnings_per_share",
+          "value": "-3.31",
+          "unit": "TZS per share",
+          "scope": "bank",
+          "precision": "audited_basic_and_diluted",
+          "comparison_period": "FY2024",
+          "comparison_value": "-5.95",
+          "source_locator": "Statement of profit or loss, printed page 127; performance indicators, printed page 68"
+        }
+      ]
+    }
+  ]
+}
