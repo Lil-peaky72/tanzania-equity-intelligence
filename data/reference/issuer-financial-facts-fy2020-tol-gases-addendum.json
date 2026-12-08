@@ -1,0 +1,77 @@
+{
+  "dataset_id": "tei-issuer-financial-facts-fy2020-tol-gases-addendum",
+  "dataset_version": "0.1.0",
+  "status": "research_capture_not_approved_for_publication",
+  "captured_on": "2026-12-08",
+  "reporting_period": "FY2020",
+  "currency": "TZS",
+  "purpose": "Selected audited FY2020 financial facts for TOL Gases PLC, added to extend TEI historical issuer coverage.",
+  "limitations": [
+    "Selected annual facts only; this is not a complete financial-statement dataset.",
+    "TOL Gases reports as a single company; observations are Company scope, not consolidated Group scope.",
+    "Amounts originally reported in TZS thousands are converted to TZS million by dividing by 1,000; EPS remains TZS per share.",
+    "FY2021 is taken from the FY2022 audited comparative. FY2024 is taken from the FY2025 audited comparative. These later comparative presentations are retained as source-reported and should not be blended with earlier published versions without restatement review.",
+    "FY2020 EPS is intentionally omitted because the report's displayed EPS unit/decimal presentation conflicts with the per-share figure in the chairman's statement; no normalization is inferred.",
+    "Report approval dates do not establish public-availability timestamps. These observations are not approved for point-in-time factor scoring.",
+    "Independent maker-checker verification and governance approval remain outstanding.",
+    "No DSE prices, volumes, turnover, indices, market capitalisation or valuation multiples are included."
+  ],
+  "issuers": [
+    {
+      "issuer_code": "TOL",
+      "issuer_name": "TOL Gases PLC",
+      "sector": "Commercial Services",
+      "source": {
+        "title": "TOL Gases Limited Annual Report and Audited Financial Statements 2020",
+        "publisher": "TOL Gases Limited",
+        "url": "https://www.tolgases.com/msds/tz-tol-2020-ar-00.pdf",
+        "reporting_period": "year ended 2020-12-31",
+        "scope": "Company",
+        "source_type": "issuer_published_audited_annual_financial_statements",
+        "locators": "Statement of profit or loss, printed page 18; figures originally in TZS thousands"
+      },
+      "facts": [
+        {
+          "metric": "revenue",
+          "value": "19816.325",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_TZS_thousands_converted_to_TZS_millions",
+          "source_locator": "Revenue, printed page 18"
+        },
+        {
+          "metric": "gross_profit",
+          "value": "8443.329",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_TZS_thousands_converted_to_TZS_millions",
+          "source_locator": "Gross profit, printed page 18"
+        },
+        {
+          "metric": "operating_profit",
+          "value": "4753.971",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_TZS_thousands_converted_to_TZS_millions",
+          "source_locator": "Operating profit, printed page 18"
+        },
+        {
+          "metric": "profit_before_tax",
+          "value": "3837.939",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_TZS_thousands_converted_to_TZS_millions",
+          "source_locator": "Profit before tax, printed page 18"
+        },
+        {
+          "metric": "profit_for_year",
+          "value": "2344.131",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_TZS_thousands_converted_to_TZS_millions",
+          "source_locator": "Profit for the year, printed page 18"
+        }
+      ]
+    }
+  ]
+}
