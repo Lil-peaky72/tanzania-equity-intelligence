@@ -134,14 +134,33 @@ def _serialize(value: Any) -> Any:
     return value
 
 
+def _validation_report(name: str, result: Any) -> Any | None:
+    """Return a read-only model validation report for supported calculations."""
+    validators = {
+        "capm": validate_capm_result,
+        "wacc": validate_wacc_result,
+        "dcf": validate_dcf_result,
+        "portfolio_risk": validate_portfolio_risk_result,
+        "bond_price": validate_bond_price_result,
+        "yield_to_maturity": validate_ytm_result,
+        "bond_risk_measures": validate_bond_risk_measures_result,
+        "credit_spread_risk": validate_credit_spread_risk_result,
+        "benchmark_performance": validate_benchmark_performance_result,
+    }
+    validator = validators.get(name)
+    return validator(result) if validator is not None else None
+
+
 def _response(name: str, result: Any) -> JSONResponse:
-    return JSONResponse(
-        content={
-            "calculation": name,
-            "methodology_version": getattr(result, "method_version", "1.0.0"),
-            "result": _serialize(result),
-        }
-    )
+    content = {
+        "calculation": name,
+        "methodology_version": getattr(result, "method_version", "1.0.0"),
+        "result": _serialize(result),
+    }
+    report = _validation_report(name, result)
+    if report is not None:
+        content["validation_report"] = _serialize(report)
+    return JSONResponse(content=content)
 
 
 def _calculate(name: str, operation: Any) -> JSONResponse:
@@ -243,3 +262,17 @@ def bond_risk_measures(payload: BondRiskRequest) -> JSONResponse:
 @router.post("/portfolio/stress")
 def portfolio_stress(payload: PortfolioStressRequest) -> JSONResponse:
     return _calculate("portfolio_stress", lambda: calculate_portfolio_stress(**payload.model_dump()))
+from app.domains.quantitative_finance.model_validation import (
+    validate_benchmark_performance_result,
+    validate_capm_result,
+    validate_dcf_result,
+    validate_wacc_result,
+)
+from app.domains.quantitative_finance.model_validation_integrations import (
+    validate_bond_price_result,
+    validate_bond_risk_measures_result,
+    validate_credit_spread_risk_result,
+    validate_portfolio_risk_result,
+    validate_ytm_result,
+)
+
