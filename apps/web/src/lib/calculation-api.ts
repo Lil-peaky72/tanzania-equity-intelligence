@@ -21,6 +21,7 @@ export type CalculationPath =
   | "equity/trading-multiples"
   | "equity/peer-multiple"
   | "equity/implied-share-price"
+  | "equity/liquidity"
   | "fx/translate"
   | "financial-statements/analyze"
   | "financial-statements/compare"
@@ -169,4 +170,42 @@ export async function postReproducibleDcf<TResult = unknown>(
     throw new Error("Calculation service returned invalid DCF provenance.");
   }
   return { ...envelope, provenance } as ReproducibleDcfEnvelope<TResult>;
+}
+
+
+
+export interface EquityLiquidityObservation {
+  session_date: string;
+  simple_return: string;
+  traded_value: string;
+  traded_volume: string;
+}
+
+export interface EquityLiquidityRequest {
+  observations: EquityLiquidityObservation[];
+  shares_outstanding?: string;
+}
+
+export interface EquityLiquidityResult {
+  observation_count: number;
+  trading_day_count: number;
+  zero_trading_day_count: number;
+  zero_trading_day_ratio: string;
+  total_traded_value: string;
+  average_traded_value_per_session: string;
+  median_traded_value_on_trading_days: string;
+  average_amihud_illiquidity_per_tzs_million: string | null;
+  average_daily_turnover: string | null;
+  shares_outstanding: string | null;
+  method_version: string;
+}
+
+/** Calculate liquidity diagnostics from caller-supplied, session-aligned observations. */
+export function postEquityLiquidity(
+  input: EquityLiquidityRequest,
+): Promise<CalculationEnvelope<EquityLiquidityResult>> {
+  return postCalculation<EquityLiquidityRequest, EquityLiquidityResult>(
+    "equity/liquidity",
+    input,
+  );
 }
