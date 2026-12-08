@@ -182,3 +182,30 @@ def test_batch_rejects_naive_fetch_timestamp():
             request_reference="fixture",
             records=(),
         )
+
+
+
+def test_provider_cannot_return_duplicate_daily_bars_for_same_trade_date():
+    source = make_source()
+    duplicate = make_bar(source, close_price=Decimal("106"))
+    provider = FakeProvider([make_bar(source), duplicate])
+    registry = MarketDataProviderRegistry()
+    registry.register(provider)
+
+    with pytest.raises(ValueError, match="duplicate daily bars"):
+        fetch_authorized_daily_bars(
+            registry, make_query(), source, use_case="academic_research"
+        )
+
+
+def test_provider_cannot_return_bar_linked_to_another_registered_source():
+    source = make_source()
+    other_source = make_source(source_code="OTHER_SOURCE")
+    provider = FakeProvider([make_bar(other_source)])
+    registry = MarketDataProviderRegistry()
+    registry.register(provider)
+
+    with pytest.raises(ValueError, match="different source"):
+        fetch_authorized_daily_bars(
+            registry, make_query(), source, use_case="academic_research"
+        )
