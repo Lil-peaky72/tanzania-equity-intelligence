@@ -275,11 +275,11 @@ export function LiveIssuerReportWorkspace() {
     if(!evidenceId){setError("Upload and select the original PDF evidence record first.");return;}
     const evidence=workspace.evidence.find(item=>item.id===evidenceId);
     if(!evidence){setError("The selected PDF evidence does not belong to this report.");return;}
-    const digest=await crypto.subtle.digest("SHA-256",await file.arrayBuffer());
-    const fileSha256=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,"0")).join("");
-    if(fileSha256.toLowerCase()!==evidence.sha256.toLowerCase()){setError("The selected PDF does not match the registered evidence file hash. Choose the exact original file that was uploaded.");return;}
     setBusy(true);setError("");setNotice("");
     try{
+      const digest=await crypto.subtle.digest("SHA-256",await file.arrayBuffer());
+      const fileSha256=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,"0")).join("");
+      if(fileSha256.toLowerCase()!==evidence.sha256.toLowerCase())throw new Error("The selected PDF does not match the registered evidence file hash. Choose the exact original file that was uploaded.");
       const parsed=await extractPdfFinancialRows(file);
       if(!parsed.candidates.length)throw new Error(parsed.reason);
       const now=new Date().toISOString();
