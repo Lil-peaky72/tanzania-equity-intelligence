@@ -20,6 +20,7 @@ from .valuation_analysis import (
     calculate_gordon_growth_ddm_sensitivity,
     calculate_multistage_ddm_sensitivity,
 )
+from .beta_estimation import BetaEstimationResult, estimate_thin_trading_beta
 from .cost_of_capital import (
     CAPMResult,
     WACCResult,
@@ -42,6 +43,8 @@ from .portfolio_analytics import (
 )
 
 __all__ = [
+    "BetaEstimationResult",
+    "estimate_thin_trading_beta",
     "CAPMResult",
     "WACCResult",
     "calculate_capm",
