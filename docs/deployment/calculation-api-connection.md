@@ -50,3 +50,10 @@ A successful calculation response does not imply that its inputs or result have 
 The web deployment must also set the server-side `TEI_API_SHARED_SECRET` to the same independently generated value configured on the FastAPI service. The existing portfolio proxy forwards it as `X-TEI-API-Key`. If either side is not configured, live calculation requests fail closed; no fallback demo result is returned by the proxy.
 
 See [calculation API service authentication](../security/calculation-api-service-authentication.md). Do not use a `NEXT_PUBLIC_*` variable or expose the secret to browser code. This is not a replacement for per-user authentication or authorization.
+
+
+## Shared web integration
+
+The web app now has an allowlisted same-origin proxy at `POST /api/calculations/{path}` for all documented calculation routes. It forwards JSON to the fixed FastAPI route namespace, requires the server-side service credential, enforces a 1 MB request-body limit, requires HTTPS outside local development, applies a 20-second upstream timeout, and returns structured upstream errors. Unknown calculation paths are rejected rather than forwarded.
+
+Use `apps/web/src/lib/calculation-api.ts` and its `postCalculation` helper from client/server features. The browser calls only the same-origin Next.js route; it never receives `TEI_API_BASE_URL` or `TEI_API_SHARED_SECRET`. Use decimal strings for financial inputs and preserve the returned `methodology_version` alongside results. This proxy does not authenticate end users or persist projects.
