@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict
 
 from app.api.calculations import router as calculations_router
 from app.api.extended_calculations import router as extended_calculations_router
+from app.api.issuer_reports import router as issuer_reports_router
 
 
 class HealthResponse(BaseModel):
@@ -30,6 +31,7 @@ app = FastAPI(
 
 app.include_router(calculations_router)
 app.include_router(extended_calculations_router)
+app.include_router(issuer_reports_router)
 
 
 @app.middleware("http")
