@@ -70,3 +70,47 @@ describe("reproducible DCF client", () => {
     );
   });
 });
+
+
+
+describe("portfolio XIRR client", () => {
+  it("sends dated investor cash flows through the same-origin calculation route", async () => {
+    const input = {
+      cash_flows: [
+        { flow_date: "2025-01-01", amount: "-100" },
+        { flow_date: "2026-01-01", amount: "110" },
+      ],
+    };
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          calculation: "portfolio_money_weighted_return",
+          methodology_version: "1.0.0",
+          result: {
+            annualized_xirr: "0.1",
+            since_inception_return: "0.1",
+            elapsed_days: 365,
+            cash_flow_count: 2,
+            day_count_basis: 365,
+            method_version: "1.0.0",
+          },
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const response = await postPortfolioXirr(input);
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/calculations/portfolio/xirr",
+      expect.objectContaining({
+        method: "POST",
+        cache: "no-store",
+        body: JSON.stringify(input),
+      }),
+    );
+    expect(response.result.annualized_xirr).toBe("0.1");
+    expect(response.result.elapsed_days).toBe(365);
+  });
+});
