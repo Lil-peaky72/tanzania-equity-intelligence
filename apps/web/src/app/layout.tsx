@@ -4,6 +4,7 @@ import "./globals.css";
 import "../features/issuer-reports/issuer-reports.css";
 import "../features/portfolio-risk/portfolio-risk.css";
 import "../features/thesis-ledger/thesis-ledger.css";
+import "../features/market-intelligence/market-intelligence.css";
 
 export const metadata: Metadata = {
   title: {
