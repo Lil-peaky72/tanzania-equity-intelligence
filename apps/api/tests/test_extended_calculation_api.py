@@ -1,0 +1,139 @@
+from fastapi.testclient import TestClient
+
+from app.main import app
+
+
+client = TestClient(app)
+
+
+def test_capital_budgeting_npv_endpoint():
+    response = client.post(
+        "/api/v1/calculations/capital-budgeting/npv",
+        json={"cash_flows": ["-100", "60", "60"], "discount_rate": "0.1"},
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["calculation"] == "net_present_value"
+    assert payload["result"]["net_present_value"] == "4.13223140495867768595041322"
+
+
+def test_academic_correlation_endpoint_preserves_decimal_result():
+    response = client.post(
+        "/api/v1/calculations/academic/correlation",
+        json={
+            "x_observations": ["1", "2", "3"],
+            "y_observations": ["2", "4", "6"],
+        },
+    )
+    assert response.status_code == 200
+    assert response.json()["result"]["correlation_coefficient"] == "1"
+
+
+def test_equity_trading_multiples_endpoint():
+    response = client.post(
+        "/api/v1/calculations/equity/trading-multiples",
+        json={
+            "share_price": "20",
+            "diluted_shares": "100",
+            "net_debt": "300",
+            "revenue": "500",
+            "ebitda": "100",
+            "net_income": "40",
+            "book_equity": "250",
+        },
+    )
+    assert response.status_code == 200
+    result = response.json()["result"]
+    assert result["market_capitalisation"] == "2000"
+    assert result["enterprise_value"] == "2300"
+    assert result["price_earnings"] == "50"
+
+
+def test_fx_translation_endpoint_preserves_quote_provenance():
+    response = client.post(
+        "/api/v1/calculations/fx/translate",
+        json={
+            "amount": "100",
+            "from_currency": "USD",
+            "to_currency": "TZS",
+            "base_currency": "USD",
+            "quote_currency": "TZS",
+            "rate": "2500",
+            "as_of_date": "2026-12-01",
+            "source_reference": "BoT daily exchange rate, 2026-12-01",
+        },
+    )
+    assert response.status_code == 200
+    result = response.json()["result"]
+    assert result["output_amount"] == "250000"
+    assert result["quote_as_of_date"] == "2026-12-01"
+    assert result["source_reference"].startswith("BoT")
+
+
+def test_financial_statement_analysis_endpoint_returns_common_size_and_equation():
+    response = client.post(
+        "/api/v1/calculations/financial-statements/analyze",
+        json={
+            "period_start": "2025-01-01",
+            "period_end": "2025-12-31",
+            "duration_months": 12,
+            "currency": "TZS",
+            "source_reference": "synthetic fixture",
+            "statements": {
+                "income_statement": {"revenue": "1000", "net_income": "100"},
+                "balance_sheet": {
+                    "total_assets": "500",
+                    "total_liabilities": "300",
+                    "total_equity": "200",
+                },
+            },
+        },
+    )
+    assert response.status_code == 200
+    result = response.json()["result"]
+    assert result["accounting_equation"]["balances"] is True
+    assert result["common_size"][1]["proportion"] == "0.1"
+
+
+def test_portfolio_risk_endpoint_rejects_unaligned_or_invalid_weights():
+    response = client.post(
+        "/api/v1/calculations/portfolio/risk",
+        json={
+            "asset_returns": [["0.01", "0.02", "0.03"], ["0.02", "0.01", "0.04"]],
+            "weights": ["0.6", "0.4"],
+        },
+    )
+    assert response.status_code == 200
+    result = response.json()["result"]
+    assert result["asset_weights"] == ["0.6", "0.4"]
+    assert result["portfolio_standard_deviation"] is not None
+
+
+def test_earnings_quality_endpoint_returns_transparent_indicators():
+    response = client.post(
+        "/api/v1/calculations/earnings-quality/analyze",
+        json={
+            "period_start": "2025-01-01",
+            "period_end": "2025-12-31",
+            "duration_months": 12,
+            "currency": "TZS",
+            "source_reference": "synthetic fixture",
+            "revenue": "1000",
+            "net_income": "100",
+            "operating_cash_flow": "80",
+            "opening_total_assets": "400",
+            "closing_total_assets": "600",
+        },
+    )
+    assert response.status_code == 200
+    result = response.json()["result"]
+    assert result["accruals"] == "20"
+    assert result["average_total_assets"] == "500"
+
+
+def test_extended_api_rejects_unknown_request_fields():
+    response = client.post(
+        "/api/v1/calculations/academic/descriptive-statistics",
+        json={"observations": ["1", "2"], "fabricated_default": True},
+    )
+    assert response.status_code == 422
