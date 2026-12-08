@@ -10,8 +10,10 @@ This separate FY2024 file fills the TCC and DCB issuer-year gap in the historica
 | Metric | FY2024 | Unit |
 |---|---:|---|
 | Revenue | 454,629 | TZS million |
+| Gross profit | 280,085 | TZS million |
 | Profit before tax | 168,412 | TZS million |
 | Profit for the year | 115,273 | TZS million |
+| Total assets | 374,670 | TZS million |
 | Earnings per share | 1,153 | TZS/share |
 
 Source: [TCC Plc Integrated Report 2025](https://dse.co.tz/storage/securities/TCC/financial_statement/Annual/xxfd56DjlpDQsZcZzV41WACrQUTT1Q2cSkwkEQmb.pdf), audited FY2024 comparative column in the statement of profit or loss and EPS note.
