@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import "./globals.css";
 import "../features/issuer-reports/issuer-reports.css";
+import "../features/fixed-income/fixed-income.css";
 import "../features/portfolio-risk/portfolio-risk.css";
 import "../features/thesis-ledger/thesis-ledger.css";
 
