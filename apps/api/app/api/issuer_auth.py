@@ -1,0 +1,67 @@
+"""Supabase-authenticated actor dependency for issuer workflow routes.
+
+The caller's JWT is verified by Supabase Auth. Roles are loaded from the
+server-controlled role-assignment table; JWT user metadata is never trusted.
+Only global grants are currently projected into the existing application
+ActorContext. Issuer-scoped authorization is deliberately fail-closed until
+the service layer accepts an issuer scope on every command.
+"""
+from __future__ import annotations
+
+import os
+from uuid import UUID
+
+import httpx
+from fastapi import Depends, HTTPException, Request
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+
+from app.application.issuer_reports.context import ActorContext, Role
+
+_bearer = HTTPBearer(auto_error=False)
+
+
+async def authenticated_issuer_actor(
+    request: Request,
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
+) -> ActorContext:
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        raise HTTPException(status_code=401, detail="A valid bearer token is required.")
+    base_url = os.getenv("SUPABASE_URL", "").rstrip("/")
+    anon_key = os.getenv("SUPABASE_ANON_KEY", "")
+    service_key = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
+    if not base_url or not anon_key or not service_key:
+        raise HTTPException(status_code=503, detail="Issuer workflow authentication is not configured.")
+    headers = {"apikey": anon_key, "Authorization": f"Bearer {credentials.credentials}"}
+    try:
+        async with httpx.AsyncClient(timeout=8.0) as client:
+            user_response = await client.get(f"{base_url}/auth/v1/user", headers=headers)
+            if user_response.status_code != 200:
+                raise HTTPException(status_code=401, detail="Bearer token is invalid or expired.")
+            user = user_response.json()
+            actor_id = str(UUID(user["id"]))
+            role_response = await client.get(
+                f"{base_url}/rest/v1/tei_role_assignments",
+                params={
+                    "select": "role,issuer_code",
+                    "user_id": f"eq.{actor_id}",
+                    "revoked_at": "is.null",
+                    "issuer_code": "is.null",
+                },
+                headers={
+                    "apikey": service_key,
+                    "Authorization": f"Bearer {service_key}",
+                },
+            )
+            if role_response.status_code != 200:
+                raise HTTPException(status_code=503, detail="Could not resolve issuer workflow roles.")
+            roles = frozenset(Role(row["role"]) for row in role_response.json())
+    except HTTPException:
+        raise
+    except (httpx.HTTPError, KeyError, ValueError, TypeError):
+        raise HTTPException(status_code=503, detail="Issuer workflow identity service is unavailable.") from None
+    if not roles:
+        raise HTTPException(status_code=403, detail="No global issuer workflow role is assigned.")
+    correlation_id = request.headers.get("x-correlation-id", "").strip()
+    if not correlation_id or len(correlation_id) > 120:
+        correlation_id = f"req-{actor_id}"
+    return ActorContext(actor_id=actor_id, roles=roles, correlation_id=correlation_id)

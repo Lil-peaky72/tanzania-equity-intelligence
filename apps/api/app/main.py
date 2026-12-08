@@ -9,6 +9,10 @@ from pydantic import BaseModel, ConfigDict
 
 from app.api.calculations import router as calculations_router
 from app.api.extended_calculations import router as extended_calculations_router
+from app.api.issuer_reports import router as issuer_reports_router
+from app.application.issuer_reports.postgres import PostgresWorkflowStore
+from app.application.issuer_reports.services import IssuerReportService
+from app.application.issuer_reports.supabase_storage import SupabasePrivateEvidenceStore
 
 
 class HealthResponse(BaseModel):
@@ -30,6 +34,16 @@ app = FastAPI(
 
 app.include_router(calculations_router)
 app.include_router(extended_calculations_router)
+app.include_router(issuer_reports_router)
+
+# Durable adapters are enabled only when explicit server-side configuration exists.
+# No in-memory fallback is permitted for the HTTP workflow.
+if os.getenv("TEI_DATABASE_URL") and os.getenv("SUPABASE_URL") and os.getenv("SUPABASE_SERVICE_ROLE_KEY"):
+    app.state.issuer_report_service = IssuerReportService(
+        PostgresWorkflowStore(), SupabasePrivateEvidenceStore()
+    )
+else:
+    app.state.issuer_report_service = None
 
 
 @app.middleware("http")

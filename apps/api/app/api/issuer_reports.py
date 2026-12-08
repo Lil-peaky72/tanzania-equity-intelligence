@@ -1,0 +1,119 @@
+"""Authenticated issuer-report workflow HTTP endpoints.
+
+The router never constructs an in-memory store. Production wiring must provide
+a durable service adapter; absent configuration fails closed with HTTP 503.
+"""
+from __future__ import annotations
+
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.application.issuer_reports.context import (
+    ActorContext, AuthorizationError, ConflictError, InvalidInputError,
+    NotFoundError, WorkflowError,
+)
+from app.application.issuer_reports.models import (
+    CandidateInput, RecordExtractionRunCommand, RegisterEvidenceCommand,
+    RegisterReportCommand,
+)
+from app.application.issuer_reports.services import IssuerReportService
+
+from .issuer_auth import authenticated_issuer_actor
+
+router = APIRouter(prefix="/api/v1/issuer-reports", tags=["issuer reports"])
+
+
+class CandidateBatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    candidates: list[CandidateInput] = Field(min_length=1, max_length=500)
+
+
+def get_workflow_service(request: Request) -> IssuerReportService:
+    service = getattr(request.app.state, "issuer_report_service", None)
+    if service is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Durable issuer workflow storage is not configured.",
+        )
+    return service
+
+
+def _raise_http(exc: WorkflowError) -> None:
+    if isinstance(exc, AuthorizationError):
+        code = 403
+    elif isinstance(exc, NotFoundError):
+        code = 404
+    elif isinstance(exc, ConflictError):
+        code = 409
+    elif isinstance(exc, InvalidInputError):
+        code = 422
+    else:
+        code = 400
+    raise HTTPException(status_code=code, detail={"code": exc.code, "message": exc.message})
+
+
+@router.post("", status_code=201)
+def register_report(
+    command: RegisterReportCommand,
+    actor: ActorContext = Depends(authenticated_issuer_actor),
+    service: IssuerReportService = Depends(get_workflow_service),
+):
+    try:
+        return service.register_report(actor, command)
+    except WorkflowError as exc:
+        _raise_http(exc)
+
+
+@router.get("/{report_id}")
+def get_workspace(
+    report_id: UUID,
+    actor: ActorContext = Depends(authenticated_issuer_actor),
+    service: IssuerReportService = Depends(get_workflow_service),
+):
+    try:
+        return service.get_workspace(actor, report_id)
+    except WorkflowError as exc:
+        _raise_http(exc)
+
+
+@router.post("/{report_id}/evidence", status_code=201)
+def register_evidence(
+    report_id: UUID,
+    command: RegisterEvidenceCommand,
+    actor: ActorContext = Depends(authenticated_issuer_actor),
+    service: IssuerReportService = Depends(get_workflow_service),
+):
+    try:
+        return service.register_evidence(actor, report_id, command)
+    except WorkflowError as exc:
+        _raise_http(exc)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from None
+
+
+@router.post("/{report_id}/extraction-runs", status_code=201)
+def record_extraction_run(
+    report_id: UUID,
+    command: RecordExtractionRunCommand,
+    actor: ActorContext = Depends(authenticated_issuer_actor),
+    service: IssuerReportService = Depends(get_workflow_service),
+):
+    try:
+        return service.record_extraction_run(actor, report_id, command)
+    except WorkflowError as exc:
+        _raise_http(exc)
+
+
+@router.post("/extraction-runs/{run_id}/candidates", status_code=201)
+def record_candidates(
+    run_id: UUID,
+    batch: CandidateBatch,
+    actor: ActorContext = Depends(authenticated_issuer_actor),
+    service: IssuerReportService = Depends(get_workflow_service),
+):
+    try:
+        return service.record_candidates(actor, run_id, batch.candidates)
+    except WorkflowError as exc:
+        _raise_http(exc)
