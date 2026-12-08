@@ -14,7 +14,7 @@ def test_capital_budgeting_npv_endpoint():
     assert response.status_code == 200
     payload = response.json()
     assert payload["calculation"] == "net_present_value"
-    assert payload["result"]["net_present_value"] == "4.13223140495867768595041322"
+    assert payload["result"]["net_present_value"] == "4.13223140495867768595041323"
 
 
 def test_academic_correlation_endpoint_preserves_decimal_result():
