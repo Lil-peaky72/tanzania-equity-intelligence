@@ -63,7 +63,7 @@ function mapPdfFinancialLine(line:string,locator:string):PdfFinancialCandidate|n
  let match:[string,string]|undefined;
  for(const [code,names] of CONCEPT_ALIASES)for(const label of names){
   const escaped=label.replace(/[.*+?^${}()|[\]\\]/g,"\\$&").replace(/\s+/g,"\\s+");
-  if(new RegExp("(^|\\\\b)"+escaped+"($|\\\\b)","i").test(normalized)&&(!match||label.length>match[0].length))match=[label,code];
+  if(new RegExp("(^|\\b)"+escaped+"($|\\b)","i").test(normalized)&&(!match||label.length>match[0].length))match=[label,code];
  }
  if(!match)return null;
  const labelAt=normalized.indexOf(match[0]);
@@ -98,7 +98,7 @@ async function extractPdfFinancialRows(file:File,runOcr:boolean):Promise<{candid
    }
    if(runOcr&&pageFound===0&&ocrWorker){
     const viewport=page.getViewport({scale:1.65});
-    const canvas=document.createElement("canvas");canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+    const canvas=globalThis.document.createElement("canvas");canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
     const context=canvas.getContext("2d");if(!context)throw new Error("This browser could not create a PDF rendering surface for OCR.");
     await page.render({canvasContext:context,canvas,viewport}).promise;
     const result=await ocrWorker.recognize(canvas);
