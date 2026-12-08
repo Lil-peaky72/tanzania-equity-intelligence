@@ -6,6 +6,7 @@ import { ArrowLeft, Calculator, Download, Info, RotateCcw } from "lucide-react";
 import "./financial-metrics.css";
 
 type Frequency = "daily" | "weekly" | "monthly";
+type ValidationCheck = { label: string; status: "passed" | "warning" | "failed"; detail: string };
 type Metrics = {
   observations: number; periodsPerYear: number; assetMean: number; benchmarkMean: number;
   riskFreePeriod: number; beta: number; alphaPeriod: number; alphaAnnual: number;
@@ -92,6 +93,13 @@ export function FinancialMetricsCalculator() {
     benchmark: benchmarkText.split(/[\s,;]+/).filter(Boolean).length,
   }), [assetText, benchmarkText]);
 
+  const validationChecks: ValidationCheck[] = result ? [
+    { label: "Paired observations", status: result.observations >= 12 ? "passed" : "warning", detail: result.observations >= 12 ? `${result.observations} aligned observations supplied.` : `${result.observations} observations are usable, but a longer sample is preferable for stable estimates.` },
+    { label: "Beta and correlation", status: Number.isFinite(result.beta) && Number.isFinite(result.correlation) && Math.abs(result.correlation) <= 1.0000001 ? "passed" : "failed", detail: "Checks that the estimated systematic-risk statistics are finite and correlation remains within its mathematical bounds." },
+    { label: "Risk-adjusted ratios", status: [result.sharpe, result.treynor, result.sortino, result.informationRatio].some(value => value === null) ? "warning" : "passed", detail: [result.sharpe, result.treynor, result.sortino, result.informationRatio].some(value => value === null) ? "At least one ratio is undefined because its denominator is zero; review the sample before interpreting it." : "All four risk-adjusted ratios have non-zero denominators." },
+    { label: "Annualisation convention", status: "warning", detail: "Annualised arithmetic means and √N volatility scaling are descriptive conventions, not compounded forecasts." },
+  ] : [];
+
   function run() {
     setError(""); setResult(null);
     try {
@@ -157,6 +165,7 @@ export function FinancialMetricsCalculator() {
         <div className="fm-panel-title"><div><span className="fm-step">02 · OUTPUTS</span><h2>Calculated metrics</h2></div>{result ? <button className="fm-text-button" onClick={exportCsv} type="button"><Download size={15}/> Export CSV</button> : null}</div>
         {result ? <>
           <div className="fm-summary"><div><span>OBSERVATIONS</span><strong>{result.observations}</strong></div><div><span>PERIOD</span><strong>{frequency}</strong></div><div><span>ANNUAL RF</span><strong>{riskFree}%</strong></div></div>
+          <section className="fm-validation" aria-label="Model validation results"><div className="fm-validation-head"><strong>Model validation</strong><span>{validationChecks.filter(check => check.status === "passed").length} passed · {validationChecks.filter(check => check.status === "warning").length} warnings · {validationChecks.filter(check => check.status === "failed").length} failed</span></div>{validationChecks.map(check => <div className="fm-validation-row" key={check.label}><b className={`fm-validation-status ${check.status}`}>{check.status}</b><div><strong>{check.label}</strong><p>{check.detail}</p></div></div>)}</section>
           <h3 className="fm-group-heading">Systematic risk &amp; CAPM</h3>
           <div className="fm-metrics-grid">
             <Metric label="Beta (β)" value={num(result.beta)} note="Covariance(asset, benchmark) ÷ variance(benchmark)"/>
