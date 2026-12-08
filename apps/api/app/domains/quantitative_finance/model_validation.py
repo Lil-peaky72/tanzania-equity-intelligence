@@ -271,8 +271,8 @@ def validate_benchmark_performance_result(
     """Validate CAPM attribution and the structural integrity of risk metrics."""
     if not isinstance(result, BenchmarkPerformanceResult):
         raise CalculationInputError("result must be a BenchmarkPerformanceResult.")
-    if isinstance(result.observation_count, bool) or result.observation_count < 2:
-        raise CalculationInputError("Benchmark performance requires at least 2 observations.")
+    if isinstance(result.observation_count, bool) or not isinstance(result.observation_count, int) or result.observation_count < 2:
+        raise CalculationInputError("Benchmark performance requires an integer observation count of at least 2.")
     issues: list[ValidationIssue] = []
     numeric_fields = {
         "risk_free_rate_per_period": result.risk_free_rate_per_period,
@@ -347,6 +347,20 @@ def validate_dcf_result(result: DCFResult) -> ModelValidationReport:
         raise CalculationInputError("result must be a DCFResult.")
     if not result.periods:
         raise CalculationInputError("DCF result must contain explicit forecast periods.")
+    for name in ("wacc", "terminal_growth_rate", "net_debt", "other_claims", "non_operating_assets", "diluted_shares", "next_year_free_cash_flow", "terminal_value", "terminal_value_present_value", "present_value_of_forecast_cash_flows", "enterprise_value", "equity_value", "value_per_share"):
+        _finite_decimal(name, getattr(result, name))
+    if result.wacc <= result.terminal_growth_rate:
+        return _report("Discounted cash flow", [ValidationIssue(
+            "dcf.terminal_growth_condition", ValidationSeverity.ERROR,
+            "WACC must exceed terminal growth for a finite Gordon-growth terminal value.",
+            ("wacc", "terminal_growth_rate"),
+        )])
+    if result.diluted_shares <= _ZERO:
+        return _report("Discounted cash flow", [ValidationIssue(
+            "dcf.diluted_shares", ValidationSeverity.ERROR,
+            "Diluted shares must be positive to calculate value per share.",
+            ("diluted_shares",),
+        )])
     issues: list[ValidationIssue] = []
     expected_forecast_pv = _ZERO
     for index, period in enumerate(result.periods, start=1):
