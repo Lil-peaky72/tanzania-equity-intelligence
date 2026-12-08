@@ -217,9 +217,10 @@ class PostgresMarketDataImportStore:
         rows = self._fetchall(
             """select b.instrument_code,b.trade_date,b.open_price,b.high_price,
                       b.low_price,b.close_price,b.volume,b.turnover,b.deal_count,
-                      b.currency_code,b.source_code,b.source_record_reference,
+                      b.currency_code,s.source_code,b.source_record_reference,
                       b.captured_at,b.adjustment_basis,b.adjustment_method
                from public.tei_analytics_equity_daily_bars b
+               join public.tei_market_data_sources s on s.id=b.source_id
                where b.instrument_code=%s and b.trade_date between %s and %s
                order by b.trade_date asc limit %s""",
             (instrument_code,start_date,end_date,limit),
@@ -230,8 +231,9 @@ class PostgresMarketDataImportStore:
                                     end_date: date, limit: int):
         rows = self._fetchall(
             """select d.index_code,d.trade_date,d.close_level,d.currency_code,
-                      d.source_code,d.source_record_reference,d.captured_at
+                      s.source_code,d.source_record_reference,d.captured_at
                from public.tei_analytics_index_daily_levels d
+               join public.tei_market_data_sources s on s.id=d.source_id
                where d.index_code=%s and d.trade_date between %s and %s
                order by d.trade_date asc limit %s""",
             (index_code,start_date,end_date,limit),
