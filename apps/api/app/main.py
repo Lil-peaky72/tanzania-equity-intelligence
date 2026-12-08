@@ -49,7 +49,7 @@ async def calculation_service_authentication(request: Request, call_next):
                 content={"detail": "Calculation API service authentication is not configured."},
             )
         supplied = request.headers.get("x-tei-api-key", "")
-        if not secrets.compare_digest(supplied, expected):
+        if not secrets.compare_digest(supplied.encode("utf-8"), expected.encode("utf-8")):
             return JSONResponse(
                 status_code=401,
                 content={"detail": "Invalid or missing calculation service credential."},
