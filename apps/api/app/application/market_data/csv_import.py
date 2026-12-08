@@ -14,7 +14,7 @@ from enum import StrEnum
 from typing import Protocol
 from uuid import UUID, uuid4
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from app.domains.market_data.models import EquityDailyBar, MarketDataSource
 
@@ -34,10 +34,18 @@ class IndexDailyLevel(BaseModel):
     source_record_reference: str = Field(min_length=1, max_length=300)
     captured_at: datetime
 
+    @field_validator("close_level")
     @classmethod
     def validate_level(cls, value):
         if not value.is_finite() or value < 0:
             raise ValueError("index level must be finite and non-negative")
+        return value
+
+    @field_validator("captured_at")
+    @classmethod
+    def aware_capture_time(cls, value):
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("captured_at must include a timezone")
         return value
 
 
@@ -100,7 +108,7 @@ def _decimal(raw: str) -> Decimal:
     return value
 
 
-def _parse_rows(content: bytes) -> tuple[list[dict[str, str]], str]:
+def _parse_rows(content: bytes) -> tuple[list[dict[str, str]], tuple[str, ...]]:
     try:
         decoded = content.decode("utf-8-sig")
     except UnicodeDecodeError as exc:
@@ -110,7 +118,7 @@ def _parse_rows(content: bytes) -> tuple[list[dict[str, str]], str]:
         raise ValueError("CSV must include a header row.")
     if len(set(reader.fieldnames)) != len(reader.fieldnames):
         raise ValueError("CSV contains duplicate column names.")
-    return list(reader), decoded
+    return list(reader), tuple(reader.fieldnames)
 
 
 def import_dse_csv(
@@ -131,10 +139,10 @@ def import_dse_csv(
     source = store.source_by_code(source_code)
     if source is None:
         raise ValueError(f"Market-data source is not registered: {source_code}")
-    records, _ = _parse_rows(content)
+    records, headers = _parse_rows(content)
     required = EQUITY_COLUMNS if series_type is MarketSeriesType.EQUITY_DAILY_BAR else INDEX_COLUMNS
     # Header validation is exact enough to prevent silently assuming missing fields.
-    header = set(records[0]) if records else set()
+    header = set(headers)
     if not required.issubset(header):
         raise ValueError(f"CSV is missing required columns: {', '.join(sorted(required-header))}")
     digest = hashlib.sha256(content).hexdigest()
@@ -153,7 +161,9 @@ def import_dse_csv(
             if key in seen:
                 duplicates += 1
                 continue
-            seen.add(key)
+            if key in seen:
+                duplicates += 1
+                continue
             if series_type is MarketSeriesType.EQUITY_DAILY_BAR:
                 row = EquityDailyBar(
                     instrument_code=key_code, trade_date=trade_date,
@@ -179,6 +189,7 @@ def import_dse_csv(
                     duplicates += 1
                     continue
             accepted.append(row)
+            seen.add(key)
         except (ValueError, InvalidOperation, ValidationError, KeyError) as exc:
             details = tuple(
                 f"{'.'.join(str(part) for part in error.get('loc', ()))}: {error.get('msg')}"
@@ -194,14 +205,15 @@ def import_dse_csv(
         accepted_count=len(accepted), quarantined_count=len(quarantined),
         duplicate_count=duplicates, status="completed",
     )
-    # Store operations are expected to run in one DB transaction at the adapter boundary.
-    store.begin_import(batch)
-    if series_type is MarketSeriesType.EQUITY_DAILY_BAR:
-        store.add_daily_bars(tuple(accepted), batch_id)
-    else:
-        store.add_index_levels(tuple(accepted), batch_id)
-    store.add_quarantine(tuple(quarantined), batch_id)
-    store.complete_import(batch)
+    # One database transaction makes the batch, accepted rows and quarantine atomic.
+    with store.transaction():
+        store.begin_import(batch)
+        if series_type is MarketSeriesType.EQUITY_DAILY_BAR:
+            store.add_daily_bars(tuple(accepted), batch_id)
+        else:
+            store.add_index_levels(tuple(accepted), batch_id)
+        store.add_quarantine(tuple(quarantined), batch_id)
+        store.complete_import(batch)
     return MarketDataImportResult(
         batch=batch, accepted=tuple(accepted), quarantined=tuple(quarantined),
         duplicates=duplicates,
