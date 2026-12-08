@@ -234,99 +234,105 @@ def import_dse_csv(
         raise ValueError(f"CSV is missing required columns: {', '.join(sorted(required-header))}")
     digest = hashlib.sha256(content).hexdigest()
     batch_id = uuid4()
-    accepted: list[EquityDailyBar | IndexDailyLevel] = []
+    accepted: list[EquityDailyBar | IndexDailyLevel | EquityMarketCapSnapshot | MarketDailySummary] = []
     quarantined: list[QuarantinedRow] = []
     duplicates = 0
     seen: set[tuple[str, date]] = set()
-    for row_number, raw in enumerate(records, start=2):
-        try:
-            trade_date = date.fromisoformat(raw["trade_date"].strip())
-            key_code = (
-                raw["instrument_code"].strip()
-                if series_type in {MarketSeriesType.EQUITY_DAILY_BAR, MarketSeriesType.EQUITY_MARKET_CAP}
-                else raw.get("index_code", "MARKET").strip() or "MARKET"
-            )
-            key = (key_code, trade_date)
-            if not key_code:
-                raise ValueError("instrument/index code is required")
-            if key in seen:
-                duplicates += 1
-                continue
-            if series_type is MarketSeriesType.EQUITY_DAILY_BAR:
-                row = EquityDailyBar(
-                    instrument_code=key_code, trade_date=trade_date,
-                    open_price=_decimal(raw["open_price"]), high_price=_decimal(raw["high_price"]),
-                    low_price=_decimal(raw["low_price"]), close_price=_decimal(raw["close_price"]),
-                    volume=_decimal(raw["volume"]), turnover=_decimal(raw["turnover"]),
-                    deal_count=int(raw["deal_count"]), currency_code=raw["currency_code"].strip().upper(),
-                    source_id=source.id, source_record_reference=raw["source_record_reference"].strip(),
-                    captured_at=imported_at,
-                )
-                if store.contains_daily_bar(source.id, key_code, trade_date):
-                    duplicates += 1
-                    continue
-            elif series_type is MarketSeriesType.INDEX_DAILY_LEVEL:
-                row = IndexDailyLevel(
-                    index_code=key_code, trade_date=trade_date,
-                    close_level=_decimal(raw["close_level"]),
-                    currency_code=raw["currency_code"].strip().upper(),
-                    source_id=source.id, source_record_reference=raw["source_record_reference"].strip(),
-                    captured_at=imported_at,
-                )
-                if store.contains_index_level(source.id, key_code, trade_date):
-                    duplicates += 1
-                    continue
-            elif series_type is MarketSeriesType.EQUITY_MARKET_CAP:
-                row = EquityMarketCapSnapshot(
-                    instrument_code=key_code, trade_date=trade_date,
-                    market_cap=_decimal(raw["market_cap"]),
-                    currency_code=raw["currency_code"].strip().upper(),
-                    source_id=source.id, source_record_reference=raw["source_record_reference"].strip(),
-                    captured_at=imported_at,
-                )
-                if store.contains_market_cap(source.id, key_code, trade_date):
-                    duplicates += 1
-                    continue
-            else:
-                row = MarketDailySummary(
-                    trade_date=trade_date,
-                    total_market_cap=_decimal(raw["total_market_cap"]),
-                    domestic_market_cap=_decimal(raw["domestic_market_cap"]),
-                    equity_turnover=_decimal(raw["equity_turnover"]),
-                    equity_volume=_decimal(raw["equity_volume"]),
-                    equity_deal_count=int(raw["equity_deal_count"]),
-                    currency_code=raw["currency_code"].strip().upper(),
-                    source_id=source.id, source_record_reference=raw["source_record_reference"].strip(),
-                    captured_at=imported_at,
-                )
-                if store.contains_market_summary(source.id, trade_date):
-                    duplicates += 1
-                    continue
-            accepted.append(row)
-            seen.add(key)
-        except (ValueError, InvalidOperation, ValidationError, KeyError, AttributeError, TypeError) as exc:
-            details = tuple(
-                f"{'.'.join(str(part) for part in error.get('loc', ()))}: {error.get('msg')}"
-                for error in exc.errors()
-            ) if isinstance(exc, ValidationError) else (str(exc),)
-            quarantined.append(QuarantinedRow(
-                row_number=row_number,
-                raw_record={
-                    str(k or "__extra_columns__"): (
-                        ",".join(str(item) for item in v) if isinstance(v, list) else str(v or "")
-                    ) for k, v in raw.items()
-                },
-                errors=details,
-            ))
     batch = MarketDataImportBatch(
         id=batch_id, source_id=source.id, series_type=series_type, filename=filename,
         content_sha256=digest, imported_by=imported_by, imported_at=imported_at,
-        accepted_count=len(accepted), quarantined_count=len(quarantined),
-        duplicate_count=duplicates, status="completed",
+        accepted_count=0, quarantined_count=0, duplicate_count=0, status="running",
     )
-    # One database transaction makes the batch, accepted rows and quarantine atomic.
+    # Lock and reserve the source/file hash before duplicate checks. This serializes
+    # concurrent imports from the same source and makes row uniqueness deterministic.
     with store.transaction():
         store.begin_import(batch)
+        for row_number, raw in enumerate(records, start=2):
+            try:
+                trade_date = date.fromisoformat(raw["trade_date"].strip())
+                key_code = (
+                    raw["instrument_code"].strip()
+                    if series_type in {MarketSeriesType.EQUITY_DAILY_BAR, MarketSeriesType.EQUITY_MARKET_CAP}
+                    else raw.get("index_code", "MARKET").strip() or "MARKET"
+                )
+                key = (key_code, trade_date)
+                if not key_code:
+                    raise ValueError("instrument/index code is required")
+                if key in seen:
+                    duplicates += 1
+                    continue
+                if series_type is MarketSeriesType.EQUITY_DAILY_BAR:
+                    row = EquityDailyBar(
+                        instrument_code=key_code, trade_date=trade_date,
+                        open_price=_decimal(raw["open_price"]), high_price=_decimal(raw["high_price"]),
+                        low_price=_decimal(raw["low_price"]), close_price=_decimal(raw["close_price"]),
+                        volume=_decimal(raw["volume"]), turnover=_decimal(raw["turnover"]),
+                        deal_count=int(raw["deal_count"]), currency_code=raw["currency_code"].strip().upper(),
+                        source_id=source.id, source_record_reference=raw["source_record_reference"].strip(),
+                        captured_at=imported_at,
+                    )
+                    if store.contains_daily_bar(source.id, key_code, trade_date):
+                        duplicates += 1
+                        continue
+                elif series_type is MarketSeriesType.INDEX_DAILY_LEVEL:
+                    row = IndexDailyLevel(
+                        index_code=key_code, trade_date=trade_date,
+                        close_level=_decimal(raw["close_level"]),
+                        currency_code=raw["currency_code"].strip().upper(),
+                        source_id=source.id, source_record_reference=raw["source_record_reference"].strip(),
+                        captured_at=imported_at,
+                    )
+                    if store.contains_index_level(source.id, key_code, trade_date):
+                        duplicates += 1
+                        continue
+                elif series_type is MarketSeriesType.EQUITY_MARKET_CAP:
+                    row = EquityMarketCapSnapshot(
+                        instrument_code=key_code, trade_date=trade_date,
+                        market_cap=_decimal(raw["market_cap"]),
+                        currency_code=raw["currency_code"].strip().upper(),
+                        source_id=source.id, source_record_reference=raw["source_record_reference"].strip(),
+                        captured_at=imported_at,
+                    )
+                    if store.contains_market_cap(source.id, key_code, trade_date):
+                        duplicates += 1
+                        continue
+                else:
+                    row = MarketDailySummary(
+                        trade_date=trade_date,
+                        total_market_cap=_decimal(raw["total_market_cap"]),
+                        domestic_market_cap=_decimal(raw["domestic_market_cap"]),
+                        equity_turnover=_decimal(raw["equity_turnover"]),
+                        equity_volume=_decimal(raw["equity_volume"]),
+                        equity_deal_count=int(raw["equity_deal_count"]),
+                        currency_code=raw["currency_code"].strip().upper(),
+                        source_id=source.id, source_record_reference=raw["source_record_reference"].strip(),
+                        captured_at=imported_at,
+                    )
+                    if store.contains_market_summary(source.id, trade_date):
+                        duplicates += 1
+                        continue
+                accepted.append(row)
+                seen.add(key)
+            except (ValueError, InvalidOperation, ValidationError, KeyError, AttributeError, TypeError) as exc:
+                details = tuple(
+                    f"{'.'.join(str(part) for part in error.get('loc', ()))}: {error.get('msg')}"
+                    for error in exc.errors()
+                ) if isinstance(exc, ValidationError) else (str(exc),)
+                quarantined.append(QuarantinedRow(
+                    row_number=row_number,
+                    raw_record={
+                        str(k or "__extra_columns__"): (
+                            ",".join(str(item) for item in v) if isinstance(v, list) else str(v or "")
+                        ) for k, v in raw.items()
+                    },
+                    errors=details,
+                ))
+        batch = batch.model_copy(update={
+            "accepted_count": len(accepted),
+            "quarantined_count": len(quarantined),
+            "duplicate_count": duplicates,
+            "status": "completed",
+        })
         if series_type is MarketSeriesType.EQUITY_DAILY_BAR:
             store.add_daily_bars(tuple(accepted), batch_id)
         elif series_type is MarketSeriesType.INDEX_DAILY_LEVEL:
