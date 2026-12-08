@@ -238,7 +238,7 @@ export function AcademicResearchWorkspace() {
               {analysis === "descriptive" ? (
                 <><h3>Descriptive statistics</h3><p>Reports count, mean, median, minimum, maximum, range, population variance and standard deviation, plus sample variance and standard deviation where defined.</p><ul><li>Sample dispersion is undefined for a single observation.</li><li>No winsorisation, imputation or outlier removal is performed.</li><li>Observation order is preserved in the supplied input.</li></ul></>
               ) : analysis === "correlation" ? (
-                <><h3>Pearson product-moment correlation</h3><p>Reports sample covariance and Pearson's correlation coefficient for paired observations.</p><ul><li>Both series must have equal lengths and at least two observations.</li><li>Correlation is undefined if either series has zero variance.</li><li>Association does not establish causation.</li></ul></>
+                <><h3>Pearson product-moment correlation</h3><p>Reports sample covariance and Pearson&apos;s correlation coefficient for paired observations.</p><ul><li>Both series must have equal lengths and at least two observations.</li><li>Correlation is undefined if either series has zero variance.</li><li>Association does not establish causation.</li></ul></>
               ) : (
                 <><h3>Simple ordinary least squares</h3><p>Fits the unweighted in-sample model Y = intercept + slope × X and reports fitted values and residuals.</p><ul><li>Requires at least two aligned pairs and non-zero variance in X.</li><li>Residual standard error is not defined with only two observations.</li><li>No robust errors, confidence intervals or time-series corrections are estimated.</li></ul></>
               )}
