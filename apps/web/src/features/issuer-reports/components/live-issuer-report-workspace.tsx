@@ -37,13 +37,20 @@ function parseCsvRows(input:string):string[][]{
  for(let i=0;i<input.length;i++){const ch=input[i];if(ch==='"'){if(quoted&&input[i+1]==='"'){cell+='"';i++;}else quoted=!quoted;}else if(ch===delimiter&&!quoted){row.push(cell.trim());cell="";}else if((ch==="\n"||ch==="\r")&&!quoted){if(ch==="\r"&&input[i+1]==="\n")i++;row.push(cell.trim());if(row.some(v=>v.length))rows.push(row);row=[];cell="";}else cell+=ch;}
  row.push(cell.trim());if(row.some(v=>v.length))rows.push(row);return rows;
 }
-function mapCsvFinancialRows(input:string):{candidates:ParsedCsvCandidate[];skipped:number;reason:string}{
+function mapCsvFinancialRows(input:string,targetYear:string):{candidates:ParsedCsvCandidate[];skipped:number;reason:string}{
  const rows=parseCsvRows(input);if(rows.length<2)return {candidates:[],skipped:0,reason:"CSV needs a header and at least one data row."};
  const headers=rows[0].map(v=>v.toLowerCase().replace(/[^a-z0-9]+/g," ").trim());
  const labelIndex=headers.findIndex(v=>/(account|description|line item|particular|financial statement item|caption|concept)/.test(v));
- const valueIndex=headers.findIndex((v,i)=>i!==(labelIndex<0?0:labelIndex)&&/(amount|value|current year|reported value|figure|balance|202[0-9]|202[0-9] actual)/.test(v));
- const li=labelIndex<0?0:labelIndex;const vi=valueIndex<0?(headers.length>1?(li===0?1:0):-1):valueIndex;
- if(vi<0||vi===li)return {candidates:[],skipped:0,reason:"Could not identify separate description and amount columns. Use headers such as 'Line item' and 'Amount'."};
+ const li=labelIndex<0?0:labelIndex;
+ const numericColumns=headers.map((v,i)=>({v,i})).filter(({v,i})=>i!==li&&/(amount|value|current year|reported value|figure|balance|20\\d{2})/.test(v));
+ const yearColumns=numericColumns.filter(({v})=>new RegExp("(^|\\\\D)"+targetYear+"($|\\\\D)").test(v));
+ let vi=-1;
+ if(yearColumns.length===1)vi=yearColumns[0].i;
+ else if(yearColumns.length>1)return {candidates:[],skipped:0,reason:"More than one CSV column matches the report year. Rename headers to distinguish the intended reported amount."};
+ else if(numericColumns.length===1)vi=numericColumns[0].i;
+ else if(numericColumns.length>1)return {candidates:[],skipped:0,reason:"This CSV contains multiple year/amount columns but none clearly matches report year "+targetYear+". No comparative-year values were imported; use a matching year header or separate the periods."};
+ else if(headers.length===2)vi=li===0?1:0;
+ if(vi<0||vi===li)return {candidates:[],skipped:0,reason:"Could not identify one unambiguous amount column. Use a single 'Amount' column or a year-specific header matching report year "+targetYear+"."};
  const aliases=new Map<string,string>();for(const [code,names] of CONCEPT_ALIASES)for(const name of names)aliases.set(name,code);
  const candidates:ParsedCsvCandidate[]=[];let skipped=0;
  for(let i=1;i<rows.length;i++){const label=rows[i][li]??"";const raw=rows[i][vi]??"";if(!label||!raw){skipped++;continue;}
@@ -77,7 +84,8 @@ function mapPdfFinancialLine(line:string,locator:string):PdfFinancialCandidate|n
  const labelAt=normalized.indexOf(match[0]);
  const rawTail=line.slice(Math.min(line.length,labelAt+match[0].length));
  const tokens=rawTail.match(/\(?-?\s*(?:TZS\s*)?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?\s*\)?/gi)??[];
- const raw=tokens.at(-1)?.trim();if(!raw)return null;
+ if(tokens.length!==1)return null;
+ const raw=tokens[0]?.trim();if(!raw)return null;
  const numeric=raw.replace(/TZS|,/gi,"").replace(/\s/g,"").replace(/^\((.*)\)$/,"-$1");
  if(!/^[-+]?(?:\d+\.?\d*|\.\d+)$/.test(numeric))return null;
  return {concept_code:match[1],reported_label:match[0],value:numeric,locator};
@@ -278,7 +286,7 @@ export function LiveIssuerReportWorkspace() {
     if(!evidenceId){setError("Select the already-uploaded CSV evidence record so extraction remains linked to its source.");return;}
     setBusy(true);setError("");setNotice("");
     try{
-      const parsed=mapCsvFinancialRows(await file.text());
+      const parsed=mapCsvFinancialRows(await file.text(),workspace.report.period_end.slice(0,4));
       if(!parsed.candidates.length)throw new Error(parsed.reason);
       const now=new Date().toISOString();
       const run=await withSession(token=>issuerReportApi.recordExtractionRun(token,workspace.report.id,{
@@ -550,7 +558,7 @@ export function LiveIssuerReportWorkspace() {
               <label className={fieldClass}>Values are reported in<select name="scale" defaultValue="units"><option value="units">Units</option><option value="thousands">Thousands</option><option value="millions">Millions</option><option value="billions">Billions</option></select></label>
               <button className="live-issuer-primary" disabled={busy||!workspace.evidence.some(item=>item.media_type==="text/csv")}>Extract recognized financial rows</button>
             </form>
-            <p className="live-issuer-muted">Supported mappings include revenue, cost of sales, gross and operating profit, profit before tax, net profit, assets, liabilities, equity, cash flows, EPS and dividends. Values are imported as currency units; adjust scale in candidate revisions where the source reports thousands or millions. PDF text extraction and scanned-document OCR are not included in this CSV parser.</p>
+            <p className="live-issuer-muted">Supported mappings include revenue, cost of sales, gross and operating profit, profit before tax, net profit, assets, liabilities, equity, cash flows, EPS and dividends. The importer selects a uniquely labelled column matching the issuer report year. If multiple year columns exist but none matches the report year unambiguously, it stops rather than importing a comparative figure. Values are imported as currency units; confirm scale before validation. PDF text extraction and scanned-document OCR are handled separately.</p>
           </section>
 
           <section className="live-issuer-card">
@@ -563,7 +571,7 @@ export function LiveIssuerReportWorkspace() {
               <label className={fieldClass}>Values are reported in<select name="scale" defaultValue="millions"><option value="units">Units</option><option value="thousands">Thousands</option><option value="millions">Millions</option><option value="billions">Billions</option></select></label>
               <button className="live-issuer-primary" disabled={busy||!workspace.evidence.some(item=>item.media_type==="application/pdf")}>Extract PDF statement rows</button>
             </form>
-            <p className="live-issuer-muted">Supported labels include revenue, cost of sales, gross and operating profit, profit before tax, net profit, assets, liabilities, equity, cash flows, EPS and dividends. The parser selects the last numeric amount on a recognized line; comparative-year columns must be checked manually. When enabled, scanned pages are rendered in-browser and processed with English OCR; processing time depends on page count and device speed.</p>
+            <p className="live-issuer-muted">Supported labels include revenue, cost of sales, gross and operating profit, profit before tax, net profit, assets, liabilities, equity, cash flows, EPS and dividends. The parser imports a recognized PDF row only when exactly one numeric amount follows its label. Rows containing multiple numeric values (often comparative years or note references) are skipped rather than guessing which period is current; enter those rows manually after checking the source. When enabled, scanned pages are rendered in-browser and processed with English OCR; processing time depends on page count and device speed.</p>
           </section>
 
           <section className="live-issuer-card">
