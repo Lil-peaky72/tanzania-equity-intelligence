@@ -1,0 +1,324 @@
+{
+  "dataset_id": "tei-issuer-financial-facts-fy2025-pilot",
+  "dataset_version": "0.1.0",
+  "status": "research_capture_not_approved_for_publication",
+  "captured_on": "2026-12-08",
+  "reporting_period": "FY2025",
+  "currency": "TZS",
+  "purpose": "Selected issuer-reported FY2025 financial facts with source provenance for TEI research workflow development.",
+  "limitations": [
+    "This is a selected facts extract, not a complete financial statement dataset.",
+    "Figures are reported in each issuer's stated units and reporting scope; do not compare raw amounts without unit and scope normalization.",
+    "CRDB and NMB observations are Group/consolidated where indicated; TBL observations are Group consolidated.",
+    "The reports are issuer-published sources. Independent maker-checker verification in TEI has not been completed.",
+    "Report publication/availability timestamps are not verified consistently; none of these records is approved for historical point-in-time factor scoring.",
+    "No DSE price, volume, turnover, index, market capitalisation, or valuation multiple series is included.",
+    "No permission to redistribute source PDFs or DSE market data is implied."
+  ],
+  "issuers": [
+    {
+      "issuer_code": "CRDB",
+      "issuer_name": "CRDB Bank Plc",
+      "sector": "Banks, Finance & Investments",
+      "source": {
+        "title": "2025 Integrated Report & Consolidated Financial Statements",
+        "publisher": "CRDB Bank Plc",
+        "url": "https://crdbbank.co.tz/storage/app/media/Our%20Investors/Annual%20Reports/crdb-ir-2025-8th-may-2026.pdf",
+        "reporting_period": "year ended 2025-12-31",
+        "scope": "Group",
+        "source_type": "issuer_published_integrated_annual_report",
+        "locators": "2025 Performance Snapshot; Five-Year Highlights; printed report pages 9-10"
+      },
+      "facts": [
+        {
+          "metric": "profit_before_tax",
+          "value": "1030.5",
+          "unit": "TZS billion",
+          "scope": "group",
+          "precision": "reported_to_one_decimal",
+          "comparison_period": "FY2024",
+          "comparison_value": "",
+          "source_locator": "2025 Performance Snapshot, Financial performance"
+        },
+        {
+          "metric": "profit_after_tax",
+          "value": "728.6",
+          "unit": "TZS billion",
+          "scope": "group",
+          "precision": "reported_to_one_decimal",
+          "comparison_period": "FY2024",
+          "comparison_value": "551.5",
+          "source_locator": "2025 Performance Snapshot; Five-Year Highlights"
+        },
+        {
+          "metric": "total_assets",
+          "value": "22308.9",
+          "unit": "TZS billion",
+          "scope": "group",
+          "precision": "reported_to_one_decimal",
+          "comparison_period": "FY2024",
+          "comparison_value": "16698.8",
+          "source_locator": "2025 Performance Snapshot; Five-Year Highlights"
+        },
+        {
+          "metric": "customer_deposits",
+          "value": "14930.5",
+          "unit": "TZS billion",
+          "scope": "group",
+          "precision": "reported_to_one_decimal",
+          "comparison_period": "FY2024",
+          "comparison_value": "10934.1",
+          "source_locator": "Five-Year Highlights"
+        },
+        {
+          "metric": "net_loans_and_advances",
+          "value": "13723.3",
+          "unit": "TZS billion",
+          "scope": "group",
+          "precision": "reported_to_one_decimal",
+          "comparison_period": "FY2024",
+          "comparison_value": "10360.8",
+          "source_locator": "Five-Year Highlights"
+        },
+        {
+          "metric": "return_on_equity",
+          "value": "29.5",
+          "unit": "percent",
+          "scope": "group",
+          "precision": "reported_to_one_decimal",
+          "comparison_period": "FY2024",
+          "comparison_value": "27.7",
+          "source_locator": "2025 Performance Snapshot"
+        },
+        {
+          "metric": "return_on_average_assets",
+          "value": "5.3",
+          "unit": "percent",
+          "scope": "group",
+          "precision": "reported_to_one_decimal",
+          "source_locator": "2025 Performance Snapshot"
+        },
+        {
+          "metric": "cost_to_income_ratio",
+          "value": "41.6",
+          "unit": "percent",
+          "scope": "group",
+          "precision": "reported_to_one_decimal",
+          "comparison_period": "FY2024",
+          "comparison_value": "45.7",
+          "source_locator": "2025 Performance Snapshot"
+        },
+        {
+          "metric": "non_performing_loan_ratio",
+          "value": "2.9",
+          "unit": "percent",
+          "scope": "group",
+          "precision": "reported_to_one_decimal",
+          "source_locator": "2025 Performance Snapshot"
+        },
+        {
+          "metric": "earnings_per_share",
+          "value": "280.4",
+          "unit": "TZS per share",
+          "scope": "group",
+          "precision": "reported_to_one_decimal",
+          "source_locator": "2025 Performance Snapshot"
+        }
+      ]
+    },
+    {
+      "issuer_code": "NMB",
+      "issuer_name": "NMB Bank Plc",
+      "sector": "Banks, Finance & Investments",
+      "source": {
+        "title": "NMB Integrated Annual Report 2025",
+        "publisher": "NMB Bank Plc",
+        "url": "https://www.nmbbank.co.tz/images/documents/NMB_Integrated_Annual_Report_2025.pdf",
+        "reporting_period": "year ended 2025-12-31",
+        "scope": "Group consolidated unless metric is specifically identified otherwise",
+        "source_type": "issuer_published_integrated_annual_report",
+        "locators": "Selected financial metrics FY2025; Consolidated statement of profit or loss, printed pages 298-299"
+      },
+      "facts": [
+        {
+          "metric": "profit_before_tax",
+          "value": "1066.731",
+          "unit": "TZS billion",
+          "scope": "group",
+          "precision": "audited_statement_TZS_millions_converted_to_billions",
+          "comparison_period": "FY2024",
+          "comparison_value": "931.290",
+          "source_locator": "Consolidated statement of profit or loss, printed pages 298-299"
+        },
+        {
+          "metric": "profit_after_tax",
+          "value": "760.064",
+          "unit": "TZS billion",
+          "scope": "group",
+          "precision": "audited_statement_TZS_millions_converted_to_billions",
+          "comparison_period": "FY2024",
+          "comparison_value": "646.893",
+          "source_locator": "Consolidated statement of profit or loss, printed pages 298-299"
+        },
+        {
+          "metric": "total_income",
+          "value": "1825",
+          "unit": "TZS billion",
+          "scope": "group",
+          "precision": "rounded_as_reported",
+          "comparison_period": "FY2024",
+          "comparison_value": "1637",
+          "source_locator": "Selected financial metrics FY2025"
+        },
+        {
+          "metric": "net_interest_income",
+          "value": "1191.080",
+          "unit": "TZS billion",
+          "scope": "group",
+          "precision": "audited_statement_TZS_millions_converted_to_billions",
+          "comparison_period": "FY2024",
+          "comparison_value": "1058.407",
+          "source_locator": "Consolidated statement of profit or loss, printed pages 298-299"
+        },
+        {
+          "metric": "total_assets",
+          "value": "17616",
+          "unit": "TZS billion",
+          "scope": "group",
+          "precision": "rounded_as_reported",
+          "comparison_period": "FY2024",
+          "comparison_value": "13736",
+          "source_locator": "Selected financial metrics FY2025"
+        },
+        {
+          "metric": "net_loans_and_advances",
+          "value": "10430",
+          "unit": "TZS billion",
+          "scope": "group",
+          "precision": "rounded_as_reported",
+          "comparison_period": "FY2024",
+          "comparison_value": "8499",
+          "source_locator": "Selected financial metrics FY2025"
+        },
+        {
+          "metric": "customer_deposits",
+          "value": "12374",
+          "unit": "TZS billion",
+          "scope": "group",
+          "precision": "rounded_as_reported",
+          "comparison_period": "FY2024",
+          "comparison_value": "9562",
+          "source_locator": "Selected financial metrics FY2025"
+        },
+        {
+          "metric": "return_on_average_equity",
+          "value": "27",
+          "unit": "percent",
+          "scope": "group",
+          "precision": "rounded_as_reported",
+          "source_locator": "Selected financial metrics FY2025"
+        },
+        {
+          "metric": "cost_to_income_ratio",
+          "value": "38",
+          "unit": "percent",
+          "scope": "group",
+          "precision": "rounded_as_reported",
+          "source_locator": "Selected financial metrics FY2025"
+        },
+        {
+          "metric": "non_performing_loan_ratio",
+          "value": "2.5",
+          "unit": "percent",
+          "scope": "group",
+          "precision": "rounded_as_reported",
+          "source_locator": "Selected financial metrics FY2025"
+        },
+        {
+          "metric": "earnings_per_share",
+          "value": "1519.34",
+          "unit": "TZS per share",
+          "scope": "group",
+          "precision": "audited_statement",
+          "source_locator": "Consolidated statement of profit or loss, printed pages 298-299"
+        }
+      ]
+    },
+    {
+      "issuer_code": "TBL",
+      "issuer_name": "Tanzania Breweries Plc",
+      "sector": "Consumer Goods",
+      "source": {
+        "title": "TBL Plc Annual Report and Financial Statements 2025",
+        "publisher": "Tanzania Breweries Plc",
+        "url": "https://tanzaniabreweries.co.tz/sites/g/files/wnfebl10571/files/2026-06/TBL2025AnnualReport_0.pdf",
+        "reporting_period": "year ended 2025-12-31",
+        "scope": "Group consolidated",
+        "source_type": "issuer_published_audited_annual_report",
+        "locators": "Financial review; Consolidated statement of profit or loss; Notes to financial statements, printed pages 36, 72-75"
+      },
+      "facts": [
+        {
+          "metric": "revenue",
+          "value": "1657831",
+          "unit": "TZS million",
+          "scope": "group",
+          "precision": "audited_statement",
+          "comparison_period": "FY2024",
+          "comparison_value": "1467458",
+          "source_locator": "Financial review, printed page 36; consolidated statement of profit or loss"
+        },
+        {
+          "metric": "gross_profit",
+          "value": "630323",
+          "unit": "TZS million",
+          "scope": "group",
+          "precision": "audited_statement",
+          "comparison_period": "FY2024",
+          "comparison_value": "518068",
+          "source_locator": "Financial review, printed page 36"
+        },
+        {
+          "metric": "operating_profit",
+          "value": "373128",
+          "unit": "TZS million",
+          "scope": "group",
+          "precision": "audited_statement",
+          "comparison_period": "FY2024",
+          "comparison_value": "275722",
+          "source_locator": "Financial review, printed page 36; consolidated statement of profit or loss"
+        },
+        {
+          "metric": "profit_before_tax",
+          "value": "368073",
+          "unit": "TZS million",
+          "scope": "group",
+          "precision": "audited_statement",
+          "comparison_period": "FY2024",
+          "comparison_value": "231647",
+          "source_locator": "Consolidated statement of profit or loss"
+        },
+        {
+          "metric": "profit_for_year",
+          "value": "236047",
+          "unit": "TZS million",
+          "scope": "group",
+          "precision": "audited_statement",
+          "comparison_period": "FY2024",
+          "comparison_value": "162998",
+          "source_locator": "Consolidated statement of profit or loss"
+        },
+        {
+          "metric": "earnings_per_share",
+          "value": "689",
+          "unit": "TZS per share",
+          "scope": "group",
+          "precision": "audited_statement",
+          "comparison_period": "FY2024",
+          "comparison_value": "445",
+          "source_locator": "Note 12, Earnings per share"
+        }
+      ]
+    }
+  ]
+}
