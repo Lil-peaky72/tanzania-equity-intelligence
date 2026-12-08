@@ -78,7 +78,7 @@ export function CostOfCapitalCalculator(){
   const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="tei-cost-of-capital.csv";a.click();URL.revokeObjectURL(url);
  }
  return <main className="cc-page">
-  <header className="cc-top"><Link href="/" className="cc-back"><ArrowLeft size={16}/> TEI workspace</Link><div><ShieldCheck size={14}/> METHODOLOGY-LED FINANCIAL MODELLING</div></header>
+  <header className="cc-top"><Link href="/" className="cc-back"><ArrowLeft size={16}/> TEI workspace</Link><nav className="cc-nav" aria-label="Financial modelling tools"><Link href="/financial-metrics">Performance &amp; risk</Link><Link href="/cost-of-capital" aria-current="page">Cost of capital</Link></nav><div><ShieldCheck size={14}/> FINANCIAL MODELLING LAB</div></header>
   <section className="cc-hero"><div className="cc-kicker"><Calculator size={15}/> CAPITAL STRUCTURE &amp; DISCOUNT RATE</div><h1>Cost of capital <em>laboratory.</em></h1><p>Build a transparent CAPM and WACC estimate, test capital structure assumptions and translate observed beta into a target levered beta.</p><div className="cc-tags"><span>CAPM</span><span>WACC</span><span>Hamada beta</span><span>Country risk</span></div></section>
   <section className="cc-notice"><Info size={17}/><div><strong>Analyst-controlled assumptions</strong><p>Enter rates and weights from verified sources. TEI does not invent a risk-free rate, beta, ERP, debt cost, tax rate or market capitalisation. All rates are percentages, not decimals.</p></div></section>
   <div className="cc-layout">
