@@ -169,4 +169,5 @@ def test_calculation_request_rejects_non_finite_decimal_at_boundary() -> None:
     )
 
     assert response.status_code == 422
-    assert "risk_free_rate must be finite" in str(response.json()["detail"])
+    assert response.json()["detail"][0]["type"] == "finite_number"
+    assert response.json()["detail"][0]["loc"] == ["body", "risk_free_rate"]
