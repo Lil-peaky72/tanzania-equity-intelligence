@@ -66,6 +66,13 @@ class PostgresMarketDataImportStore:
         })
 
     def begin_import(self, batch: MarketDataImportBatch) -> None:
+        # Serialize all imports from this source before checking file/row duplicates.
+        locked = self._execute(
+            "select id from public.tei_market_data_sources where id=%s for update",
+            (batch.source_id,), returning=True,
+        )
+        if locked is None:
+            raise LookupError("Registered market-data source disappeared before import.")
         self._execute(
             """insert into public.tei_market_data_import_batches
                (id,source_id,series_type,filename,content_sha256,imported_by,
