@@ -206,3 +206,37 @@ No service-role key, database password, or shared API secret was retrieved or ch
 - Automated extraction, statement-concept taxonomy approval, source-rights review, DSE historical data permission, security testing, backup/restore rehearsal, performance/accessibility, monitoring, and incident procedures remain outstanding.
 
 This section supersedes earlier statements in Sections 4–7 that the hosted migrations, RLS, or private bucket had not been applied. Those statements were accurate at their respective earlier checks but are no longer current.
+
+
+## 9. Superseding Academic Research Lab update — 8 December 2026 (PR #134)
+
+PR #134 was merged into `main` as merge commit `39e043bc85dcb3356f1843d09d145cd91df6499d`. It adds authenticated personal research projects to the Academic Research Lab without adding a database migration or using a Supabase service-role key.
+
+### Implemented in code
+
+- `apps/web/src/lib/research-session.ts`: server-managed Supabase session handling with HttpOnly, SameSite=Lax cookies and refresh support.
+- `apps/web/src/app/api/research-auth/login/route.ts`, `session/route.ts`, and `logout/route.ts`: server-side login, session retrieval/refresh, and logout.
+- `apps/web/src/app/api/research-projects/route.ts`: owner-scoped project listing, loading, creation, and revision saves using the signed-in user's JWT and existing RLS.
+- `apps/web/src/features/academic-research/academic-research-workspace.tsx`: sign-in/sign-out, API readiness state, saved-project controls, and revision persistence for analysis selections, inputs, source reference, sample definition, result, and run metadata.
+- `apps/web/src/features/academic-research/academic-research.css`: responsive account and project-control styles.
+- `apps/web/src/app/api/calculations/health/route.ts`: fails closed when the calculation API URL or web-side shared credential is missing.
+- `docs/frontend/academic-research-auth-projects.md`: account, session, project persistence, and configuration notes.
+
+### Verification
+
+- Application quality and quality-foundation GitHub Actions workflows passed for the PR head.
+- The web lint, typecheck, and production build checks passed in the PR validation.
+- No new database migration, production database write, deployment, or Vercel configuration change was part of this merge.
+- The merge adds application code; it does not prove the live calculation service is reachable or that a full browser-to-database workflow has passed in production.
+
+### Remaining Academic Research Lab work
+
+- Add automated tests for login/session refresh/logout and project ownership, revision ordering, malformed payloads, and concurrent saves where coverage is not already present.
+- Add durable, reproducible calculation-run snapshots that preserve the exact method version, normalized inputs, assumptions, outputs, source references, and timestamps. Do not create or apply a production schema change without the separate schema review/release gate.
+- Ensure each saved run can be replayed or independently checked against the same method version; clearly flag runs that cannot be replayed because source data or method versions are unavailable.
+- Add research export formats and a methodology/provenance appendix.
+- Add project search, sorting, comparison, and revision-diff views.
+- Run end-to-end tests against isolated test infrastructure; never point test workflows at production data.
+- Confirm the calculation API's runtime configuration and readiness separately from frontend CI/build status.
+
+The academic project routes use the existing personal-workspace tables and RLS. They do not create issuer-report role grants, bypass issuer governance, or make unapproved issuer-capture data publishable.
