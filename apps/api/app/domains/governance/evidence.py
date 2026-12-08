@@ -83,8 +83,6 @@ class EvidenceArtifact(EvidenceModel):
             raise ValueError(
                 "unassessed rights status cannot include assessment metadata"
             )
-        if self.rights_assessed_at is not None and self.rights_assessed_at < self.retrieved_at:
-            raise ValueError("rights_assessed_at cannot precede retrieved_at")
         return self
 
 
