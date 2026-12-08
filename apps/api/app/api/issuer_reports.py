@@ -132,7 +132,7 @@ def revise_candidate(
     service: IssuerReportService = Depends(get_workflow_service),
 ):
     try:
-        return create_revision(service._store, actor, candidate_id, command)
+        return create_revision(service.workflow_store, actor, candidate_id, command)
     except WorkflowError as exc:
         _raise_http(exc)
 
@@ -145,7 +145,7 @@ def validate_candidate_route(
     service: IssuerReportService = Depends(get_workflow_service),
 ):
     try:
-        return validate_observation(service._store, actor, candidate_id, revision_id)
+        return validate_observation(service.workflow_store, actor, candidate_id, revision_id)
     except WorkflowError as exc:
         _raise_http(exc)
 
@@ -158,7 +158,7 @@ def review_candidate(
     service: IssuerReportService = Depends(get_workflow_service),
 ):
     try:
-        return decide_review(service._store, actor, candidate_id, command)
+        return decide_review(service.workflow_store, actor, candidate_id, command)
     except WorkflowError as exc:
         _raise_http(exc)
 
@@ -170,6 +170,6 @@ def approved_observations(
     service: IssuerReportService = Depends(get_workflow_service),
 ):
     try:
-        return list_approved_observations(service._store, actor, report_id)
+        return list_approved_observations(service.workflow_store, actor, report_id)
     except WorkflowError as exc:
         _raise_http(exc)
