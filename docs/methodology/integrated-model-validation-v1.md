@@ -57,7 +57,19 @@ package-level exports:
 - `validate_bond_risk_measures_result`
 - `validate_credit_spread_risk_result`
 
-Reports use the shared `PASSED`, `WARNING` and `FAILED` statuses, stable
+## API and user interface
+
+The calculation response envelope includes an optional `validation_report`
+for supported calculations. The current API integration attaches reports to
+CAPM, WACC, DCF (including reproducible DCF), portfolio risk, bond pricing,
+YTM, bond risk measures, credit-spread risk and benchmark performance.
+
+The DCF and fixed-income workspaces render the returned report. The portfolio
+risk workspace includes a live risk calculator that submits aligned asset
+return series and weights to the portfolio-risk API, then displays its returned
+validation report. Existing calculator outputs are not modified by validation.
+
+Reports use the shared `passed`, `warning` and `failed` statuses, stable
 issue codes, severities and affected-input labels. A warning means analyst
 review is appropriate; a failed report indicates a mathematical or structural
 reconciliation did not pass. It does not automatically block or change a
