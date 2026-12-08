@@ -27,14 +27,17 @@ import {
 
 const navigation = [
   { label: "Overview", href: "#overview", icon: Activity, active: true },
-  { label: "Market intelligence", href: "#market", icon: ChartNoAxesCombined },
+  { label: "Market intelligence", href: "/market-intelligence", icon: ChartNoAxesCombined },
   { label: "Company intelligence", href: "/company-research", icon: Building2 },
   { label: "Equity screener", href: "/equity-screener", icon: Search },
   { label: "Equity valuation", href: "/equity-valuation", icon: Calculator },
+  { label: "Cost of capital", href: "/cost-of-capital", icon: Calculator },
   { label: "Equity liquidity", href: "/equity-liquidity", icon: BarChart3 },
   { label: "Fixed income", href: "/fixed-income", icon: Landmark },
+  { label: "Portfolio studio", href: "/portfolio-studio", icon: Wallet },
   { label: "Portfolio & risk", href: "/portfolio-risk", icon: Wallet },
   { label: "Money-weighted returns", href: "/portfolio-returns", icon: Activity },
+  { label: "Financial metrics", href: "/financial-metrics", icon: Calculator },
   { label: "Academic research", href: "/academic-research", icon: FlaskConical },
   { label: "Investment thesis ledger", href: "/thesis-ledger", icon: BookOpenText },
 ];
@@ -44,7 +47,7 @@ const modules = [
     title: "Market intelligence",
     description: "Explore DSE securities, market activity, indices and verified price history.",
     icon: ChartNoAxesCombined,
-    href: "#market",
+    href: "/market-intelligence",
     tag: "DSE",
   },
   {
@@ -55,11 +58,25 @@ const modules = [
     tag: "ISSUERS",
   },
   {
+    title: "Fundamental equity screener",
+    description: "Screen listed companies using financial statement metrics, valuation multiples and fundamental indicators.",
+    icon: Search,
+    href: "/equity-screener",
+    tag: "SCREENER",
+  },
+  {
     title: "Equity valuation lab",
     description: "Build DCF, DDM, CAPM and WACC models with transparent assumptions.",
     icon: Calculator,
     href: "/equity-valuation",
     tag: "VALUATION",
+  },
+  {
+    title: "Cost of capital laboratory",
+    description: "Build CAPM cost of equity, after-tax debt cost, WACC and levered or unlevered beta assumptions.",
+    icon: Calculator,
+    href: "/cost-of-capital",
+    tag: "WACC",
   },
   {
     title: "Equity liquidity diagnostics",
@@ -88,6 +105,13 @@ const modules = [
     icon: Activity,
     href: "/portfolio-returns",
     tag: "XIRR",
+  },
+  {
+    title: "Financial metrics calculator",
+    description: "Calculate beta, Jensen alpha, CAPM, Sharpe, Treynor, Sortino and benchmark-relative performance.",
+    icon: Calculator,
+    href: "/financial-metrics",
+    tag: "METRICS",
   },
   {
     title: "Academic research lab",
@@ -246,7 +270,7 @@ export default function HomePage() {
               <h2>Explore the laboratories</h2>
               <p>Purpose-built tools for Tanzanian financial research.</p>
             </div>
-            <span className="section-count">09 MODULES</span>
+            <span className="section-count">12 MODULES</span>
           </section>
 
           <section className="module-grid">
@@ -260,18 +284,28 @@ export default function HomePage() {
                   </div>
                   <h3>{module.title}</h3>
                   <p>{module.description}</p>
-                  {module.href === "/issuer-reports" ? (
+                  {module.href === "/market-intelligence" ? (
+                    <Link className="module-link" href={module.href}>Open market intelligence</Link>
+                  ) : module.href === "/issuer-reports" ? (
                     <Link className="module-link" href={module.href}>Open report workspace</Link>
+                  ) : module.href === "/equity-screener" ? (
+                    <Link className="module-link" href={module.href}>Open equity screener</Link>
                   ) : module.href === "/equity-valuation" ? (
                     <Link className="module-link" href={module.href}>Open valuation lab</Link>
+                  ) : module.href === "/cost-of-capital" ? (
+                    <Link className="module-link" href={module.href}>Open cost of capital lab</Link>
                   ) : module.href === "/equity-liquidity" ? (
                     <Link className="module-link" href={module.href}>Open liquidity diagnostics</Link>
                   ) : module.href === "/fixed-income" ? (
                     <Link className="module-link" href={module.href}>Open fixed income lab</Link>
+                  ) : module.href === "/portfolio-studio" ? (
+                    <Link className="module-link" href={module.href}>Open portfolio studio</Link>
                   ) : module.href === "/portfolio-risk" ? (
                     <Link className="module-link" href={module.href}>Open portfolio risk lab</Link>
                   ) : module.href === "/portfolio-returns" ? (
                     <Link className="module-link" href={module.href}>Open money-weighted returns</Link>
+                  ) : module.href === "/financial-metrics" ? (
+                    <Link className="module-link" href={module.href}>Open financial metrics calculator</Link>
                   ) : module.href === "/academic-research" ? (
                     <Link className="module-link" href={module.href}>Open academic research lab</Link>
                   ) : module.href === "/thesis-ledger" ? (
