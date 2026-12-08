@@ -158,7 +158,7 @@ export function LiveIssuerReportWorkspace() {
         concept_code: String(data.get("concept_code")).trim().toUpperCase(),
         period_start: String(data.get("period_start")),
         period_end: String(data.get("period_end")),
-        value: rawValue ? Number(rawValue) : null,
+        value: rawValue || null,
         missing_reason: missingReason || undefined,
         currency_code: String(data.get("currency_code") || "") || undefined,
         unit: String(data.get("unit")).trim(),
@@ -190,7 +190,7 @@ export function LiveIssuerReportWorkspace() {
     setBusy(true); setError(""); setNotice("");
     try {
       const result = await withSession(token => issuerReportApi.reviseCandidate(token, candidate.id, {
-        value: String(data.get("value")).trim() ? Number(data.get("value")) : null,
+        value: String(data.get("value")).trim() || null,
         missing_reason: String(data.get("missing_reason") || "") || undefined,
         reported_label: String(data.get("reported_label")).trim(),
         locator: String(data.get("locator")).trim(),
