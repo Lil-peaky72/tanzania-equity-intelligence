@@ -113,6 +113,8 @@ export const issuerReportApi = {
   }>) => apiRequest<CandidateRecord[]>(`/extraction-runs/${encodeURIComponent(runId)}/candidates`, token, {
     method: "POST", body: JSON.stringify({ candidates }),
   }),
+  listRevisions: (token: string, candidateId: string) =>
+    apiRequest<Array<{ id: string; revision_number: number }>>(`/candidates/${encodeURIComponent(candidateId)}/revisions`, token),
   listValidations: (token: string, candidateId: string) =>
     apiRequest<ValidationRecord[]>(`/candidates/${encodeURIComponent(candidateId)}/validations`, token),
   reviseCandidate: (token: string, candidateId: string, payload: {

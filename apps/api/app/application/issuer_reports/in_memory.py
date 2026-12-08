@@ -23,6 +23,7 @@ class InMemoryWorkflowStore:
         self._runs: dict[UUID, ExtractionRun] = {}
         self._candidates: dict[UUID, ObservationCandidate] = {}
         self._validations: dict[UUID, object] = {}
+        self._revisions: dict[UUID, object] = {}
         self._audit: list[AuditEvent] = []
 
     # -- transaction -----------------------------------------------------
@@ -35,6 +36,7 @@ class InMemoryWorkflowStore:
             dict(self._runs),
             dict(self._candidates),
             dict(self._validations),
+            dict(self._revisions),
             list(self._audit),
         )
         try:
@@ -47,6 +49,7 @@ class InMemoryWorkflowStore:
                 self._runs,
                 self._candidates,
                 self._validations,
+                self._revisions,
                 self._audit,
             ) = snapshot
             raise
@@ -143,6 +146,15 @@ class InMemoryWorkflowStore:
 
     def add_validation_record(self, record) -> None:
         self._validations[record.id] = record
+
+    def list_revisions(self, candidate_id: UUID):
+        return tuple(sorted(
+            (item for item in self._revisions.values() if item.candidate_id == candidate_id),
+            key=lambda item: item.revision_number,
+        ))
+
+    def add_revision(self, revision) -> None:
+        self._revisions[revision.id] = revision
 
     # -- audit -----------------------------------------------------------
     def append_audit_event(self, event: AuditEvent) -> None:

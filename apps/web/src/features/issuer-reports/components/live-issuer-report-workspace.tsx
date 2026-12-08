@@ -36,17 +36,19 @@ export function LiveIssuerReportWorkspace() {
     const histories = await Promise.all(
       result.candidates.map(async candidate => ({
         candidateId: candidate.id,
-        rows: await issuerReportApi.listValidations(token, candidate.id),
+        validations: await issuerReportApi.listValidations(token, candidate.id),
+        revisions: await issuerReportApi.listRevisions(token, candidate.id),
       })),
     );
     const nextValidations: Record<string, { id: string; result: string }> = {};
     const nextRevisions: Record<string, string> = {};
     for (const history of histories) {
-      const latest = history.rows[history.rows.length - 1];
-      if (latest) {
-        nextValidations[history.candidateId] = { id: latest.id, result: latest.result };
-        if (latest.revision_id) nextRevisions[history.candidateId] = latest.revision_id;
+      const latestValidation = history.validations[history.validations.length - 1];
+      const latestRevision = history.revisions[history.revisions.length - 1];
+      if (latestValidation) {
+        nextValidations[history.candidateId] = { id: latestValidation.id, result: latestValidation.result };
       }
+      if (latestRevision) nextRevisions[history.candidateId] = latestRevision.id;
     }
     setWorkspace(result);
     setReportId(id);
