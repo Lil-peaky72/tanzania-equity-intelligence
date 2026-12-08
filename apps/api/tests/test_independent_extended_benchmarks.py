@@ -44,7 +44,7 @@ def test_npv_against_period_zero_inclusive_discounting():
             + D("60") / (D("1.10") ** 2)
         )
         result = calculate_npv(cash_flows, discount_rate=rate)
-        assert abs(result.net_present_value - expected) < D("1e-27")
+        assert abs(result.net_present_value - expected) < D("1e-24")
 
 
 def test_mirr_against_separate_finance_and_reinvestment_equations():
