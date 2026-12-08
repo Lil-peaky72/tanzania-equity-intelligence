@@ -20,7 +20,7 @@
     {
       "issuer_code": "TCC",
       "issuer_name": "Tanzania Cigarette Public Limited Company",
-      "sector": "Consumer Goods",
+      "sector": "Commercial Services",
       "source": {
         "title": "TCC Plc Integrated Report 2025 — Annual Report and Audited Financial Statements",
         "publisher": "Tanzania Cigarette Public Limited Company",
@@ -38,6 +38,22 @@
           "scope": "company",
           "precision": "audited_statement_rounded_to_nearest_million",
           "source_locator": "Audited statement of profit or loss, FY2024 comparative column"
+        },
+        {
+          "metric": "gross_profit",
+          "value": "280085",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_rounded_to_nearest_million",
+          "source_locator": "Audited statement of profit or loss, FY2024 comparative column"
+        },
+        {
+          "metric": "total_assets",
+          "value": "374670",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_rounded_to_nearest_million",
+          "source_locator": "Audited statement of financial position, 31 Dec 2024 comparative"
         },
         {
           "metric": "profit_before_tax",
