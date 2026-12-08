@@ -228,3 +228,88 @@ def test_nested_financial_statement_request_rejects_infinite_decimal() -> None:
     assert response.json()["detail"][0]["loc"] == [
         "body", "statements", "balance_sheet", "total_assets"
     ]
+
+
+
+def test_equity_liquidity_endpoint_returns_observed_session_diagnostics():
+    response = client.post(
+        "/api/v1/calculations/equity/liquidity",
+        json={
+            "observations": [
+                {
+                    "session_date": "2026-01-02",
+                    "simple_return": "0.02",
+                    "traded_value": "2000000",
+                    "traded_volume": "1000",
+                },
+                {
+                    "session_date": "2026-01-03",
+                    "simple_return": "0",
+                    "traded_value": "0",
+                    "traded_volume": "0",
+                },
+                {
+                    "session_date": "2026-01-04",
+                    "simple_return": "-0.01",
+                    "traded_value": "1000000",
+                    "traded_volume": "500",
+                },
+            ],
+            "shares_outstanding": "10000",
+        },
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["calculation"] == "equity_liquidity"
+    result = payload["result"]
+    assert result["observation_count"] == 3
+    assert result["trading_day_count"] == 2
+    assert result["zero_trading_day_count"] == 1
+    assert result["zero_trading_day_ratio"] == "0.3333333333333333333333333333"
+    assert result["average_amihud_illiquidity_per_tzs_million"] == "0.015"
+    assert result["average_daily_turnover"] == "0.05"
+
+
+def test_equity_liquidity_endpoint_rejects_unordered_sessions():
+    response = client.post(
+        "/api/v1/calculations/equity/liquidity",
+        json={
+            "observations": [
+                {
+                    "session_date": "2026-01-03",
+                    "simple_return": "0.01",
+                    "traded_value": "100",
+                    "traded_volume": "1",
+                },
+                {
+                    "session_date": "2026-01-02",
+                    "simple_return": "0.01",
+                    "traded_value": "100",
+                    "traded_volume": "1",
+                },
+            ]
+        },
+    )
+
+    assert response.status_code == 422
+    assert "strictly ascending" in response.json()["detail"]
+
+
+def test_equity_liquidity_endpoint_rejects_inconsistent_zero_trading_inputs():
+    response = client.post(
+        "/api/v1/calculations/equity/liquidity",
+        json={
+            "observations": [
+                {
+                    "session_date": "2026-01-02",
+                    "simple_return": "0",
+                    "traded_value": "100",
+                    "traded_volume": "0",
+                }
+            ]
+        },
+    )
+
+    assert response.status_code == 422
+    assert "both be zero" in response.json()["detail"]
