@@ -80,3 +80,10 @@ py -m pytest apps/api/tests
 
 No database connection or production secrets are required for the health or
 stateless calculation endpoints.
+
+
+## Calculation service authentication
+
+Every `/api/v1/calculations/*` request requires the `X-TEI-API-Key` header. Configure `TEI_API_SHARED_SECRET` in the API deployment. If it is missing, calculation requests fail closed with HTTP 503; missing or incorrect request credentials return HTTP 401. `/health` remains unauthenticated for health checks.
+
+See [calculation API service authentication](../../docs/security/calculation-api-service-authentication.md) for the web/API environment configuration and security limitations. This shared credential protects service-to-service access only; it does not provide individual user authentication or authorization.

@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from app.main import app
 
 
-client = TestClient(app)
+client = TestClient(app, headers={"x-tei-api-key": "test-service-secret"})
 
 
 def test_health_returns_service_status() -> None:
@@ -118,3 +118,41 @@ def test_bond_endpoint_rejects_unbounded_cashflow_payload() -> None:
     )
 
     assert response.status_code == 422
+
+
+def test_calculation_api_rejects_missing_service_credential() -> None:
+    unauthenticated = TestClient(app)
+    response = unauthenticated.post(
+        "/api/v1/calculations/capm",
+        json={
+            "risk_free_rate": "0.1",
+            "beta": "1",
+            "equity_risk_premium": "0.06",
+        },
+    )
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Invalid or missing calculation service credential."
+
+
+def test_calculation_api_fails_closed_when_service_secret_is_unconfigured(monkeypatch) -> None:
+    monkeypatch.delenv("TEI_API_SHARED_SECRET")
+    unauthenticated = TestClient(app, headers={"x-tei-api-key": "test-service-secret"})
+    response = unauthenticated.post(
+        "/api/v1/calculations/capm",
+        json={
+            "risk_free_rate": "0.1",
+            "beta": "1",
+            "equity_risk_premium": "0.06",
+        },
+    )
+
+    assert response.status_code == 503
+    assert "not configured" in response.json()["detail"]
+
+
+def test_health_remains_available_without_service_credential() -> None:
+    unauthenticated = TestClient(app)
+    response = unauthenticated.get("/health")
+
+    assert response.status_code == 200

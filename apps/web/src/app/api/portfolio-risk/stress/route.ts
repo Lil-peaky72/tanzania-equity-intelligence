@@ -4,6 +4,13 @@ export const runtime = "nodejs";
 
 export async function POST(request: NextRequest) {
   const apiBase = process.env.TEI_API_BASE_URL;
+  const serviceSecret = process.env.TEI_API_SHARED_SECRET;
+  if (!serviceSecret) {
+    return NextResponse.json(
+      { detail: "The calculation service credential is not configured on the web deployment." },
+      { status: 503 },
+    );
+  }
   if (!apiBase) {
     return NextResponse.json(
       { detail: "The calculation service is not configured. Set TEI_API_BASE_URL on the web deployment." },
@@ -49,7 +56,7 @@ export async function POST(request: NextRequest) {
   try {
     const upstream = await fetch(target, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", "x-tei-api-key": serviceSecret },
       cache: "no-store",
       body: JSON.stringify({
         scenario_id: value.scenarioId,

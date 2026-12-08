@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 from app.main import app
 
 
-client = TestClient(app)
+client = TestClient(app, headers={"x-tei-api-key": "test-service-secret"})
 
 
 def test_capital_budgeting_npv_endpoint():
