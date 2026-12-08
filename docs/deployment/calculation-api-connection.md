@@ -36,3 +36,10 @@ are implemented and reviewed.
 
 No market-data feed, Supabase schema, production secret or source-rights
 configuration is changed by this integration.
+
+
+## Calculation endpoint coverage
+
+The versioned API now exposes the additional quantitative/research domains listed in the [Calculation API v1 Endpoint Catalogue](./calculation-api-v1-endpoint-catalog.md). The catalogue is the frontend integration reference for route names, input conventions, precision, limitations and features that are not yet server-backed.
+
+A successful calculation response does not imply that its inputs or result have been saved. User-specific saved projects, identity, authorization, evidence storage and audit persistence remain separate application capabilities.
