@@ -1,0 +1,100 @@
+{
+  "dataset_id": "tei-issuer-financial-facts-fy2023-tpcc-addendum",
+  "dataset_version": "0.1.0",
+  "status": "research_capture_not_approved_for_publication",
+  "captured_on": "2026-12-08",
+  "reporting_period": "FY2023",
+  "currency": "TZS",
+  "purpose": "Selected audited FY2023 financial facts for TPCC to extend TEI historical issuer coverage.",
+  "limitations": [
+    "Selected facts only; not a complete financial statement dataset.",
+    "TPCC FY2020-FY2023 are Company scope. FY2024-FY2025 are Group scope following consolidation with subsidiary Mamba Cement Company Limited; do not compare across the scope boundary without adjustment.",
+    "Amounts originally reported in TZS thousands have been converted to TZS million by dividing by 1,000. Amounts already reported in TZS million are retained; EPS remains TZS per share.",
+    "FY2022 values use the FY2023 audited comparative presentation for income-statement metrics. The FY2022 annual report originally presented revenue TZS 494,716.182m, gross profit TZS 166,123.838m and operating profit TZS 135,938.512m; the FY2023 audited comparative presents TZS 501,369.007m, TZS 166,464.002m and TZS 138,213.566m respectively. This later comparative basis is explicitly retained, not silently blended. FY2023 total assets is rounded as presented in the operational summary.",
+    "Report approval/signing dates are not assumed to be public-availability timestamps. Publication timestamps remain unset; records are not approved for point-in-time factor scoring.",
+    "Independent maker-checker verification and governance approval remain outstanding.",
+    "No DSE market prices, volumes, turnover, indices, market capitalisation or valuation multiples are included."
+  ],
+  "issuers": [
+    {
+      "issuer_code": "TPCC",
+      "issuer_name": "Tanzania Portland Cement Public Limited Company",
+      "sector": "Commercial Services",
+      "source": {
+        "title": "Tanzania Portland Cement Plc Audited Financial Statements FY2023",
+        "publisher": "Tanzania Portland Cement Public Limited Company",
+        "url": "https://dse.co.tz/storage/securities/TPCC/financial_statement/Annual/Gpoaaty8jIcz9v4miXvqp0PAM6ukfw1nDJnMDyON.pdf",
+        "reporting_period": "year ended 2023-12-31",
+        "scope": "Company",
+        "source_type": "issuer_published_audited_annual_financial_statements",
+        "locators": "Statement of profit or loss, printed page 25; balance sheet total from operational summary, printed page 5; total equity from statement of changes in equity, printed page 27"
+      },
+      "facts": [
+        {
+          "metric": "revenue",
+          "value": "490171.829",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_TZS_thousands_converted_to_TZS_millions",
+          "source_locator": "Revenue from contracts with customers"
+        },
+        {
+          "metric": "gross_profit",
+          "value": "159728.552",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_TZS_thousands_converted_to_TZS_millions",
+          "source_locator": "Gross profit"
+        },
+        {
+          "metric": "operating_profit",
+          "value": "141433.125",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_TZS_thousands_converted_to_TZS_millions",
+          "source_locator": "Operating profit"
+        },
+        {
+          "metric": "profit_before_tax",
+          "value": "143474.503",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_TZS_thousands_converted_to_TZS_millions",
+          "source_locator": "Profit before tax"
+        },
+        {
+          "metric": "profit_for_year",
+          "value": "99183.746",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_TZS_thousands_converted_to_TZS_millions",
+          "source_locator": "Profit for the year"
+        },
+        {
+          "metric": "earnings_per_share",
+          "value": "551",
+          "unit": "TZS per share",
+          "scope": "company",
+          "precision": "audited_basic_eps_as_reported",
+          "source_locator": "Basic and diluted EPS"
+        },
+        {
+          "metric": "total_assets",
+          "value": "445687",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_TZS_thousands_converted_to_TZS_millions",
+          "source_locator": "Balance sheet total, rounded to nearest TZS million as reported in operational performance summary"
+        },
+        {
+          "metric": "total_equity",
+          "value": "328752.010",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_TZS_thousands_converted_to_TZS_millions",
+          "source_locator": "Total equity from statement of changes in equity"
+        }
+      ]
+    }
+  ]
+}
