@@ -29,7 +29,7 @@ const navigation = [
   { label: "Overview", href: "#overview", icon: Activity, active: true },
   { label: "Market intelligence", href: "#market", icon: ChartNoAxesCombined },
   { label: "Company intelligence", href: "/issuer-reports", icon: Building2 },
-  { label: "Equity valuation", href: "/equity-valuation", icon: Calculator },
+  { label: "Equity valuation", href: "/equity-valuation", icon: Calculator },\n  { label: "Research report generator", href: "/research-report", icon: FileText },
   { label: "Equity liquidity", href: "/equity-liquidity", icon: BarChart3 },
   { label: "Fixed income", href: "/fixed-income", icon: Landmark },
   { label: "Portfolio & risk", href: "/portfolio-risk", icon: Wallet },
@@ -245,7 +245,7 @@ export default function HomePage() {
               <h2>Explore the laboratories</h2>
               <p>Purpose-built tools for Tanzanian financial research.</p>
             </div>
-            <span className="section-count">09 MODULES</span>
+            <span className="section-count">10 MODULES</span>
           </section>
 
           <section className="module-grid">
@@ -263,7 +263,7 @@ export default function HomePage() {
                     <Link className="module-link" href={module.href}>Open report workspace</Link>
                   ) : module.href === "/equity-valuation" ? (
                     <Link className="module-link" href={module.href}>Open valuation lab</Link>
-                  ) : module.href === "/equity-liquidity" ? (
+                  ) : module.href === "/research-report" ? (\n                    <Link className="module-link" href={module.href}>Create research report</Link>\n                  ) : module.href === "/equity-liquidity" ? (
                     <Link className="module-link" href={module.href}>Open liquidity diagnostics</Link>
                   ) : module.href === "/fixed-income" ? (
                     <Link className="module-link" href={module.href}>Open fixed income lab</Link>
