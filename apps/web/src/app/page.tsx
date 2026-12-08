@@ -28,7 +28,8 @@ import {
 const navigation = [
   { label: "Overview", href: "#overview", icon: Activity, active: true },
   { label: "Market intelligence", href: "#market", icon: ChartNoAxesCombined },
-  { label: "Company intelligence", href: "/issuer-reports", icon: Building2 },
+  { label: "Company intelligence", href: "/company-research", icon: Building2 },
+  { label: "Equity screener", href: "/equity-screener", icon: Search },
   { label: "Equity valuation", href: "/equity-valuation", icon: Calculator },
   { label: "Equity liquidity", href: "/equity-liquidity", icon: BarChart3 },
   { label: "Fixed income", href: "/fixed-income", icon: Landmark },
@@ -50,7 +51,7 @@ const modules = [
     title: "Company intelligence",
     description: "Trace issuer financial statements, ratios, corporate actions and peer data.",
     icon: Building2,
-    href: "/issuer-reports",
+    href: "/company-research",
     tag: "ISSUERS",
   },
   {
