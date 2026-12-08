@@ -46,10 +46,12 @@ export function LiveIssuerReportWorkspace() {
     for (const history of histories) {
       const latestValidation = history.validations[history.validations.length - 1];
       const latestRevision = history.revisions[history.revisions.length - 1];
-      if (latestValidation) {
+      if (latestRevision) nextRevisions[history.candidateId] = latestRevision.id;
+      const validationMatchesCurrentRevision =
+        (latestValidation?.revision_id ?? null) === (latestRevision?.id ?? null);
+      if (latestValidation && validationMatchesCurrentRevision) {
         nextValidations[history.candidateId] = { id: latestValidation.id, result: latestValidation.result };
       }
-      if (latestRevision) nextRevisions[history.candidateId] = latestRevision.id;
     }
     setWorkspace(result);
     setReportId(id);
