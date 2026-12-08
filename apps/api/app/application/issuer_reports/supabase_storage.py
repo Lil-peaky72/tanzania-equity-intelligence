@@ -7,13 +7,16 @@ from urllib.parse import quote
 
 import httpx
 
+from .malware_scanning import ClamAVScanner
+
 
 class SupabasePrivateEvidenceStore:
     def __init__(self, malware_scan: Callable[[bytes], bool] | None = None) -> None:
         self.base_url=os.getenv("SUPABASE_URL","").rstrip("/")
         self.service_key=os.getenv("SUPABASE_SERVICE_ROLE_KEY","")
         self.bucket=os.getenv("TEI_EVIDENCE_BUCKET","tei-evidence-private")
-        self._malware_scan=malware_scan
+        configured_scanner = ClamAVScanner.from_env()
+        self._malware_scan = malware_scan or (configured_scanner.scan if configured_scanner else None)
         if not self.base_url or not self.service_key:
             raise RuntimeError("Supabase Storage credentials are required.")
         if not self.bucket or "/" in self.bucket:
@@ -24,10 +27,24 @@ class SupabasePrivateEvidenceStore:
             raise RuntimeError("Evidence uploads are disabled until a malware scanner is configured.")
         if not self._malware_scan(content):
             raise RuntimeError("Evidence upload rejected by malware scanning.")
+        self._verify_private_bucket()
         self._request("POST",key,content)
 
     def delete(self,key:str)->None:
         self._request("DELETE",key,None)
+
+    def _verify_private_bucket(self) -> None:
+        url = f"{self.base_url}/storage/v1/bucket/{quote(self.bucket, safe='')}"
+        headers = {"apikey": self.service_key, "Authorization": f"Bearer {self.service_key}"}
+        response = httpx.get(url, headers=headers, timeout=10.0)
+        if response.status_code != 200:
+            raise RuntimeError(f"Could not verify private evidence bucket ({response.status_code}).")
+        try:
+            bucket = response.json()
+        except ValueError:
+            raise RuntimeError("Private evidence bucket metadata was not valid JSON.") from None
+        if bucket.get("public") is not False:
+            raise RuntimeError("Evidence bucket must be private; public buckets are rejected.")
 
     def _request(self,method:str,key:str,content:bytes|None)->None:
         if key.startswith("/") or ".." in key.split("/") or chr(92) in key:

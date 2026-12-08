@@ -120,6 +120,17 @@ def seeded(service):
 # -- report registration ----------------------------------------------------
 
 
+def test_issuer_scoped_analyst_can_only_register_assigned_issuer(service) -> None:
+    scoped = ActorContext(
+        actor_id="analyst-tbl", roles=frozenset(), correlation_id="scope-test",
+        issuer_roles=(("TBL", Role.ANALYST),),
+    )
+    report = service.register_report(scoped, report_command(issuer_code="TBL"))
+    assert report.issuer_code == "TBL"
+    with pytest.raises(AuthorizationError):
+        service.register_report(scoped, report_command(issuer_code="NMB"))
+
+
 def test_report_registration_uses_authenticated_identity_and_server_time(service, store) -> None:
     report = service.register_report(ctx("analyst-07"), report_command())
 

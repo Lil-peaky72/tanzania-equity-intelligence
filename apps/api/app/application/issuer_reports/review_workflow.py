@@ -77,9 +77,9 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
-def _require(ctx: ActorContext, role: Role, action: str) -> None:
-    if role not in ctx.roles:
-        raise AuthorizationError(f"Not permitted to {action}.")
+def _require(ctx: ActorContext, role: Role, issuer_code: str, action: str) -> None:
+    if not ctx.has_any_role_for_issuer({role}, issuer_code):
+        raise AuthorizationError(f"Not permitted to {action} for issuer {issuer_code}.")
 
 
 def _current_revision(store, candidate_id: UUID) -> CandidateRevision | None:
@@ -89,10 +89,10 @@ def _current_revision(store, candidate_id: UUID) -> CandidateRevision | None:
 
 def create_revision(store, ctx: ActorContext, candidate_id: UUID,
                     command: RevisionCommand) -> CandidateRevision:
-    _require(ctx, Role.ANALYST, "revise a candidate")
     candidate = store.get_candidate(candidate_id)
     if candidate is None:
         raise NotFoundError("Observation candidate not found.")
+    _require(ctx, Role.ANALYST, candidate.issuer_code, "revise a candidate")
     if (command.value is None) == (not command.missing_reason):
         raise InvalidInputError("Provide a numeric value or a missing reason, but not both.")
     now = _now()
@@ -116,10 +116,10 @@ def create_revision(store, ctx: ActorContext, candidate_id: UUID,
 
 def validate_observation(store, ctx: ActorContext, candidate_id: UUID,
                          revision_id: UUID | None = None) -> ValidationRecord:
-    _require(ctx, Role.VALIDATOR, "validate a candidate")
     candidate = store.get_candidate(candidate_id)
     if candidate is None:
         raise NotFoundError("Observation candidate not found.")
+    _require(ctx, Role.VALIDATOR, candidate.issuer_code, "validate a candidate")
     report_id = store.get_candidate_report_id(candidate_id)
     report = store.get_report(report_id) if report_id else None
     if report is None:
@@ -162,10 +162,10 @@ def validate_observation(store, ctx: ActorContext, candidate_id: UUID,
 
 def decide_review(store, ctx: ActorContext, candidate_id: UUID,
                   command: ReviewCommand) -> ReviewRecord:
-    _require(ctx, Role.REVIEWER, "make a final review decision")
     candidate = store.get_candidate(candidate_id)
     if candidate is None:
         raise NotFoundError("Observation candidate not found.")
+    _require(ctx, Role.REVIEWER, candidate.issuer_code, "make a final review decision")
     validation = store.get_validation_record(command.validation_report_id)
     if validation is None or validation.candidate_id != candidate_id:
         raise NotFoundError("Validation report not found for this candidate.")
@@ -200,10 +200,14 @@ def decide_review(store, ctx: ActorContext, candidate_id: UUID,
 
 
 def list_approved_observations(store, ctx: ActorContext, report_id: UUID):
-    if not (ctx.roles & {Role.READER, Role.ANALYST, Role.VALIDATOR, Role.REVIEWER, Role.DATA_ADMIN}):
-        raise AuthorizationError("Not permitted to read approved observations.")
-    if store.get_report(report_id) is None:
+    report = store.get_report(report_id)
+    if report is None:
         raise NotFoundError("Issuer report not found.")
+    if not ctx.has_any_role_for_issuer(
+        {Role.READER, Role.ANALYST, Role.VALIDATOR, Role.REVIEWER, Role.DATA_ADMIN},
+        report.issuer_code,
+    ):
+        raise AuthorizationError(f"Not permitted to read approved observations for issuer {report.issuer_code}.")
     # Adapter query returns only the latest final decision per candidate, and
     # only approved decisions. Pending/rejected/unreviewed candidates never leak.
     return store.list_approved_observations(report_id)
