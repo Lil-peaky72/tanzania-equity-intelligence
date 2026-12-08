@@ -59,33 +59,64 @@ function id(prefix: string): string {
   return `${prefix}-${crypto.randomUUID()}`;
 }
 
-function loadTheses(): InvestmentThesis[] {
-  try {
-    const stored = window.localStorage.getItem(STORAGE_KEY);
-    if (stored) {
-      const parsed = JSON.parse(stored) as InvestmentThesis[];
-      if (Array.isArray(parsed)) return parsed;
-    }
-  } catch {
-    // Storage is optional; the visible demo remains available when it is blocked.
-  }
-  return DEMO_THESES;
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isInvestmentThesis(value: unknown): value is InvestmentThesis {
+  if (!isRecord(value)) return false;
+  const stringFields = [
+    "id", "companyId", "instrument", "currency", "title", "bullCase",
+    "bearCase", "rationale", "horizon", "status", "author", "createdAt", "updatedAt",
+  ];
+  if (!stringFields.every((field) => typeof value[field] === "string")) return false;
+  const arrayFields = [
+    "assumptions", "risksAndCatalysts", "evidence", "predictions", "decisions", "revisions",
+  ];
+  if (!arrayFields.every((field) => Array.isArray(value[field]))) return false;
+  return (
+    value.synthetic === true &&
+    (value.evidence as unknown[]).every(isRecord) &&
+    (value.predictions as unknown[]).every(isRecord) &&
+    (value.decisions as unknown[]).every(isRecord) &&
+    (value.revisions as unknown[]).every(isRecord)
+  );
 }
 
 export function ThesisLedgerWorkspace() {
-  const [theses, setTheses] = useState<InvestmentThesis[]>(() => loadTheses());
+  const [theses, setTheses] = useState<InvestmentThesis[]>(DEMO_THESES);
   const [selectedId, setSelectedId] = useState(DEMO_THESES[0]?.id ?? "");
+  const [storageReady, setStorageReady] = useState(false);
   const [activeTab, setActiveTab] = useState<"thesis" | "evidence" | "predictions" | "history">("thesis");
   const [draftOpen, setDraftOpen] = useState(false);
   const [draft, setDraft] = useState<LedgerDraft>(EMPTY_DRAFT);
   const [errors, setErrors] = useState<string[]>([]);
+
   useEffect(() => {
+    try {
+      const stored = window.localStorage.getItem(STORAGE_KEY);
+      if (stored) {
+        const parsed: unknown = JSON.parse(stored);
+        if (Array.isArray(parsed) && parsed.every(isInvestmentThesis)) {
+          setTheses(parsed);
+          setSelectedId(parsed[0]?.id ?? "");
+        }
+      }
+    } catch {
+      // Keep the synthetic demo usable if storage is blocked or malformed.
+    } finally {
+      setStorageReady(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!storageReady) return;
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(theses));
     } catch {
       // Keep the in-memory ledger usable if browser storage is unavailable.
     }
-  }, [theses]);
+  }, [theses, storageReady]);
 
   const thesis = theses.find((item) => item.id === selectedId) ?? theses[0];
   const metrics = useMemo(() => calculateLedgerMetrics(theses), [theses]);
