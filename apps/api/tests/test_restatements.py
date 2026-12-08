@@ -1,5 +1,6 @@
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from uuid import uuid4
 
 import pytest
 from pydantic import ValidationError
@@ -115,7 +116,7 @@ def test_restatement_rejects_unlinked_second_revision() -> None:
     first = restatement(original)
     second = restatement(
         original, number=2, value="925", published=date(2025, 8, 1),
-        approved=datetime(2025, 8, 2, 12, tzinfo=UTC),
+        approved=datetime(2025, 8, 2, 12, tzinfo=UTC), supersedes=uuid4(),
     )
     with pytest.raises(PointInTimeSelectionError, match="chain"):
         select_observation_as_of(
