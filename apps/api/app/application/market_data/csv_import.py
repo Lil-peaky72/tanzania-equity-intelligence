@@ -304,13 +304,18 @@ def import_dse_csv(
                     continue
             accepted.append(row)
             seen.add(key)
-        except (ValueError, InvalidOperation, ValidationError, KeyError) as exc:
+        except (ValueError, InvalidOperation, ValidationError, KeyError, AttributeError, TypeError) as exc:
             details = tuple(
                 f"{'.'.join(str(part) for part in error.get('loc', ()))}: {error.get('msg')}"
                 for error in exc.errors()
             ) if isinstance(exc, ValidationError) else (str(exc),)
             quarantined.append(QuarantinedRow(
-                row_number=row_number, raw_record={k: str(v or "") for k, v in raw.items()},
+                row_number=row_number,
+                raw_record={
+                    str(k or "__extra_columns__"): (
+                        ",".join(str(item) for item in v) if isinstance(v, list) else str(v or "")
+                    ) for k, v in raw.items()
+                },
                 errors=details,
             ))
     batch = MarketDataImportBatch(
