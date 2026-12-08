@@ -51,8 +51,10 @@ class EvidenceArtifact(EvidenceModel):
     retrieved_at: datetime
     rights_status: SourceRightsStatus = SourceRightsStatus.UNASSESSED
     rights_notes: Annotated[str | None, Field(max_length=1000)] = None
+    rights_assessed_by: Annotated[str | None, Field(min_length=1, max_length=200)] = None
+    rights_assessed_at: datetime | None = None
 
-    @field_validator("retrieved_at", "published_at")
+    @field_validator("retrieved_at", "published_at", "rights_assessed_at")
     @classmethod
     def timestamps_must_be_timezone_aware(cls, value: datetime | None) -> datetime | None:
         if value is not None and (value.tzinfo is None or value.utcoffset() is None):
@@ -70,6 +72,19 @@ class EvidenceArtifact(EvidenceModel):
     def publication_must_not_follow_retrieval(self) -> "EvidenceArtifact":
         if self.published_at is not None and self.published_at > self.retrieved_at:
             raise ValueError("published_at cannot follow retrieved_at")
+        assessed = self.rights_status is not SourceRightsStatus.UNASSESSED
+        assessment_fields = (self.rights_assessed_by, self.rights_assessed_at, self.rights_notes)
+        if assessed and not all(assessment_fields):
+            raise ValueError(
+                "an assessed rights status requires rights_assessed_by, "
+                "rights_assessed_at, and rights_notes"
+            )
+        if not assessed and any(assessment_fields):
+            raise ValueError(
+                "unassessed rights status cannot include assessment metadata"
+            )
+        if self.rights_assessed_at is not None and self.rights_assessed_at < self.retrieved_at:
+            raise ValueError("rights_assessed_at cannot precede retrieved_at")
         return self
 
 
