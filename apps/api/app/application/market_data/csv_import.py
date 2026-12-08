@@ -80,6 +80,7 @@ class MarketDataImportResult(BaseModel):
 
 
 class MarketDataImportStore(Protocol):
+    def transaction(self): ...
     def source_by_code(self, source_code: str) -> MarketDataSource | None: ...
     def begin_import(self, batch: MarketDataImportBatch) -> None: ...
     def contains_daily_bar(self, source_id: UUID, instrument_code: str, trade_date: date) -> bool: ...
@@ -158,9 +159,6 @@ def import_dse_csv(
             key = (key_code, trade_date)
             if not key_code:
                 raise ValueError("instrument/index code is required")
-            if key in seen:
-                duplicates += 1
-                continue
             if key in seen:
                 duplicates += 1
                 continue
