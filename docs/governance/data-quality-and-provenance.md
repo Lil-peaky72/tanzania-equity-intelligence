@@ -48,6 +48,19 @@ Checks should include:
 
 An anomaly is a review signal, not automatic proof that a source value is wrong.
 
+### Explicit unit interpretation
+
+Issuer fact imports use a closed, explicit unit map. For a dataset whose declared
+currency is `C`, the currently supported forms are `C billion`, `C million`,
+`C per share`, and `percent`. Currency-bearing units must match the dataset
+currency exactly. Unknown, ambiguous, padded, or mismatched unit strings are
+rejected; they are never silently assigned a generic `units` scale.
+
+Adding another unit or currency requires an explicit mapping and regression
+tests against source-linked examples. Do not infer conversion factors or change
+the reported numeric value during import. The captured value and reported unit
+remain intact for review.
+
 ## 5. Corrections and auditability
 
 Never overwrite an approved observation without retaining its prior state. A correction must record old and new values, reason, actor, timestamp, source evidence, and reviewer/approval where required.
