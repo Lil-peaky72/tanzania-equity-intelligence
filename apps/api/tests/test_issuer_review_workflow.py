@@ -112,8 +112,12 @@ def test_validator_cannot_make_final_decision_and_rejection_requires_reason():
             store, actor("validator-1", Role.REVIEWER), store.candidate.id,
             ReviewCommand(validation_report_id=validation.id, decision="approved"),
         )
-    with pytest.raises(Exception):
-        ReviewCommand(validation_report_id=validation.id, decision="rejected")
+    from app.application.issuer_reports.context import InvalidInputError
+    with pytest.raises(InvalidInputError):
+        decide_review(
+            store, actor("reviewer-2", Role.REVIEWER), store.candidate.id,
+            ReviewCommand(validation_report_id=validation.id, decision="rejected"),
+        )
 
 
 def test_duplicate_final_decision_is_rejected():
