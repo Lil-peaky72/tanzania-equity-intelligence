@@ -79,5 +79,5 @@ export async function postCalculation<TRequest extends object, TResult>(
     throw new Error("Calculation service returned an invalid response envelope.");
   }
 
-  return payload as CalculationEnvelope<TResult>;
+  return payload as unknown as CalculationEnvelope<TResult>;
 }
