@@ -22,14 +22,27 @@ SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', false);
 INSERT INTO public.user_profiles (user_id, display_name)
 VALUES ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'User A');
-INSERT INTO public.research_workspaces (owner_id, name, slug)
-VALUES ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Private workspace', 'private-workspace')
-RETURNING id AS workspace_a \gset
-INSERT INTO public.research_projects (workspace_id, owner_id, title)
-VALUES (:'workspace_a', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Private project')
-RETURNING id AS project_a \gset
+INSERT INTO public.research_workspaces (id, owner_id, name, slug)
+VALUES (
+  'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  'Private workspace',
+  'private-workspace'
+);
+INSERT INTO public.research_projects (id, workspace_id, owner_id, title)
+VALUES (
+  'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+  'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  'Private project'
+);
 INSERT INTO public.research_project_revisions (project_id, owner_id, revision_number, content)
-VALUES (:'project_a', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 1, '{"version":1}');
+VALUES (
+  'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  1,
+  '{"version":1}'
+);
 
 -- User B cannot read A's rows, forge ownership, or attach a project to A's workspace.
 RESET ROLE;
@@ -60,7 +73,7 @@ BEGIN
 
   BEGIN
     INSERT INTO public.research_projects (workspace_id, owner_id, title)
-    VALUES (:'workspace_a', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'Cross-owner project');
+    VALUES ('cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'Cross-owner project');
     RAISE EXCEPTION 'cross-owner project attachment unexpectedly succeeded';
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
