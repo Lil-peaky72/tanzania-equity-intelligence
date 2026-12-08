@@ -1,0 +1,243 @@
+"use client";
+
+import Link from "next/link";
+import { useState, type FormEvent } from "react";
+import {
+  ArrowLeft, Calculator, CheckCircle2, Plus, ShieldCheck, Trash2,
+  TrendingDown, Wallet,
+} from "lucide-react";
+import { postCalculation } from "@/lib/calculation-api";
+import type { CalculationPath } from "@/lib/calculation-api";
+import "./fixed-income.css";
+
+type Mode = "price" | "ytm" | "risk" | "spread";
+type CashFlow = { payment_date: string; amount: string };
+type Result = Record<string, unknown> & { method_version?: string };
+
+const conventions = ["ACT/365F", "ACT/360", "ACT/ACT ISDA", "30/360 US"];
+
+function display(value: unknown): string {
+  if (typeof value === "string") return value;
+  if (typeof value === "number") return value.toLocaleString("en-TZ");
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  return value == null ? "—" : String(value);
+}
+function percent(value: unknown): string {
+  const n = Number(value);
+  return Number.isFinite(n) ? `${(n * 100).toFixed(4)}%` : display(value);
+}
+function label(value: string): string {
+  return value.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+export function FixedIncomeWorkspace() {
+  const [mode, setMode] = useState<Mode>("price");
+  const [settlementDate, setSettlementDate] = useState("");
+  const [convention, setConvention] = useState("ACT/365F");
+  const [cashFlows, setCashFlows] = useState<CashFlow[]>([
+    { payment_date: "", amount: "" },
+    { payment_date: "", amount: "" },
+  ]);
+  const [yieldRate, setYieldRate] = useState("0.12");
+  const [dirtyPrice, setDirtyPrice] = useState("");
+  const [referenceYield, setReferenceYield] = useState("0.10");
+  const [creditSpread, setCreditSpread] = useState("0.02");
+  const [result, setResult] = useState<Result | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  function updateFlow(index: number, field: keyof CashFlow, value: string) {
+    setCashFlows((current) => current.map((flow, i) => i === index ? { ...flow, [field]: value } : flow));
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    setResult(null);
+    setLoading(true);
+    try {
+      const common = {
+        settlement_date: settlementDate,
+        convention,
+        cash_flows: cashFlows.map((flow) => ({
+          payment_date: flow.payment_date,
+          amount: flow.amount,
+        })),
+      };
+      let path: CalculationPath;
+      let input: Record<string, unknown>;
+      if (mode === "price") {
+        path = "fixed-income/bond-price";
+        input = { ...common, annual_effective_yield: yieldRate };
+      } else if (mode === "ytm") {
+        path = "fixed-income/ytm";
+        input = { ...common, dirty_price: dirtyPrice };
+      } else if (mode === "risk") {
+        path = "fixed-income/risk-measures";
+        input = { ...common, annual_effective_yield: yieldRate };
+      } else {
+        path = "fixed-income/credit-spread-risk";
+        input = {
+          ...common,
+          reference_yield: referenceYield,
+          credit_spread: creditSpread,
+          scenarios: [
+            { name: "Spread tightens 50 bps", spread_change: "-0.005" },
+            { name: "Spread widens 50 bps", spread_change: "0.005" },
+            { name: "Spread widens 100 bps", spread_change: "0.01" },
+          ],
+        };
+      }
+      const response = await postCalculation<Record<string, unknown>, Result>(path, input);
+      setResult(response.result);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "The calculation failed. Check the cash flows and assumptions.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const mainValue = result
+    ? mode === "price" ? result.dirty_price
+      : mode === "ytm" ? result.annual_effective_yield
+        : mode === "risk" ? result.modified_duration
+          : result.base_dirty_price
+    : null;
+
+  return (
+    <main className="app-shell fixed-income-shell">
+      <aside className="sidebar">
+        <Link className="brand" href="/" aria-label="TEI home">
+          <div className="brand-mark" aria-hidden="true"><span /><span /><span /></div>
+          <span className="brand-copy"><strong>TEI</strong><small>TANZANIA EQUITY INTELLIGENCE</small></span>
+        </Link>
+        <div className="workspace-switcher">
+          <div className="workspace-icon"><Wallet size={17} /></div>
+          <div><strong>Fixed income lab</strong><span>Bond valuation and risk</span></div>
+        </div>
+        <div className="nav-label">WORKSPACE</div>
+        <nav className="main-nav" aria-label="Fixed income navigation">
+          <Link className="nav-item" href="/"><ArrowLeft size={17} /><span>Overview</span></Link>
+          <Link className="nav-item active" href="/fixed-income"><Calculator size={17} /><span>Fixed income lab</span><span className="active-dot" /></Link>
+          <Link className="nav-item" href="/equity-valuation"><TrendingDown size={17} /><span>Equity valuation</span></Link>
+        </nav>
+        <div className="sidebar-bottom">
+          <div className="integrity-mini"><div className="integrity-icon"><ShieldCheck size={17} /></div><div><strong>Evidence first</strong><span>Explicit cash flows only</span></div></div>
+          <div className="sidebar-foot"><span>TEI FOUNDATION</span><span>DEVELOPMENT</span></div>
+        </div>
+      </aside>
+
+      <section className="main-area">
+        <header className="topbar">
+          <div className="breadcrumb"><Link href="/">Workspace</Link><span className="crumb-separator">/</span><strong>Fixed income</strong></div>
+          <div className="topbar-actions"><div className="environment-pill"><span /> DEVELOPMENT</div><div className="avatar" aria-label="Guest workspace">G</div></div>
+        </header>
+
+        <div className="content fi-content">
+          <section className="fi-heading">
+            <div>
+              <div className="eyebrow"><span className="eyebrow-line" /> TANZANIAN FIXED-INCOME ANALYSIS</div>
+              <h1>Fixed income <em>laboratory.</em></h1>
+              <p>Price explicit bond cash flows, solve annual-effective yield to maturity, measure duration and convexity, and stress credit spreads using a consistent day-count basis.</p>
+            </div>
+            <div className="fi-version"><span>CALCULATION ENGINE</span><strong>Decimal precision</strong><small>Method version returned per calculation</small></div>
+          </section>
+
+          <section className="fi-integrity">
+            <ShieldCheck size={18} />
+            <div><strong>No coupon schedule is inferred.</strong><span>Enter every payment and redemption cash flow with its actual date. Select the day-count convention explicitly. All amounts must use the same currency and price basis.</span></div>
+          </section>
+
+          <section className="fi-workspace">
+            <div className="fi-panel">
+              <div className="fi-panel-heading">
+                <div><span className="fi-overline">ANALYSIS MODE</span><h2>Choose a bond calculation</h2></div>
+                <Calculator size={19} />
+              </div>
+              <div className="fi-tabs" role="tablist" aria-label="Fixed income calculation">
+                {([
+                  ["price", "Bond price"],
+                  ["ytm", "Yield to maturity"],
+                  ["risk", "Duration & risk"],
+                  ["spread", "Credit spread"],
+                ] as const).map(([value, text]) => (
+                  <button key={value} type="button" role="tab" aria-selected={mode === value} className={mode === value ? "fi-tab active" : "fi-tab"} onClick={() => { setMode(value); setResult(null); setError(null); }}>{text}</button>
+                ))}
+              </div>
+              <form onSubmit={submit}>
+                <div className="fi-form-grid">
+                  <label><span>Settlement date</span><input type="date" value={settlementDate} onChange={(event) => setSettlementDate(event.target.value)} required /></label>
+                  <label><span>Day-count convention</span><select value={convention} onChange={(event) => setConvention(event.target.value)}>{conventions.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
+                  {mode === "price" || mode === "risk" ? (
+                    <label><span>Annual effective yield (decimal)</span><input type="number" step="any" value={yieldRate} onChange={(event) => setYieldRate(event.target.value)} required /><small>Example: 0.12 means 12% per year.</small></label>
+                  ) : null}
+                  {mode === "ytm" ? (
+                    <label><span>Observed dirty / invoice price</span><input type="number" step="any" value={dirtyPrice} onChange={(event) => setDirtyPrice(event.target.value)} required /><small>Must be in the same currency units as the cash flows.</small></label>
+                  ) : null}
+                  {mode === "spread" ? (
+                    <>
+                      <label><span>Reference yield (decimal)</span><input type="number" step="any" value={referenceYield} onChange={(event) => setReferenceYield(event.target.value)} required /></label>
+                      <label><span>Initial credit spread (decimal)</span><input type="number" step="any" value={creditSpread} onChange={(event) => setCreditSpread(event.target.value)} required /></label>
+                    </>
+                  ) : null}
+                </div>
+
+                <div className="fi-cash-heading"><div><span className="fi-overline">CONTRACTUAL CASH FLOWS</span><h3>Payment schedule</h3><p>Dates must be strictly increasing and later than settlement.</p></div><span>{cashFlows.length} ROWS</span></div>
+                <div className="fi-flow-list">
+                  {cashFlows.map((flow, index) => (
+                    <div className="fi-flow-row" key={index}>
+                      <span className="fi-flow-index">{String(index + 1).padStart(2, "0")}</span>
+                      <label><span>Payment date</span><input type="date" value={flow.payment_date} onChange={(event) => updateFlow(index, "payment_date", event.target.value)} required /></label>
+                      <label><span>Amount</span><input type="number" step="any" min="0.00000001" value={flow.amount} onChange={(event) => updateFlow(index, "amount", event.target.value)} placeholder="Coupon or redemption" required /></label>
+                      <button className="fi-remove" type="button" aria-label={`Remove cash flow ${index + 1}`} disabled={cashFlows.length <= 1} onClick={() => setCashFlows((current) => current.length > 1 ? current.filter((_, i) => i !== index) : current)}><Trash2 size={15} /></button>
+                    </div>
+                  ))}
+                </div>
+                <div className="fi-actions">
+                  <button className="fi-add" type="button" onClick={() => setCashFlows((current) => [...current, { payment_date: "", amount: "" }])}><Plus size={15} /> Add payment</button>
+                  <button className="fi-submit" type="submit" disabled={loading}>{loading ? "Calculating…" : "Run calculation"}</button>
+                </div>
+              </form>
+              {error ? <div className="fi-error" role="alert">{error}</div> : null}
+            </div>
+
+            <aside className="fi-method-panel">
+              <div className="fi-panel-heading"><div><span className="fi-overline">METHODOLOGY</span><h2>Model boundaries</h2></div><ShieldCheck size={19} /></div>
+              <div className="fi-rule"><strong>Explicit cash-flow pricing</strong><span>Each future amount is discounted using the annual-effective yield and selected year fraction.</span></div>
+              <div className="fi-rule"><strong>Bracketed YTM solver</strong><span>Bisection solves for a yield that reprices the supplied dirty price within a requested precision.</span></div>
+              <div className="fi-rule"><strong>Duration, convexity and DV01</strong><span>Measures are calculated from discounted cash flows. DV01 is an exact one-basis-point repricing loss.</span></div>
+              <div className="fi-rule"><strong>Credit spread risk</strong><span>Parallel spread shocks hold the reference yield constant. This isolates spread risk; it is not a default-probability or full yield-curve model.</span></div>
+              <div className="fi-limit">No bond terms, coupon frequency, settlement conventions, market yields or security prices are automatically sourced or assumed.</div>
+            </aside>
+          </section>
+
+          {result ? (
+            <section className="fi-results" aria-live="polite">
+              <div className="fi-result-heading"><div><span className="fi-overline">CALCULATION OUTPUT</span><h2>Results</h2><p>Method version {display(result.method_version)} · {convention}</p></div><span className="fi-success"><CheckCircle2 size={14} /> CALCULATED</span></div>
+              <div className="fi-result-hero"><span>{mode === "price" ? "DIRTY / PRESENT VALUE" : mode === "ytm" ? "ANNUAL EFFECTIVE YTM" : mode === "risk" ? "MODIFIED DURATION" : "BASE DIRTY PRICE"}</span><strong>{mode === "ytm" ? percent(mainValue) : display(mainValue)}</strong><small>{mode === "risk" ? "Years; first-order price sensitivity per unit yield change" : "Calculated from the cash flows and conventions supplied above"}</small></div>
+              <div className="fi-result-grid">
+                {Object.entries(result).filter(([key, value]) => key !== "discounted_cash_flows" && key !== "scenarios" && key !== "method_version" && (typeof value === "string" || typeof value === "number")).map(([key, value]) => (
+                  <article key={key}><span>{label(key)}</span><strong>{key.includes("yield") || key.includes("spread") ? percent(value) : display(value)}</strong></article>
+                ))}
+              </div>
+              {Array.isArray(result.scenarios) ? (
+                <div className="fi-scenarios"><div className="fi-cash-heading"><div><span className="fi-overline">PARALLEL SHOCKS</span><h3>Credit-spread scenarios</h3></div></div>
+                  <div className="fi-table-scroll"><table><thead><tr><th>Scenario</th><th>Spread change</th><th>Stressed yield</th><th>Stressed price</th><th>Price change</th><th>Return</th></tr></thead><tbody>
+                    {(result.scenarios as Record<string, unknown>[]).map((scenario, index) => <tr key={index}><th>{display(scenario.name)}</th><td>{percent(scenario.spread_change)}</td><td>{percent(scenario.stressed_yield)}</td><td>{display(scenario.stressed_dirty_price)}</td><td>{display(scenario.price_change)}</td><td>{percent(scenario.return_on_dirty_price)}</td></tr>)}
+                  </tbody></table></div>
+                </div>
+              ) : null}
+              {Array.isArray(result.discounted_cash_flows) ? (
+                <div className="fi-scenarios"><div className="fi-cash-heading"><div><span className="fi-overline">PRICE DECOMPOSITION</span><h3>Discounted cash flows</h3></div></div>
+                  <div className="fi-table-scroll"><table><thead><tr><th>Payment date</th><th>Cash flow</th><th>Year fraction</th><th>Present value</th></tr></thead><tbody>
+                    {(result.discounted_cash_flows as Record<string, unknown>[]).map((flow, index) => <tr key={index}><th>{display(flow.payment_date)}</th><td>{display(flow.amount)}</td><td>{display(flow.year_fraction)}</td><td>{display(flow.present_value)}</td></tr>)}
+                  </tbody></table></div>
+                </div>
+              ) : null}
+            </section>
+          ) : null}
+        </div>
+      </section>
+    </main>
+  );
+}
