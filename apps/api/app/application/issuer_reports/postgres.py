@@ -175,6 +175,17 @@ class PostgresWorkflowStore:
         return tuple(result)
 
 
+    def lock_candidate(self, candidate_id: UUID) -> None:
+        active = self._connection.get()
+        if active is None:
+            raise RuntimeError("Candidate row locks require an active workflow transaction.")
+        row = active.execute(
+            "select id from public.tei_observation_candidates where id=%s for update",
+            (candidate_id,),
+        ).fetchone()
+        if row is None:
+            raise LookupError("Observation candidate not found.")
+
     # -- revision, validation and review persistence --------------------
     def get_candidate(self, candidate_id: UUID) -> ObservationCandidate | None:
         for report_id_row in [self._execute(
