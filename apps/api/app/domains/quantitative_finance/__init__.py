@@ -197,3 +197,15 @@ __all__ += [
     "calculate_peer_median_multiple",
     "calculate_trading_multiples",
 ]
+
+from .money_weighted_returns import (
+    DatedCashFlow,
+    MoneyWeightedReturnResult,
+    calculate_money_weighted_return,
+)
+
+__all__ += [
+    "DatedCashFlow",
+    "MoneyWeightedReturnResult",
+    "calculate_money_weighted_return",
+]
