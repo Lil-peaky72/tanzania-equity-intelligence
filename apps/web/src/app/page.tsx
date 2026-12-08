@@ -29,6 +29,8 @@ const navigation = [
   { label: "Overview", href: "#overview", icon: Activity, active: true },
   { label: "Market intelligence", href: "/market-intelligence", icon: ChartNoAxesCombined },
   { label: "Company intelligence", href: "/issuer-reports", icon: Building2 },
+  { label: "Company research", href: "/company-research", icon: Building2 },
+  { label: "Equity screener", href: "/equity-screener", icon: Search },
   { label: "Equity valuation", href: "/equity-valuation", icon: Calculator },
   { label: "Cost of capital", href: "/cost-of-capital", icon: Calculator },
   { label: "Equity liquidity", href: "/equity-liquidity", icon: BarChart3 },
@@ -280,6 +282,10 @@ export default function HomePage() {
                     <Link className="module-link" href={module.href}>Open market intelligence</Link>
                   ) : module.href === "/issuer-reports" ? (
                     <Link className="module-link" href={module.href}>Open report workspace</Link>
+                  ) : module.href === "/company-research" ? (
+                    <Link className="module-link" href={module.href}>Open company research</Link>
+                  ) : module.href === "/equity-screener" ? (
+                    <Link className="module-link" href={module.href}>Open equity screener</Link>
                   ) : module.href === "/equity-valuation" ? (
                     <Link className="module-link" href={module.href}>Open valuation lab</Link>
                   ) : module.href === "/cost-of-capital" ? (
