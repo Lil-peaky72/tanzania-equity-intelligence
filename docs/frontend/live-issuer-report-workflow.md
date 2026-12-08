@@ -10,7 +10,14 @@ Set these public web variables in the web deployment:
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`: Supabase anon/publishable key
 - `NEXT_PUBLIC_TEI_API_URL`: base URL of the TEI FastAPI service, without an API path
 
-On the API deployment, set `TEI_WEB_ORIGINS` to a comma-separated allow-list of the exact web origins (for example, the production Vercel origin and a staging origin). The API enables CORS only for those configured origins; it does not use a wildcard.
+On the API deployment, configure the server-side dependencies:
+
+- `TEI_DATABASE_URL`: durable PostgreSQL connection
+- `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY`: server-side Supabase Auth/role lookup and private Storage access
+- `TEI_CLAMD_HOST` (and optional port/timeout): private-network ClamAV daemon
+- `TEI_WEB_ORIGINS`: comma-separated allow-list of exact web origins (for example, production Vercel and staging origins)
+
+The API enables CORS only for the configured origins; it does not use a wildcard. Keep the service-role key and database URL server-only. Never expose them as `NEXT_PUBLIC_*` variables.
 
 The browser signs in through Supabase Auth and keeps the access token in component memory only. A page refresh requires signing in again. The browser never receives the Supabase service-role key or the calculation service secret.
 
