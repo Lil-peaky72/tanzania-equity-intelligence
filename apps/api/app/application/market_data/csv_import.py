@@ -122,6 +122,22 @@ class MarketDataImportBatch(BaseModel):
     duplicate_count: int = Field(ge=0)
     status: str
 
+    @field_validator("imported_at")
+    @classmethod
+    def aware_import_time(cls, value):
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("imported_at must include a timezone")
+        return value
+
+    @field_validator("filename")
+    @classmethod
+    def safe_filename(cls, value):
+        if "/" in value or chr(92) in value or value in {".", ".."}:
+            raise ValueError("filename must be a basename, not a path")
+        if any(ord(char) < 32 for char in value):
+            raise ValueError("filename cannot contain control characters")
+        return value
+
 
 class MarketDataImportResult(BaseModel):
     model_config = ConfigDict(frozen=True)
@@ -129,6 +145,10 @@ class MarketDataImportResult(BaseModel):
     accepted: tuple[EquityDailyBar | IndexDailyLevel, ...]
     quarantined: tuple[QuarantinedRow, ...]
     duplicates: int
+
+
+class DuplicateMarketDataImport(ValueError):
+    """The exact source file has already been ingested."""
 
 
 class MarketDataImportStore(Protocol):
