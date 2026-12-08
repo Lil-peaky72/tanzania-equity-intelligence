@@ -126,7 +126,7 @@ export function AcademicResearchWorkspace() {
   }, []);
 
   useEffect(() => {
-    if (!authUser) { setSavedProjects([]); setActiveProjectId(null); return; }
+    if (!authUser) return;
     let active = true;
     fetch("/api/research-projects", { cache: "no-store" })
       .then(async (response) => {
