@@ -127,6 +127,13 @@ class IssuerReportService:
         return report
 
     # -- use cases -------------------------------------------------------
+    def list_reports(self, ctx: ActorContext) -> tuple[IssuerReport, ...]:
+        """List only reports visible through the actor's global or issuer grant."""
+        return tuple(
+            report for report in self._store.list_reports()
+            if ctx.has_any_role_for_issuer(_WORKSPACE_ROLES, report.issuer_code)
+        )
+
     def register_report(
         self, ctx: ActorContext, command: RegisterReportCommand
     ) -> IssuerReport:

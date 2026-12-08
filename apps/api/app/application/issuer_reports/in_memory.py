@@ -57,6 +57,9 @@ class InMemoryWorkflowStore:
     def get_report(self, report_id: UUID) -> IssuerReport | None:
         return self._reports.get(report_id)
 
+    def list_reports(self) -> tuple[IssuerReport, ...]:
+        return tuple(sorted(self._reports.values(), key=lambda item: (item.registered_at, str(item.id)), reverse=True))
+
     # -- evidence --------------------------------------------------------
     def add_evidence(self, report_id: UUID, artifact: EvidenceArtifact) -> None:
         if artifact.id in self._evidence:

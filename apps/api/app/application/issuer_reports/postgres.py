@@ -71,6 +71,20 @@ class PostgresWorkflowStore:
         row = self._execute("select id,issuer_code,title,period_type,period_start,period_end,consolidation_scope,reporting_currency,registered_by::text as registered_by,registered_at from public.tei_issuer_reports where id=%s",(report_id,),returning=True)
         return IssuerReport.model_validate(row) if row else None
 
+    def list_reports(self) -> tuple[IssuerReport, ...]:
+        """Return newest report metadata; authorization is applied by the service."""
+        sql = """select id,issuer_code,title,period_type,period_start,period_end,
+                 consolidation_scope,reporting_currency,registered_by::text as registered_by,
+                 registered_at from public.tei_issuer_reports
+                 order by registered_at desc,id desc limit 250"""
+        active = self._connection.get()
+        if active is not None:
+            rows = active.execute(sql).fetchall()
+        else:
+            with psycopg.connect(self._database_url, row_factory=dict_row) as conn:
+                rows = conn.execute(sql).fetchall()
+        return tuple(IssuerReport.model_validate(row) for row in rows)
+
     def add_evidence(self, report_id: UUID, artifact: EvidenceArtifact) -> None:
         self._execute(
             """insert into public.tei_evidence_artifacts
