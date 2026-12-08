@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import { normalizePortfolioStressInput } from "../../../../lib/portfolio-stress-proxy";
 
 export const runtime = "nodejs";
+
+const MAX_REQUEST_BYTES = 1_048_576;
 
 export async function POST(request: NextRequest) {
   const apiBase = process.env.TEI_API_BASE_URL;
@@ -18,37 +21,44 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const contentType = request.headers.get("content-type") ?? "";
+  if (!contentType.toLowerCase().includes("application/json")) {
+    return NextResponse.json({ detail: "Calculation requests must use application/json." }, { status: 415 });
+  }
+
+  const contentLength = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(contentLength) && contentLength > MAX_REQUEST_BYTES) {
+    return NextResponse.json({ detail: "Calculation request exceeds the 1 MB limit." }, { status: 413 });
+  }
+
+  let rawBody: string;
+  try {
+    rawBody = await request.text();
+  } catch {
+    return NextResponse.json({ detail: "Request body could not be read." }, { status: 400 });
+  }
+  if (new TextEncoder().encode(rawBody).byteLength > MAX_REQUEST_BYTES) {
+    return NextResponse.json({ detail: "Calculation request exceeds the 1 MB limit." }, { status: 413 });
+  }
+
   let input: unknown;
   try {
-    input = await request.json();
+    input = JSON.parse(rawBody);
   } catch {
     return NextResponse.json({ detail: "Request body must be valid JSON." }, { status: 400 });
   }
 
-  if (typeof input !== "object" || input === null || Array.isArray(input)) {
-    return NextResponse.json({ detail: "Request body must be an object." }, { status: 400 });
-  }
-
-  const value = input as Record<string, unknown>;
-  if (
-    typeof value.scenarioId !== "string" ||
-    typeof value.scenarioName !== "string" ||
-    typeof value.assumptionNotes !== "string" ||
-    typeof value.portfolioValueTzs !== "number" ||
-    typeof value.weights !== "object" || value.weights === null || Array.isArray(value.weights) ||
-    typeof value.assetShocks !== "object" || value.assetShocks === null || Array.isArray(value.assetShocks)
-  ) {
+  const payload = normalizePortfolioStressInput(input);
+  if (!payload) {
     return NextResponse.json({ detail: "Portfolio stress input is incomplete or malformed." }, { status: 422 });
   }
-
-  const toDecimalStrings = (record: Record<string, unknown>) =>
-    Object.fromEntries(
-      Object.entries(record).map(([key, item]) => [key, String(item)]),
-    );
 
   let target: URL;
   try {
     target = new URL("/api/v1/calculations/portfolio/stress", apiBase);
+    if (target.protocol !== "https:" && target.hostname !== "localhost" && target.hostname !== "127.0.0.1") {
+      return NextResponse.json({ detail: "Calculation API must use HTTPS outside local development." }, { status: 500 });
+    }
   } catch {
     return NextResponse.json({ detail: "TEI_API_BASE_URL is invalid." }, { status: 500 });
   }
@@ -58,21 +68,23 @@ export async function POST(request: NextRequest) {
       method: "POST",
       headers: { "content-type": "application/json", "x-tei-api-key": serviceSecret },
       cache: "no-store",
-      body: JSON.stringify({
-        scenario_id: value.scenarioId,
-        scenario_name: value.scenarioName,
-        scenario_type: "hypothetical",
-        portfolio_value: String(value.portfolioValueTzs),
-        weights: toDecimalStrings(value.weights as Record<string, unknown>),
-        asset_shocks: toDecimalStrings(value.assetShocks as Record<string, unknown>),
-        assumption_notes: value.assumptionNotes,
-      }),
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(20_000),
     });
-    const body = await upstream.json().catch(() => ({ detail: "Calculation service returned invalid JSON." }));
-    return NextResponse.json(body, { status: upstream.status });
+    const responseBody = await upstream.text();
+    let responsePayload: unknown;
+    try {
+      responsePayload = JSON.parse(responseBody);
+    } catch {
+      return NextResponse.json(
+        { detail: "Calculation service returned an invalid response." },
+        { status: 502 },
+      );
+    }
+    return NextResponse.json(responsePayload, { status: upstream.status });
   } catch {
     return NextResponse.json(
-      { detail: "The calculation service could not be reached. Check TEI_API_BASE_URL and backend availability." },
+      { detail: "The calculation service could not be reached or timed out." },
       { status: 502 },
     );
   }
