@@ -29,6 +29,7 @@ const ALLOWED_CALCULATIONS = new Set([
   "earnings-quality/analyze",
   "earnings-quality/compare",
   "portfolio/return-statistics",
+  "portfolio/xirr",
   "portfolio/covariance",
   "portfolio/risk",
   "portfolio/annualize",
