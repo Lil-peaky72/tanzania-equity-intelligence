@@ -1,8 +1,7 @@
-from unittest.mock import AsyncMock, patch
+import asyncio
+from unittest.mock import patch
 from uuid import uuid4
 
-import httpx
-import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -10,8 +9,7 @@ from app.api.issuer_auth import authenticated_issuer_actor
 from app.application.issuer_reports.context import Role
 
 
-@pytest.mark.anyio
-async def test_auth_dependency_verifies_user_and_uses_only_global_database_roles(monkeypatch):
+def test_auth_dependency_verifies_user_and_uses_only_global_database_roles(monkeypatch):
     actor_id = str(uuid4())
     monkeypatch.setenv("SUPABASE_URL", "https://project.supabase.co")
     monkeypatch.setenv("SUPABASE_ANON_KEY", "anon-test")
@@ -37,10 +35,13 @@ async def test_auth_dependency_verifies_user_and_uses_only_global_database_roles
             assert headers["Authorization"] == "Bearer service-test"
             return Response(200, [{"role": "analyst", "issuer_code": None}])
 
-    with patch("app.api.issuer_auth.httpx.AsyncClient", return_value=Client()):
-        request = type("Request", (), {"headers": {}})()
-        credentials = type("Credentials", (), {"scheme": "Bearer", "credentials": "user-jwt"})()
-        actor = await authenticated_issuer_actor(request, credentials)
+    async def run():
+        with patch("app.api.issuer_auth.httpx.AsyncClient", return_value=Client()):
+            request = type("Request", (), {"headers": {}})()
+            credentials = type("Credentials", (), {"scheme": "Bearer", "credentials": "user-jwt"})()
+            return await authenticated_issuer_actor(request, credentials)
+
+    actor = asyncio.run(run())
     assert actor.actor_id == actor_id
     assert actor.roles == frozenset({Role.ANALYST})
     assert actor.correlation_id == f"req-{actor_id}"
