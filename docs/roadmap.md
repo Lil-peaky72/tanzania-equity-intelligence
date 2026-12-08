@@ -21,7 +21,8 @@ The roadmap is gated by evidence and review, not by a fixed number of coding pha
 - [x] Add domain-level human review and independent maker-checker transition rules
 - [ ] Finalise issuer, security, source, observation, validation, review, and audit schema
 - [ ] Approve roles, identity mapping, RLS, audit retention, and correction/version semantics
-- [ ] Review and approve migrations, RLS, migration tests, and database security before deployment
+- [x] Apply the core, issuer-workflow, maker-checker, market-data, retention, and private-bucket migrations to the dedicated TEI Supabase project; verify RLS is enabled on public tables
+- [ ] Complete independent security review of roles, policies, retention, and correction/version semantics before governed production use
 
 ## Phase 3 — First vertical workflow
 - [x] Implement issuer-report domain and application services for report intake, evidence registration, manual extraction runs, and candidate recording
@@ -32,7 +33,8 @@ The roadmap is gated by evidence and review, not by a fixed number of coding pha
 - [x] Connect the frontend issuer workspace to the authenticated API
 - [x] Add liveness and dependency-readiness endpoints; absent infrastructure fails closed
 - [ ] Review and approve issuer/observation schema, role mapping, RLS, audit and retention policy
-- [ ] Apply migrations and configure isolated staging Auth, database, private bucket, and malware scanner
+- [x] Apply issuer-workflow migrations and provision the private evidence bucket in the TEI Supabase project
+- [ ] Configure API database/service credentials, Auth users and issuer role grants, and a reachable malware scanner; verify in isolated staging
 - [ ] Complete a staging end-to-end test from evidence upload through approval
 - [ ] Import one issuer annual report as preserved source evidence and manually extract a scoped set of statement values
 - [x] Connect approved observations to FCFF DCF with explicit concept mapping, revision-safe approved-fact selection, and source-hash lineage
