@@ -18,11 +18,14 @@ period and currency basis. Price return histories must already reflect the
 selected corporate-action and cash-distribution treatment; the engine does not
 adjust prices or infer total returns.
 
-Numerical calculations use Python `Decimal` with 50 significant digits and
-round-to-nearest, ties-to-even, independent of the caller's Decimal precision
-and rounding mode. No presentation rounding is applied. Inputs
-must be finite `Decimal` values; binary floats are rejected. The result
-dataclasses carry the method version.
+New return-compounding, date-aligned covariance, matrix-risk, and optimisation
+operations use Python `Decimal` with 50 significant digits and round-to-
+nearest, ties-to-even, independent of the caller's Decimal precision and
+rounding mode. No presentation rounding is applied. Inputs must be finite
+`Decimal` values; binary floats are rejected. Results carry the method
+version. Existing `calculate_return_statistics`, `calculate_covariance_analysis`,
+`calculate_portfolio_risk`, and `annualize_risk_statistics` APIs retain their
+established formulas and Decimal-context behavior for compatibility.
 
 ## 2. Weighted portfolio and time-series returns
 
@@ -33,13 +36,15 @@ arithmetic weighted portfolio return is:
 R_p = \sum_{i=1}^{N} w_i r_i
 \]
 
-Weights must sum to one within an absolute tolerance of \(10^{-40}\). They are
-not silently normalized. Negative weights (short positions) are allowed, and
-gross leverage is not capped. A single-period return uses the supplied
-beginning-of-period weights. The dated-series helper reuses the same weights
-at each observation, which represents periodic rebalancing to those target
-weights; it does not calculate turnover, intra-period trading, cash flows, or
-transaction costs.
+Weights must sum exactly to one for the existing portfolio-risk API. The new
+weighted-return calculation allows a \(10^{-40}\) absolute sum tolerance but
+does not normalize weights. Negative weights represent short positions. The
+legacy portfolio-risk calculation is long-only by default and requires
+`allow_short_selling=True` to accept short positions. A single-period return
+uses the supplied beginning-of-period weights. The dated-series helper reuses
+the same weights at each observation, representing periodic rebalancing to
+those target weights; it does not calculate turnover, intra-period trading,
+cash flows, or transaction costs.
 
 For a sequence of period returns, cumulative return compounds wealth:
 
@@ -91,8 +96,9 @@ Covariance and correlation support:
 - `COMMON_DATES`: use the same complete-case date intersection for every pair.
 
 At least two aligned observations are required for every sample covariance or
-correlation. Correlation is undefined for a zero-variance asset and raises an
-input error rather than returning an arbitrary value.
+correlation. Correlation is undefined for a zero-variance asset and is
+represented by `None`, matching the existing TEI analytics contract; it is not
+replaced with zero or another arbitrary value.
 
 Results retain the selected alignment, pairwise observation counts, and the
 exact aligned dates used for each matrix entry. Explicit matrices carry empty
@@ -121,11 +127,12 @@ deviation is the root mean square of shortfalls, divided by all observations:
 \min(r_t-\tau,0)^2}
 \]
 
-Maximum drawdown is reported as a non-positive simple-return loss. Starting
+Maximum drawdown follows the existing TEI API convention as a non-negative
+loss fraction. Starting
 wealth and its initial peak are both one. At each period \(t\), wealth is
 updated by \(W_t=W_{t-1}(1+r_t)\), the peak by
-\(H_t=\max(H_{t-1},W_t)\), and drawdown by \(W_t/H_t-1\). The reported value is
-the minimum drawdown over the observed path.
+\(H_t=\max(H_{t-1},W_t)\), and drawdown by \(1-W_t/H_t\). The reported value is
+the maximum drawdown over the observed path.
 
 ## 5. Covariance and correlation
 
@@ -159,8 +166,9 @@ For expected asset returns \(\mu\), weights \(w\), and covariance matrix
 
 Portfolio standard deviation is \(\sigma_p=\sqrt{\sigma_p^2}\). Expected
 returns and covariance entries must use the same period and asset order.
-Weights are fully invested under the tolerance described above; shorts and
-unrestricted leverage remain allowed.
+Weights must sum exactly to one. The existing risk API is long-only unless
+short selling is explicitly enabled. The Markowitz optimiser is separately
+documented as unrestricted.
 
 For \(\sigma_p>0\), marginal and component contributions to volatility are:
 
@@ -169,11 +177,18 @@ MRC_i = \frac{(\Sigma w)_i}{\sigma_p},\qquad
 CRC_i = w_i MRC_i
 \]
 
+Percentage contribution is \(PCR_i=CRC_i/\sigma_p\). Component contributions
+sum to \(\sigma_p\), and percentage contributions sum to one, subject to
+Decimal precision.
+
 Component contributions may be negative for hedging positions, and their sum
 reconciles to portfolio standard deviation up to Decimal calculation
-precision. For an exactly zero-variance portfolio, component contributions
-are zero and marginal contributions are `None` because the volatility
-derivative is undefined at zero.
+precision. The established risk-attribution API rejects zero-variance
+portfolios by default because marginal contribution to volatility is
+undefined there. The explicit `allow_zero_variance=True` option on the
+covariance-input calculation is used by the optimiser for valid zero-risk
+solutions; in that case component contributions are zero and undefined
+marginal and percentage contributions are represented by `None`.
 
 ## 7. Markowitz optimisation and efficient frontier
 
@@ -196,7 +211,9 @@ and solves it using deterministic partial-pivot Gauss-Jordan elimination in
 Decimal arithmetic. The global minimum-variance portfolio omits the target
 return constraint. An efficient frontier is the set of solutions for the
 explicit target returns supplied by the caller; no target grid, forecast, or
-risk-free rate is invented.
+risk-free rate is invented. Target-return feasibility is checked to an
+absolute Decimal residual tolerance of \(10^{-40}\); caller weights are never
+normalized.
 
 The model is **unconstrained except for full investment**: short selling and
 unbounded gross leverage are allowed. There are no long-only, position-limit,
