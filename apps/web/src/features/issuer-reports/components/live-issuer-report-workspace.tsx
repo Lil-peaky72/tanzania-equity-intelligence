@@ -206,7 +206,7 @@ export function LiveIssuerReportWorkspace() {
     const validation = validations[candidateId];
     if (!validation) { setError("Validate the candidate or revision before review."); return; }
     const reason = decision === "rejected" ? window.prompt("Reason for rejection?") ?? "" : undefined;
-    if (decision === "rejected" && !reason.trim()) return;
+    if (decision === "rejected" && !(reason ?? "").trim()) return;
     setBusy(true); setError(""); setNotice("");
     try {
       await withSession(token => issuerReportApi.reviewCandidate(token, candidateId, validation.id, decision, reason));
