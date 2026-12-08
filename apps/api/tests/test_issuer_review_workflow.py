@@ -43,6 +43,8 @@ class Store:
     def transaction(self):
         from contextlib import nullcontext
         return nullcontext()
+    def lock_candidate(self, candidate_id):
+        assert candidate_id == self.candidate.id
     def get_candidate(self, candidate_id):
         return self.candidate if candidate_id == self.candidate.id else None
     def get_candidate_report_id(self, candidate_id):
