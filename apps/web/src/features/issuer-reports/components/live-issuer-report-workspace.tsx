@@ -60,7 +60,8 @@ type PdfFinancialCandidate = {concept_code:string;reported_label:string;value:st
 type PdfTextItem = {str:string;transform:number[];width:number;};
 async function extractPdfFinancialRows(file:File):Promise<{candidates:PdfFinancialCandidate[];pages:number;skipped:number;reason:string}>{
  const pdfjs=await import("pdfjs-dist/legacy/build/pdf.mjs");
- const document=await pdfjs.getDocument({data:new Uint8Array(await file.arrayBuffer()),disableWorker:true}).promise;
+ pdfjs.GlobalWorkerOptions.workerSrc=new URL("pdfjs-dist/legacy/build/pdf.worker.mjs",import.meta.url).toString();
+ const document=await pdfjs.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
  const pageCount=document.numPages;if(pageCount>300){await document.destroy();throw new Error("PDF extraction is limited to 300 pages per report.");}
  const aliases=new Map<string,string>();for(const [code,names] of CONCEPT_ALIASES)for(const name of names)aliases.set(name,code);
  const candidates:PdfFinancialCandidate[]=[];let skipped=0;
