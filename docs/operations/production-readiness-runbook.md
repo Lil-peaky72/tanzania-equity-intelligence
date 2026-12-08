@@ -32,8 +32,9 @@ separately controlled encrypted export for disaster recovery. The repository
 includes `scripts/backup/backup-db.sh` and `scripts/backup/restore-db.sh`.
 The backup script streams a custom-format dump directly through age encryption
 and writes a SHA-256 manifest. The restore script verifies that manifest,
-requires a separate restore URL, and refuses a target identical to
-`TEI_DATABASE_URL`. Both require the operator to supply the recipient or
+requires a separate restore URL, refuses a target identical to
+`TEI_DATABASE_URL`, and requires the explicit
+`TEI_RESTORE_CONFIRMATION=ISOLATED_NON_PRODUCTION` acknowledgement. Both require the operator to supply the recipient or
 identity; no key is stored in the repository.
 
 A PostgreSQL logical export can also be created manually with:
