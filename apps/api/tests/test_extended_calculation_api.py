@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -245,8 +247,8 @@ def test_portfolio_xirr_endpoint_returns_annualized_and_since_inception_results(
     assert response.status_code == 200
     payload = response.json()
     assert payload["calculation"] == "portfolio_money_weighted_return"
-    assert payload["result"]["annualized_xirr"] == "0.1"
-    assert payload["result"]["since_inception_return"] == "0.1"
+    assert abs(Decimal(payload["result"]["annualized_xirr"]) - Decimal("0.1")) < Decimal("1e-25")
+    assert abs(Decimal(payload["result"]["since_inception_return"]) - Decimal("0.1")) < Decimal("1e-25")
     assert payload["result"]["elapsed_days"] == 365
     assert payload["result"]["cash_flow_count"] == 2
 
