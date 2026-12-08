@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useCallback, useMemo, useState, type FormEvent } from "react";
 import { issuerReportApi, signInWithPassword, type AuthSession, type CandidateRecord, type ReportWorkspace } from "../issuer-report-api";
 
 const fieldClass = "live-issuer-field";
@@ -225,14 +226,10 @@ export function LiveIssuerReportWorkspace() {
 
   const selectedReport = useMemo(() => reports.find(item => item.id === reportId), [reports, reportId]);
 
-  useEffect(() => {
-    if (session && !workspace && reportId) void loadWorkspace(reportId);
-  }, [session, workspace, reportId, loadWorkspace]);
-
   if (!session) {
     return (
       <main className="live-issuer-shell">
-        <header className="live-issuer-header"><a href="/">TEI</a><span>ISSUER WORKFLOW</span></header>
+        <header className="live-issuer-header"><Link href="/">TEI</Link><span>ISSUER WORKFLOW</span></header>
         <section className="live-issuer-card live-issuer-auth">
           <span className="live-issuer-kicker">AUTHENTICATED RESEARCH</span>
           <h1>Issuer report workspace</h1>
@@ -252,7 +249,7 @@ export function LiveIssuerReportWorkspace() {
 
   return (
     <main className="live-issuer-shell">
-      <header className="live-issuer-header"><a href="/">TEI</a><span>ISSUER WORKFLOW</span><span className="live-issuer-user">{session.user.email ?? session.user.id} · <button onClick={() => { setSession(null); setWorkspace(null); setReports([]); }}>Sign out</button></span></header>
+      <header className="live-issuer-header"><Link href="/">TEI</Link><span>ISSUER WORKFLOW</span><span className="live-issuer-user">{session.user.email ?? session.user.id} · <button onClick={() => { setSession(null); setWorkspace(null); setReports([]); }}>Sign out</button></span></header>
       <div className="live-issuer-content">
         <header className="live-issuer-title"><div><span className="live-issuer-kicker">EVIDENCE-FIRST RESEARCH</span><h1>Issuer report workflow</h1><p>Report intake → evidence → extraction → candidates → validation → independent approval.</p></div><span className="live-issuer-live">LIVE API</span></header>
         <Feedback error={error} notice={notice} />
