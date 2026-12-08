@@ -2,31 +2,61 @@
 
 An academic financial intelligence platform for Tanzania's capital markets.
 
-TEI brings together market data, issuer research, equity valuation, fixed-income analytics, portfolio risk, and reproducible academic research. Its central design principle is that **financial outputs must be traceable to source data, explicit assumptions, and tested calculation methods**.
+TEI combines issuer research, deterministic financial analytics, portfolio and fixed-income tools, and reproducible academic research. Its central design principle is that **financial outputs must be traceable to source data, explicit assumptions, and tested calculation methods**.
 
 ## Product scope
 
-- DSE equity market intelligence
-- Issuer profiles and financial statement analysis
-- Equity valuation: DCF, DDM, CAPM, WACC, multiples, scenarios, and sensitivities
-- Fixed-income analytics for government and corporate securities
-- Portfolio analytics and risk measurement
-- Academic datasets, statistical analysis, and reproducible reports
-- Learning materials with transparent worked examples
+- DSE equity market intelligence and issuer profiles
+- Financial statement analysis, ratios, peer comparisons, and earnings-quality review
+- Equity valuation: DCF, DDM, CAPM, WACC, trading comparables, scenarios, and sensitivities
+- Fixed-income pricing, yield, duration, convexity, DV01, and credit-spread analytics
+- Portfolio returns, covariance, optimisation, stress testing, and risk measurement
+- Academic statistics, research datasets, and reproducible reports
+- Evidence intake, validation, review, correction history, and valuation lineage
 
-## Architecture
+## Current architecture
 
-TEI is designed as a modular monolith:
+TEI is organised as a modular monolith with explicit domain boundaries:
 
 - `apps/web`: Next.js, React, TypeScript, and Tailwind user interface
-- `apps/api`: Python and FastAPI application
-- `modules/`: independently testable financial and data-domain modules
-- `supabase/`: versioned PostgreSQL migrations and seed data
-- `packages/`: shared contracts and generated types
-- `tests/`: unit, integration, and financial-accuracy tests
-- `docs/`: architecture, methodology, governance, and decision records
+- `apps/api`: FastAPI application and framework-independent financial/governance domains
+- `packages/contracts`: shared TypeScript contracts
+- `data/reference`: source-linked reference datasets and captured issuer financial facts
+- `docs/`: architecture, roadmap, methodology, governance, deployment, and source documentation
+- `apps/api/tests` and feature-level web tests: calculation, domain, and UI-supporting test coverage
 
-See [Architecture](docs/architecture/overview.md) and [Development Roadmap](docs/roadmap.md).
+The API exposes stateless, versioned calculation endpoints. The web server proxies permitted calculation requests and keeps the service credential server-side. The calculation service uses the `X-TEI-API-Key` header and fails closed when `TEI_API_SHARED_SECRET` is not configured. This is service-to-service protection, not end-user identity or role-based authorization.
+
+See [System Architecture](docs/architecture/overview.md), [Development Roadmap](docs/roadmap.md), and the [API guide](apps/api/README.md).
+
+## Development status — 8 December 2026
+
+### Implemented in the repository
+
+- Next.js web application, FastAPI service, shared contracts, and GitHub Actions quality gates.
+- Deterministic calculation domains covering equity valuation, fixed income, portfolio/risk, financial-statement analysis, capital budgeting, statistical research, and related methods.
+- Versioned calculation API routes with request validation, decimal-safe responses, service authentication, and API tests.
+- Governance domain foundations for source evidence, observation candidates, deterministic validation, maker-checker review, immutable correction revisions, restatements, and point-in-time selection.
+- Frontend workspaces for issuer-report intake/review demonstrations, portfolio-risk analysis, and investment-thesis tracking.
+- Audited issuer financial facts for FY2020–FY2025 covering **9 listed issuers, 54 issuer-year records, and 408 selected facts**: CRDB, NMB, TCC, TBL, DCB, TOL, SWIS, TPCC, and DSE.
+
+### Important limitations
+
+- Issuer-report and governance workflows are not yet backed by production persistence. The issuer-report workspace includes a demonstration adapter; it is not evidence of a deployed ingestion or approval service.
+- The captured FY2020–FY2025 issuer datasets remain `research_capture_not_approved_for_publication`. They must not be represented as automatically approved public data or used to bypass the review and publication gates.
+- Historical DSE prices, volumes, turnover, indices, market capitalisation, and valuation multiples are not included in the issuer-fact coverage. DSE market-data access and usage rights must be cleared before ingestion or redistribution.
+- The database model, authentication/identity mapping, row-level security, audit retention, evidence-storage controls, and persistence migrations still require review and approval.
+- Production deployment readiness, local-device smoke testing, end-to-end workflow testing, and security/operational reviews remain outstanding.
+
+## Next release gates
+
+1. Approve the issuer, reporting-period, statement-concept, identity/role, audit, and correction model.
+2. Complete the persistence and API implementation plan, then review migrations, RLS, and transaction-level maker-checker enforcement before any database deployment.
+3. Confirm source-specific rights, publication timestamps, retention, and redistribution rules before automated ingestion or public display.
+4. Replace demonstration adapters with authenticated APIs and prove the full evidence-to-approved-observation-to-calculation workflow.
+5. Complete security, accessibility, performance, backup/recovery, monitoring, and end-to-end release checks.
+
+The current Phase 3 workflow contract and persistence plan are design documents, **not authorization to change production schemas, secrets, storage policies, or data**. See [Phase 3 Evidence Workflow Contract](docs/phase-3-evidence-workflow-contract.md) and [Phase 3 Persistence/API Plan](docs/phase-3-persistence-api-implementation-plan.md).
 
 ## Non-negotiable principles
 
@@ -37,21 +67,17 @@ See [Architecture](docs/architecture/overview.md) and [Development Roadmap](docs
 5. Use deterministic, independently tested calculation functions.
 6. Keep financial logic out of UI components.
 7. Require review and an audit trail for material data corrections.
-8. Do not expose Supabase service-role credentials in browser code.
-9. Version every database change through migrations.
-10. Make assumptions, limitations, and data freshness visible to users.
+8. Do not expose Supabase service-role credentials or API service secrets in browser code.
+9. Version database changes through reviewed migrations; do not apply unapproved production changes.
+10. Make assumptions, limitations, data rights, and data freshness visible to users.
 
-## Development status
+## Data sources and rights
 
-**Phase 1 — Foundation:** application scaffold is implemented on `feat/phase-1-application-foundation`. The dashboard, Next.js web app, FastAPI health endpoint, shared TypeScript contracts and initial CI checks are in place. Local verification and review are pending. No production data has been loaded and no database schema has been migrated.
-
-## Data sources
-
-The intended primary-source hierarchy includes the Dar es Salaam Stock Exchange (DSE), Bank of Tanzania (BoT), National Bureau of Statistics (NBS), and issuer-published annual and interim reports. Availability, usage rights, redistribution permissions, and update frequency must be assessed before automating ingestion or publishing data.
+The intended primary-source hierarchy includes the Dar es Salaam Stock Exchange (DSE), Bank of Tanzania (BoT), National Bureau of Statistics (NBS), and issuer-published annual and interim reports. Availability, source scope, publication timing, usage rights, redistribution permissions, and update frequency must be assessed before automating ingestion or publishing data. An accessible document is not, by itself, permission to redistribute its contents.
 
 ## Security
 
-Never commit credentials, access tokens, service-role keys, private source documents, or production environment files. Use `.env.example` for variable names and descriptions only.
+Never commit credentials, access tokens, service-role keys, private source documents, or production environment files. Use `.env.example` for variable names and descriptions only. End-user authentication and authorization must be enforced server-side before private evidence or governed observations are exposed.
 
 ## License
 
