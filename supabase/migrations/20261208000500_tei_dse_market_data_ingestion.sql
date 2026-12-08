@@ -16,6 +16,13 @@ create table if not exists public.tei_market_data_sources (
     (rights_reviewed_at is not null and terms_version is not null and cardinality(permitted_uses)>0))
 );
 
+insert into public.tei_market_data_sources
+  (id,source_code,display_name,source_type,rights_status,permitted_uses)
+values
+  ('d5e0f6b1-2b4f-4e5c-8d30-1c8a9b4e2d10','DSE_OFFICIAL',
+   'Dar es Salaam Stock Exchange','exchange','unassessed','{}')
+on conflict (source_code) do nothing;
+
 create table if not exists public.tei_market_data_import_batches (
   id uuid primary key,
   source_id uuid not null references public.tei_market_data_sources(id),
@@ -126,3 +133,32 @@ comment on table public.tei_index_daily_levels is
   'Immutable source-reported index levels; not analytics eligible until source rights permit analytics.';
 comment on table public.tei_market_data_quarantine is
   'Rejected CSV rows retained with raw values and validation errors for review.';
+
+
+create or replace view public.tei_market_data_coverage
+with (security_invoker = true) as
+select s.source_code,
+       'equity_daily_bar'::text as series_type,
+       b.instrument_code as series_code,
+       count(*)::bigint as observation_count,
+       min(b.trade_date) as first_trade_date,
+       max(b.trade_date) as last_trade_date,
+       max(b.captured_at) as latest_capture_at,
+       s.rights_status,
+       ('analytics' = any(s.permitted_uses) and s.rights_status='permitted') as analytics_eligible
+from public.tei_equity_daily_bars b
+join public.tei_market_data_sources s on s.id=b.source_id
+group by s.source_code,b.instrument_code,s.rights_status,s.permitted_uses
+union all
+select s.source_code,
+       'index_daily_level'::text,
+       d.index_code,
+       count(*)::bigint,
+       min(d.trade_date),
+       max(d.trade_date),
+       max(d.captured_at),
+       s.rights_status,
+       ('analytics' = any(s.permitted_uses) and s.rights_status='permitted')
+from public.tei_index_daily_levels d
+join public.tei_market_data_sources s on s.id=d.source_id
+group by s.source_code,d.index_code,s.rights_status,s.permitted_uses;
