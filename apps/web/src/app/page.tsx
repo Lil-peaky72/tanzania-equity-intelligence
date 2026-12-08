@@ -26,7 +26,7 @@ const navigation = [
   { label: "Company intelligence", href: "/issuer-reports", icon: Building2 },
   { label: "Equity valuation", href: "/equity-valuation", icon: Calculator },
   { label: "Equity liquidity", href: "/equity-liquidity", icon: BarChart3 },
-  { label: "Fixed income", href: "#fixed-income", icon: Landmark },
+  { label: "Fixed income", href: "/fixed-income", icon: Landmark },
   { label: "Portfolio & risk", href: "/portfolio-risk", icon: Wallet },
   { label: "Money-weighted returns", href: "/portfolio-returns", icon: Activity },
   { label: "Academic research", href: "#research", icon: FlaskConical },
@@ -67,7 +67,7 @@ const modules = [
     title: "Fixed income lab",
     description: "Analyse bond cash flows, yields, duration, convexity and DV01.",
     icon: Landmark,
-    href: "#fixed-income",
+    href: "/fixed-income",
     tag: "BONDS",
   },
   {
@@ -192,7 +192,7 @@ export default function HomePage() {
             <div className="date-card">
               <span>PLATFORM STATUS</span>
               <strong><i /> Foundation build</strong>
-              <small>Data ingestion not yet enabled</small>
+              <small>Market data remains rights-gated</small>
             </div>
           </section>
 
@@ -254,6 +254,8 @@ export default function HomePage() {
                     <Link className="module-link" href={module.href}>Open valuation lab</Link>
                   ) : module.href === "/equity-liquidity" ? (
                     <Link className="module-link" href={module.href}>Open liquidity diagnostics</Link>
+                  ) : module.href === "/fixed-income" ? (
+                    <Link className="module-link" href={module.href}>Open fixed income lab</Link>
                   ) : module.href === "/portfolio-risk" ? (
                     <Link className="module-link" href={module.href}>Open portfolio risk lab</Link>
                   ) : module.href === "/portfolio-returns" ? (
