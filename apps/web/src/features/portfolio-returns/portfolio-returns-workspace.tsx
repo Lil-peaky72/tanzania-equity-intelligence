@@ -115,7 +115,7 @@ export function PortfolioReturnsWorkspace() {
 
           <section className="returns-integrity">
             <ShieldCheck size={18} />
-            <div><strong>Enter cash flows from the investor's perspective</strong><span>Contributions and purchases are negative. Distributions and final portfolio value are positive. Cash flows on the same date are aggregated before the return is solved.</span></div>
+            <div><strong>Enter cash flows from the investor&apos;s perspective</strong><span>Contributions and purchases are negative. Distributions and final portfolio value are positive. Cash flows on the same date are aggregated before the return is solved.</span></div>
           </section>
 
           <div className="returns-layout">
