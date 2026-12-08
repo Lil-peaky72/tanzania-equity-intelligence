@@ -7,7 +7,6 @@ Rates and returns use decimal fractions (0.12 means 12%).
 from dataclasses import dataclass
 from decimal import Decimal
 from enum import StrEnum
-from typing import Mapping
 
 from app.domains.financial_statement_analysis import (
     BALANCE_SHEET,
@@ -133,11 +132,41 @@ def validate_wacc_result(result: WACCResult) -> ModelValidationReport:
     if not isinstance(result, WACCResult):
         raise CalculationInputError("result must be a WACCResult.")
     issues: list[ValidationIssue] = []
-    equity = _finite_decimal("market_value_of_equity", result.market_value_of_equity)
-    debt = _finite_decimal("market_value_of_debt", result.market_value_of_debt)
+    numeric_inputs = {
+        "market_value_of_equity": result.market_value_of_equity,
+        "market_value_of_debt": result.market_value_of_debt,
+        "equity_weight": result.equity_weight,
+        "debt_weight": result.debt_weight,
+        "cost_of_equity": result.cost_of_equity,
+        "pre_tax_cost_of_debt": result.pre_tax_cost_of_debt,
+        "corporate_tax_rate": result.corporate_tax_rate,
+        "after_tax_cost_of_debt": result.after_tax_cost_of_debt,
+        "wacc": result.wacc,
+    }
+    for name, value in numeric_inputs.items():
+        _finite_decimal(name, value)
+
+    equity = result.market_value_of_equity
+    debt = result.market_value_of_debt
+    if result.corporate_tax_rate < _ZERO or result.corporate_tax_rate > _ONE:
+        return _report("WACC", [ValidationIssue(
+            "wacc.tax_rate_range", ValidationSeverity.ERROR,
+            "Corporate tax rate must be between 0 and 1.",
+            ("corporate_tax_rate",),
+        )])
+    if equity < _ZERO or debt < _ZERO:
+        return _report("WACC", [ValidationIssue(
+            "wacc.negative_capital_value", ValidationSeverity.ERROR,
+            "Market values of equity and debt cannot be negative.",
+            ("market_value_of_equity", "market_value_of_debt"),
+        )])
     total = equity + debt
     if total <= _ZERO:
-        raise CalculationInputError("WACC validation requires positive total capital.")
+        return _report("WACC", [ValidationIssue(
+            "wacc.zero_capital", ValidationSeverity.ERROR,
+            "WACC validation requires positive total market-value capital.",
+            ("market_value_of_equity", "market_value_of_debt"),
+        )])
     expected_ew = equity / total
     expected_dw = debt / total
     expected_kd = result.pre_tax_cost_of_debt * (_ONE - result.corporate_tax_rate)
@@ -156,12 +185,6 @@ def validate_wacc_result(result: WACCResult) -> ModelValidationReport:
             ValidationSeverity.INFO if actual == expected else ValidationSeverity.ERROR,
             message if actual != expected else message.replace("does not reconcile", "reconciles"),
             ("market_value_of_equity", "market_value_of_debt", "cost_of_equity", "pre_tax_cost_of_debt", "corporate_tax_rate"),
-        ))
-    if result.corporate_tax_rate < _ZERO or result.corporate_tax_rate > _ONE:
-        issues.append(ValidationIssue(
-            "wacc.tax_rate_range", ValidationSeverity.ERROR,
-            "Corporate tax rate must be between 0 and 1.",
-            ("corporate_tax_rate",),
         ))
     return _report("WACC", issues)
 
@@ -349,6 +372,18 @@ def validate_dcf_result(result: DCFResult) -> ModelValidationReport:
         raise CalculationInputError("DCF result must contain explicit forecast periods.")
     for name in ("wacc", "terminal_growth_rate", "net_debt", "other_claims", "non_operating_assets", "diluted_shares", "next_year_free_cash_flow", "terminal_value", "terminal_value_present_value", "present_value_of_forecast_cash_flows", "enterprise_value", "equity_value", "value_per_share"):
         _finite_decimal(name, getattr(result, name))
+    if result.wacc <= _ZERO:
+        return _report("Discounted cash flow", [ValidationIssue(
+            "dcf.non_positive_wacc", ValidationSeverity.ERROR,
+            "WACC must be greater than zero for this DCF methodology.",
+            ("wacc",),
+        )])
+    if result.terminal_growth_rate <= Decimal("-1"):
+        return _report("Discounted cash flow", [ValidationIssue(
+            "dcf.invalid_terminal_growth", ValidationSeverity.ERROR,
+            "Terminal growth must be greater than -100%.",
+            ("terminal_growth_rate",),
+        )])
     if result.wacc <= result.terminal_growth_rate:
         return _report("Discounted cash flow", [ValidationIssue(
             "dcf.terminal_growth_condition", ValidationSeverity.ERROR,
@@ -364,6 +399,16 @@ def validate_dcf_result(result: DCFResult) -> ModelValidationReport:
     issues: list[ValidationIssue] = []
     expected_forecast_pv = _ZERO
     for index, period in enumerate(result.periods, start=1):
+        if isinstance(period.period, bool) or not isinstance(period.period, int) or period.period < 1:
+            issues.append(ValidationIssue(
+                "dcf.invalid_period_number", ValidationSeverity.ERROR,
+                "Each DCF forecast period must be a positive integer.",
+                ("periods",),
+            ))
+            continue
+        _finite_decimal(f"periods[{index}].free_cash_flow", period.free_cash_flow)
+        _finite_decimal(f"periods[{index}].discount_factor", period.discount_factor)
+        _finite_decimal(f"periods[{index}].present_value", period.present_value)
         if period.period != index:
             issues.append(ValidationIssue(
                 "dcf.period_sequence", ValidationSeverity.ERROR,
@@ -402,6 +447,12 @@ def validate_dcf_result(result: DCFResult) -> ModelValidationReport:
             "dcf.forecast_total", ValidationSeverity.INFO,
             "Present value of forecast cash flows reconciles to the period schedule.",
             ("periods", "present_value_of_forecast_cash_flows"),
+        ))
+    if result.periods[-1].free_cash_flow <= _ZERO:
+        issues.append(ValidationIssue(
+            "dcf.non_positive_terminal_cash_flow", ValidationSeverity.ERROR,
+            "The terminal-year free cash flow must be positive for the Gordon-growth model.",
+            ("periods",),
         ))
     expected_next_fcf = result.periods[-1].free_cash_flow * (_ONE + result.terminal_growth_rate)
     expected_terminal = expected_next_fcf / (result.wacc - result.terminal_growth_rate)
