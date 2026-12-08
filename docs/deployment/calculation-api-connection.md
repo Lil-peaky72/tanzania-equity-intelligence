@@ -43,3 +43,10 @@ configuration is changed by this integration.
 The versioned API now exposes the additional quantitative/research domains listed in the [Calculation API v1 Endpoint Catalogue](./calculation-api-v1-endpoint-catalog.md). The catalogue is the frontend integration reference for route names, input conventions, precision, limitations and features that are not yet server-backed.
 
 A successful calculation response does not imply that its inputs or result have been saved. User-specific saved projects, identity, authorization, evidence storage and audit persistence remain separate application capabilities.
+
+
+## Service credential
+
+The web deployment must also set the server-side `TEI_API_SHARED_SECRET` to the same independently generated value configured on the FastAPI service. The existing portfolio proxy forwards it as `X-TEI-API-Key`. If either side is not configured, live calculation requests fail closed; no fallback demo result is returned by the proxy.
+
+See [calculation API service authentication](../security/calculation-api-service-authentication.md). Do not use a `NEXT_PUBLIC_*` variable or expose the secret to browser code. This is not a replacement for per-user authentication or authorization.
