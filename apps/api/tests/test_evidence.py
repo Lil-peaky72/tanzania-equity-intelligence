@@ -125,3 +125,44 @@ def test_storage_key_rejects_windows_path_separators() -> None:
 def test_source_url_must_be_valid_http_url() -> None:
     with pytest.raises(ValidationError):
         make_artifact(source_url="javascript:alert(1)")
+
+
+def test_assessed_rights_require_actor_timestamp_and_basis() -> None:
+    with pytest.raises(ValidationError, match="requires rights_assessed_by"):
+        make_artifact(rights_status=SourceRightsStatus.PERMITTED)
+
+
+def test_assessed_rights_record_complete_provenance() -> None:
+    artifact = make_artifact(
+        rights_status=SourceRightsStatus.PERMITTED,
+        rights_notes="Issuer publication terms permit internal analytical use.",
+        rights_assessed_by="rights-reviewer-01",
+        rights_assessed_at=NOW + timedelta(minutes=5),
+    )
+    assert artifact.rights_status is SourceRightsStatus.PERMITTED
+    assert artifact.rights_assessed_by == "rights-reviewer-01"
+
+
+def test_unassessed_rights_cannot_claim_assessment_metadata() -> None:
+    with pytest.raises(ValidationError, match="cannot include assessment metadata"):
+        make_artifact(rights_assessed_by="reviewer-01")
+
+
+def test_rights_assessment_timestamp_must_be_timezone_aware() -> None:
+    with pytest.raises(ValidationError, match="must include a timezone"):
+        make_artifact(
+            rights_status=SourceRightsStatus.RESTRICTED,
+            rights_notes="Internal use only.",
+            rights_assessed_by="reviewer-01",
+            rights_assessed_at=datetime(2026, 12, 7, 12, 5),
+        )
+
+
+def test_rights_assessment_may_precede_retrieval() -> None:
+    artifact = make_artifact(
+        rights_status=SourceRightsStatus.PERMITTED,
+        rights_notes="Terms permit internal use; checked before download.",
+        rights_assessed_by="reviewer-01",
+        rights_assessed_at=NOW - timedelta(minutes=1),
+    )
+    assert artifact.rights_status is SourceRightsStatus.PERMITTED
