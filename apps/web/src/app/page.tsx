@@ -17,6 +17,7 @@ import {
   Search,
   ShieldCheck,
   Wallet,
+  BookOpenText,
 } from "lucide-react";
 
 const navigation = [
@@ -25,8 +26,9 @@ const navigation = [
   { label: "Company intelligence", href: "/issuer-reports", icon: Building2 },
   { label: "Equity valuation", href: "#equity", icon: Calculator },
   { label: "Fixed income", href: "#fixed-income", icon: Landmark },
-  { label: "Portfolio & risk", href: "#portfolio", icon: Wallet },
+  { label: "Portfolio & risk", href: "/portfolio-risk", icon: Wallet },
   { label: "Academic research", href: "#research", icon: FlaskConical },
+  { label: "Investment thesis ledger", href: "/thesis-ledger", icon: BookOpenText },
   { label: "Research library", href: "#library", icon: BookOpen },
 ];
 
@@ -63,7 +65,7 @@ const modules = [
     title: "Portfolio & risk lab",
     description: "Study returns, covariance, diversification, beta and portfolio risk.",
     icon: Wallet,
-    href: "#portfolio",
+    href: "/portfolio-risk",
     tag: "RISK",
   },
   {
@@ -72,6 +74,13 @@ const modules = [
     icon: FlaskConical,
     href: "#research",
     tag: "RESEARCH",
+  },
+  {
+    title: "Investment thesis & prediction ledger",
+    description: "Track evidence-backed investment theses, forecasts and later outcomes. The current workspace is a local synthetic-data demo.",
+    icon: BookOpenText,
+    href: "/thesis-ledger",
+    tag: "LEDGER",
   },
 ];
 
