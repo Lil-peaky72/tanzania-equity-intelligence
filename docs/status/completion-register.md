@@ -168,3 +168,41 @@ The API suite now reports **640 passing tests**. Frontend lint, tests, TypeScrip
 - Full valuation-run snapshot persistence, concept taxonomy approval, automated extraction, source rights, staging E2E, recovery, security, performance, accessibility, and monitoring remain open.
 
 This section supersedes the earlier PR #110 note that efficient-frontier reference tests were outstanding.
+
+
+## 8. Superseding live-infrastructure update — 8 December 2026
+
+A read-only check of the dedicated Supabase project `Tanzania Equity Intelligence` (project ref `arsxsdlljazdoxggpkgj`) confirmed that the hosted database is active and has **13 recorded migrations applied**. The migration history includes the core TEI schema, identity/personal workspaces, issuer workflow governance, maker-checker review, workflow hardening, market-data ingestion/expansion, evidence retention, and private evidence-storage setup.
+
+Read-only table inspection confirmed RLS is enabled on the public issuer/evidence/observation/review/audit tables. The private Storage bucket `tei-evidence-private` exists with `public = false`. The issuer workflow tables currently have zero rows; there are no registered issuer reports, candidates, review decisions, or role assignments. The DSE market-data source registry contains its existing source record.
+
+### Vercel production configuration now present
+
+The frontend production project has the public TEI Supabase URL, publishable key, and stable API origin configured. The API production project has the Supabase URL, publishable key, private evidence bucket name, and exact TEI web origin allow-list configured. These variables are scoped to **production only**; preview and development environments were deliberately left unconnected to the production Supabase project.
+
+The latest frontend and API production deployments after these settings are both `READY`. The issuer-report page now renders the real Supabase sign-in form rather than the missing-public-configuration state.
+
+### Remaining API readiness blockers
+
+The production API was retested after redeployment:
+
+- `GET /health`: HTTP 200.
+- `GET /ready`: HTTP 503 with `workflow_service_configured=false`, `postgres=false`, `private_evidence_storage=false`, and `malware_scanner=false`.
+
+The following server-only configuration is still missing and must be entered securely in Vercel by the project owner/operator:
+
+- `TEI_DATABASE_URL`: Supabase PostgreSQL connection string including the database password (use the appropriate pooler/connection mode for Vercel).
+- `SUPABASE_SERVICE_ROLE_KEY`: Supabase service-role/secret key for server-side role lookup and private Storage operations; never expose it with a `NEXT_PUBLIC_` prefix.
+- `TEI_CLAMD_HOST`: a reachable private malware-scanner service endpoint. The private bucket exists, but the scanner service is not deployed/configured.
+- `TEI_API_SHARED_SECRET`: the sensitive placeholder exists in both Vercel projects but is empty. A strong identical value must be configured in the API and the frontend server-side proxy project.
+
+No service-role key, database password, or shared API secret was retrieved or changed in this work. No production database rows or hosted schema were changed. The production API remains intentionally fail-closed until these dependencies are ready.
+
+### Remaining identity and persistence work
+
+- Create/confirm the Supabase Auth account(s) and grant issuer-scoped analyst/reviewer roles only after the identity/role model is approved.
+- Add issuer master records and then perform the full authenticated evidence-to-approved-observation staging test.
+- The `tei_valuation_runs` table does not yet exist; valuation outputs are currently fingerprinted in the workflow audit log, not stored as full durable valuation-run snapshots.
+- Automated extraction, statement-concept taxonomy approval, source-rights review, DSE historical data permission, security testing, backup/restore rehearsal, performance/accessibility, monitoring, and incident procedures remain outstanding.
+
+This section supersedes earlier statements in Sections 4–7 that the hosted migrations, RLS, or private bucket had not been applied. Those statements were accurate at their respective earlier checks but are no longer current.
