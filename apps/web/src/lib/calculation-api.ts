@@ -81,3 +81,33 @@ export async function postCalculation<TRequest extends object, TResult>(
 
   return payload as unknown as CalculationEnvelope<TResult>;
 }
+
+
+export interface CalculationServiceHealth {
+  status: "ok";
+  service: "tei-api";
+  version: string;
+  timestamp: string;
+}
+
+/** Check actual backend reachability through the same-origin server route. */
+export async function getCalculationServiceHealth(): Promise<CalculationServiceHealth> {
+  const response = await fetch("/api/calculations/health", {
+    method: "GET",
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    throw await responseError(response);
+  }
+  const payload: unknown = await response.json();
+  if (
+    !isRecord(payload) ||
+    payload.status !== "ok" ||
+    payload.service !== "tei-api" ||
+    typeof payload.version !== "string" ||
+    typeof payload.timestamp !== "string"
+  ) {
+    throw new Error("Calculation service returned an invalid health response.");
+  }
+  return payload as unknown as CalculationServiceHealth;
+}

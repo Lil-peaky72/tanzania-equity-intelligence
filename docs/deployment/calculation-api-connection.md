@@ -57,3 +57,8 @@ See [calculation API service authentication](../security/calculation-api-service
 The web app now has an allowlisted same-origin proxy at `POST /api/calculations/{path}` for all documented calculation routes. It forwards JSON to the fixed FastAPI route namespace, requires the server-side service credential, enforces a 1 MB request-body limit, requires HTTPS outside local development, applies a 20-second upstream timeout, and returns structured upstream errors. Unknown calculation paths are rejected rather than forwarded.
 
 Use `apps/web/src/lib/calculation-api.ts` and its `postCalculation` helper from client/server features. The browser calls only the same-origin Next.js route; it never receives `TEI_API_BASE_URL` or `TEI_API_SHARED_SECRET`. Use decimal strings for financial inputs and preserve the returned `methodology_version` alongside results. This proxy does not authenticate end users or persist projects.
+
+
+## Backend health status
+
+The web server exposes `GET /api/calculations/health`, which checks the configured FastAPI `/health` endpoint server-to-server and returns a minimal validated status/version/timestamp response. It uses a five-second timeout, no-store caching and HTTPS outside local development. It does not expose the API base URL or service secret. A successful health check confirms reachability only; it does not prove calculation authentication, user sign-in, saved-project persistence or data-feed readiness.
