@@ -48,7 +48,7 @@ function mapCsvFinancialRows(input:string):{candidates:ParsedCsvCandidate[];skip
  const candidates:ParsedCsvCandidate[]=[];let skipped=0;
  for(let i=1;i<rows.length;i++){const label=rows[i][li]??"";const raw=rows[i][vi]??"";if(!label||!raw){skipped++;continue;}
  const normalized=label.toLowerCase().replace(/[^a-z0-9]+/g," ").trim();const code=aliases.get(normalized);
- const numeric=raw.replace(/[,$£€TZS\s]/gi,"").replace(/^\((.*)\)$/,"-$1").replace(/,/g,"");
+ const numeric=raw.replace(/TZS|,/gi,"").replace(/\s/g,"").replace(/^\((.*)\)$/,"-$1");
  if(!code||!/^[-+]?(?:\d+\.?\d*|\.\d+)$/.test(numeric)){skipped++;continue;}
  candidates.push({concept_code:code,reported_label:label,value:numeric,locator:"CSV row "+(i+1)});
  }
@@ -68,10 +68,10 @@ function mapPdfFinancialLine(line:string,locator:string):PdfFinancialCandidate|n
  if(!match)return null;
  const labelAt=normalized.indexOf(match[0]);
  const rawTail=line.slice(Math.min(line.length,labelAt+match[0].length));
- const tokens=rawTail.match(/\\(?-?\\s*(?:TZS\\s*)?(?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?\\s*\\)?/gi)??[];
+ const tokens=rawTail.match(/\(?-?\s*(?:TZS\s*)?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?\s*\)?/gi)??[];
  const raw=tokens.at(-1)?.trim();if(!raw)return null;
- const numeric=raw.replace(/TZS|,/gi,"").replace(/\\s/g,"").replace(/^\\((.*)\\)$/,"-$1");
- if(!/^[-+]?(?:\\d+\\.?\\d*|\\.\\d+)$/.test(numeric))return null;
+ const numeric=raw.replace(/TZS|,/gi,"").replace(/\s/g,"").replace(/^\((.*)\)$/,"-$1");
+ if(!/^[-+]?(?:\d+\.?\d*|\.\d+)$/.test(numeric))return null;
  return {concept_code:match[1],reported_label:match[0],value:numeric,locator};
 }
 async function extractPdfFinancialRows(file:File,runOcr:boolean):Promise<{candidates:PdfFinancialCandidate[];pages:number;skipped:number;ocrPages:number;reason:string}>{
