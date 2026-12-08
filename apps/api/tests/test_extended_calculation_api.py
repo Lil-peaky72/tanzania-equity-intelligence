@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -313,3 +315,41 @@ def test_equity_liquidity_endpoint_rejects_inconsistent_zero_trading_inputs():
 
     assert response.status_code == 422
     assert "both be zero" in response.json()["detail"]
+
+
+
+def test_portfolio_xirr_endpoint_returns_annualized_and_since_inception_results():
+    response = client.post(
+        "/api/v1/calculations/portfolio/xirr",
+        json={
+            "cash_flows": [
+                {"flow_date": "2025-01-01", "amount": "-100"},
+                {"flow_date": "2026-01-01", "amount": "110"},
+            ]
+        },
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["calculation"] == "portfolio_money_weighted_return"
+    assert abs(Decimal(payload["result"]["annualized_xirr"]) - Decimal("0.1")) < Decimal("1e-25")
+    assert abs(Decimal(payload["result"]["since_inception_return"]) - Decimal("0.1")) < Decimal("1e-25")
+    assert payload["result"]["elapsed_days"] == 365
+    assert payload["result"]["cash_flow_count"] == 2
+
+
+def test_portfolio_xirr_endpoint_rejects_non_conventional_cash_flows():
+    response = client.post(
+        "/api/v1/calculations/portfolio/xirr",
+        json={
+            "cash_flows": [
+                {"flow_date": "2025-01-01", "amount": "-100"},
+                {"flow_date": "2025-06-01", "amount": "20"},
+                {"flow_date": "2025-12-01", "amount": "-30"},
+                {"flow_date": "2026-01-01", "amount": "150"},
+            ]
+        },
+    )
+
+    assert response.status_code == 422
+    assert "exactly one sign transition" in response.json()["detail"]

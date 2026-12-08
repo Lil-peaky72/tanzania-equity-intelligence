@@ -34,6 +34,10 @@ from app.domains.quantitative_finance.equity_liquidity import (
     LiquidityObservation,
     calculate_equity_liquidity,
 )
+from app.domains.quantitative_finance.money_weighted_returns import (
+    DatedCashFlow,
+    calculate_money_weighted_return,
+)
 from app.domains.quantitative_finance.capital_budgeting import (
     calculate_discounted_payback_period,
     calculate_mirr,
@@ -122,6 +126,17 @@ class EquityLiquidityRequest(StrictRequest):
         min_length=1, max_length=10000
     )
     shares_outstanding: Decimal | None = None
+
+
+class DatedPortfolioCashFlowRequest(StrictRequest):
+    flow_date: date
+    amount: Decimal
+
+
+class PortfolioXirrRequest(StrictRequest):
+    cash_flows: list[DatedPortfolioCashFlowRequest] = Field(
+        min_length=2, max_length=500
+    )
 
 
 class FXTranslationRequest(StrictRequest):
@@ -359,6 +374,16 @@ def portfolio_return_statistics(payload: PortfolioReturnStatisticsRequest):
     return _calculate("portfolio_return_statistics", lambda: calculate_return_statistics(
         payload.returns, target_return=payload.target_return
     ))
+
+
+@router.post("/portfolio/xirr")
+def portfolio_xirr(payload: PortfolioXirrRequest):
+    return _calculate(
+        "portfolio_money_weighted_return",
+        lambda: calculate_money_weighted_return(
+            tuple(DatedCashFlow(**item.model_dump()) for item in payload.cash_flows)
+        ),
+    )
 
 
 @router.post("/portfolio/covariance")
