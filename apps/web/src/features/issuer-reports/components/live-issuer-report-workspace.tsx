@@ -399,7 +399,7 @@ export function LiveIssuerReportWorkspace() {
                 <label className={fieldClass}>Diluted shares concept<select name="diluted_shares_concept_code" required>{approvedConceptCodes.map(code => <option key={code} value={code}>{code}</option>)}</select></label>
                 <label className={fieldClass}>Monetary unit<input name="monetary_unit" defaultValue="currency" required /></label>
                 <label className={fieldClass}>Share unit<input name="share_unit" defaultValue="shares" required /></label>
-                <label className={fieldClass}>Valuation date<input name="valuation_date" type="date" defaultValue={new Date().toISOString().slice(0, 10)} required /></label>
+                <label className={fieldClass}>Valuation date<input name="valuation_date" type="date" defaultValue={workspace.report.period_end} required /></label>
                 <label className={fieldClass}>Annual forecast growth rates<input name="forecast_growth_rates" placeholder="0.10, 0.08, 0.05" required /></label>
                 <label className={fieldClass}>WACC (decimal)<input name="wacc" type="number" step="any" defaultValue="0.15" required /></label>
                 <label className={fieldClass}>Terminal growth (decimal)<input name="terminal_growth_rate" type="number" step="any" defaultValue="0.04" required /></label>
