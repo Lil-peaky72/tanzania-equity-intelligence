@@ -33,6 +33,7 @@ jobs:
             test -s "$file" || { echo "Missing or empty required file: $file"; exit 1; }
           done
           echo "Project foundation documents are present."
+          bash -n scripts/backup/backup-db.sh scripts/backup/restore-db.sh
 
   identity-migration:
     name: Test identity migration and row-level security
@@ -92,3 +93,33 @@ jobs:
           PGPASSWORD: postgres
         run: |
           psql --host localhost --username postgres --dbname postgres --set ON_ERROR_STOP=1 --file scripts/market-data-migration-smoke.sql
+
+
+  issuer-workflow-rls:
+    name: Test issuer-scoped workflow authorization and RLS
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+      - name: Verify issuer-scoped access and row-level security
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql --host localhost --username postgres --dbname postgres --set ON_ERROR_STOP=1 --file scripts/issuer-workflow-rls-smoke.sql

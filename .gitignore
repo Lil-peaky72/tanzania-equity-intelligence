@@ -43,3 +43,7 @@ data/local/
 artifacts/
 reports/generated/
 *.sqlite3
+
+# Encrypted local backups (never commit)
+backups/*.age
+backups/*.sha256
