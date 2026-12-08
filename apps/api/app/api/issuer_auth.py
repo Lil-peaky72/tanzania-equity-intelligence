@@ -2,9 +2,8 @@
 
 The caller's JWT is verified by Supabase Auth. Roles are loaded from the
 server-controlled role-assignment table; JWT user metadata is never trusted.
-Only global grants are currently projected into the existing application
-ActorContext. Issuer-scoped authorization is deliberately fail-closed until
-the service layer accepts an issuer scope on every command.
+Global and issuer-scoped grants are projected into ActorContext.
+Services authorize every command against the target report's issuer.
 """
 from __future__ import annotations
 
@@ -45,7 +44,6 @@ async def authenticated_issuer_actor(
                     "select": "role,issuer_code",
                     "user_id": f"eq.{actor_id}",
                     "revoked_at": "is.null",
-                    "issuer_code": "is.null",
                 },
                 headers={
                     "apikey": service_key,
@@ -54,14 +52,25 @@ async def authenticated_issuer_actor(
             )
             if role_response.status_code != 200:
                 raise HTTPException(status_code=503, detail="Could not resolve issuer workflow roles.")
-            roles = frozenset(Role(row["role"]) for row in role_response.json())
+            role_rows = role_response.json()
+            roles = frozenset(Role(row["role"]) for row in role_rows if row["issuer_code"] is None)
+            issuer_roles = tuple(
+                (row["issuer_code"], Role(row["role"]))
+                for row in role_rows
+                if row["issuer_code"] is not None
+            )
     except HTTPException:
         raise
     except (httpx.HTTPError, KeyError, ValueError, TypeError):
         raise HTTPException(status_code=503, detail="Issuer workflow identity service is unavailable.") from None
-    if not roles:
-        raise HTTPException(status_code=403, detail="No global issuer workflow role is assigned.")
+    if not roles and not issuer_roles:
+        raise HTTPException(status_code=403, detail="No active issuer workflow role is assigned.")
     correlation_id = request.headers.get("x-correlation-id", "").strip()
     if not correlation_id or len(correlation_id) > 120:
         correlation_id = f"req-{actor_id}"
-    return ActorContext(actor_id=actor_id, roles=roles, correlation_id=correlation_id)
+    return ActorContext(
+        actor_id=actor_id,
+        roles=roles,
+        correlation_id=correlation_id,
+        issuer_roles=issuer_roles,
+    )
