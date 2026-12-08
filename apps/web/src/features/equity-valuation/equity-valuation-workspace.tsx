@@ -100,7 +100,12 @@ export function EquityValuationWorkspace() {
         valuation_date: valuationDate,
         currency_code: currencyCode,
       });
-      setResult(response);\n      try {\n        window.localStorage.setItem("tei.latest-reproducible-dcf.v1", JSON.stringify(response));\n      } catch {\n        // The calculation remains visible even when browser storage is unavailable.\n      }
+      setResult(response);
+      try {
+        window.localStorage.setItem("tei.latest-reproducible-dcf.v1", JSON.stringify(response));
+      } catch {
+        // The calculation remains visible even when browser storage is unavailable.
+      }
     } catch (cause) {
       setError(
         cause instanceof Error
