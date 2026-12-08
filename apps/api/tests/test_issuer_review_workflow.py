@@ -14,7 +14,7 @@ from app.domains.governance.issuer_report import IssuerReport, ReportPeriodType
 from app.domains.governance.models import ObservationCandidate, SourceReference
 
 
-NOW = datetime(2026, 12, 8, 8, 0, tzinfo=UTC)
+NOW = datetime(2026, 12, 8, 6, 0, tzinfo=UTC)
 
 
 class Store:
