@@ -100,7 +100,7 @@ async function extractPdfFinancialRows(file:File,runOcr:boolean):Promise<{candid
     const viewport=page.getViewport({scale:1.65});
     const canvas=globalThis.document.createElement("canvas");canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
     const context=canvas.getContext("2d");if(!context)throw new Error("This browser could not create a PDF rendering surface for OCR.");
-    await page.render({canvasContext:context,canvas,viewport}).promise;
+    await page.render({canvasContext:context,viewport}).promise;
     const result=await ocrWorker.recognize(canvas);
     const lines=result.data.text.split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
     for(const line of lines){const candidate=mapPdfFinancialLine(line,"OCR PDF page "+pageNo+" · "+line.slice(0,180));if(candidate)candidates.push(candidate);else skipped++;}
@@ -303,7 +303,7 @@ export function LiveIssuerReportWorkspace() {
       if(!parsed.candidates.length)throw new Error(parsed.reason);
       const now=new Date().toISOString();
       const run=await withSession(token=>issuerReportApi.recordExtractionRun(token,workspace.report.id,{
-        evidence_artifact_id:evidenceId,method:data.get("run_ocr")==="on"?"pdf_ocr":"pdf_text",extractor_name:data.get("run_ocr")==="on"?"tei-pdfjs-tesseract-hybrid":"tei-pdf-text-table-rules",extractor_version:"1.1.0",
+        evidence_artifact_id:evidenceId,method:data.get("run_ocr")==="on"?"ocr":"pdf_text",extractor_name:data.get("run_ocr")==="on"?"tei-pdfjs-tesseract-hybrid":"tei-pdf-text-table-rules",extractor_version:"1.1.0",
         status:"completed",started_at:now,completed_at:now,
       }));
       await withSession(token=>issuerReportApi.recordCandidates(token,run.id,parsed.candidates.map(item=>({
