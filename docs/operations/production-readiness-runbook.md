@@ -28,8 +28,15 @@ public data publication and external integrations remain gated.
 ## Backup and restore rehearsal
 
 Use the provider's managed backup/PITR facility where available, plus a
-separately controlled encrypted export for disaster recovery. A PostgreSQL
-logical export can be created with:
+separately controlled encrypted export for disaster recovery. The repository
+includes `scripts/backup/backup-db.sh` and `scripts/backup/restore-db.sh`.
+The backup script streams a custom-format dump directly through age encryption
+and writes a SHA-256 manifest. The restore script verifies that manifest,
+requires a separate restore URL, and refuses a target identical to
+`TEI_DATABASE_URL`. Both require the operator to supply the recipient or
+identity; no key is stored in the repository.
+
+A PostgreSQL logical export can also be created manually with:
 
 ```bash
 pg_dump --format=custom --no-owner --no-acl "$TEI_DATABASE_URL" > tei-staging.dump
@@ -58,8 +65,10 @@ Then verify:
 - application health and read-only pages.
 
 Record the backup timestamp, restore timestamp, data loss window, elapsed
-restore time, failed checks, operator and remediation. Do not report recovery
-objectives as met until a real rehearsal has passed.
+restore time, failed checks, operator and remediation. The scripts back up
+PostgreSQL only: evidence objects in Supabase Storage require a separate
+private-bucket backup/replication plan and object-hash reconciliation. Do not
+report recovery objectives as met until a real rehearsal has passed.
 
 ## Rollback principles
 
