@@ -565,7 +565,6 @@ export function PortfolioRiskWorkspace() {
         </header>
 
         <div className="content risk-content">
-          <PortfolioRiskValidationWorkbench />
           <section className="risk-page-heading">
             <div>
               <div className="eyebrow"><span className="eyebrow-line" /> PORTFOLIO &amp; RISK LAB</div>
@@ -589,6 +588,8 @@ export function PortfolioRiskWorkspace() {
             </div>
             <span className="risk-integrity-status"><ShieldCheck size={14} /> EXAMPLE ONLY</span>
           </section>
+
+          <PortfolioRiskValidationWorkbench />
 
           <section aria-labelledby="portfolio-overview-title" className="risk-section" id="portfolio-overview">
             <div className="risk-section-heading">
