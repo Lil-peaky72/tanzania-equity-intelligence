@@ -6,6 +6,7 @@ const ALLOWED_CALCULATIONS = new Set([
   "capm",
   "wacc",
   "dcf",
+  "dcf/reproducible",
   "ddm/gordon-growth",
   "fixed-income/bond-price",
   "fixed-income/ytm",
