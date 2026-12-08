@@ -32,7 +32,7 @@ const navigation = [
   { label: "Equity valuation", href: "/equity-valuation", icon: Calculator },
   { label: "Equity liquidity", href: "/equity-liquidity", icon: BarChart3 },
   { label: "Fixed income", href: "/fixed-income", icon: Landmark },
-  { label: "Portfolio & risk", href: "/portfolio-risk", icon: Wallet },
+  { label: "Portfolio studio", href: "/portfolio-studio", icon: Wallet },\n  { label: "Portfolio & risk", href: "/portfolio-risk", icon: Wallet },
   { label: "Money-weighted returns", href: "/portfolio-returns", icon: Activity },
   { label: "Academic research", href: "/academic-research", icon: FlaskConical },
   { label: "Investment thesis ledger", href: "/thesis-ledger", icon: BookOpenText },
@@ -267,7 +267,7 @@ export default function HomePage() {
                     <Link className="module-link" href={module.href}>Open liquidity diagnostics</Link>
                   ) : module.href === "/fixed-income" ? (
                     <Link className="module-link" href={module.href}>Open fixed income lab</Link>
-                  ) : module.href === "/portfolio-risk" ? (
+                  ) : module.href === "/portfolio-studio" ? (\n                    <Link className="module-link" href={module.href}>Open portfolio studio</Link>\n                  ) : module.href === "/portfolio-risk" ? (
                     <Link className="module-link" href={module.href}>Open portfolio risk lab</Link>
                   ) : module.href === "/portfolio-returns" ? (
                     <Link className="module-link" href={module.href}>Open money-weighted returns</Link>
