@@ -27,6 +27,7 @@ export type CalculationPath =
   | "earnings-quality/analyze"
   | "earnings-quality/compare"
   | "portfolio/return-statistics"
+  | "portfolio/xirr"
   | "portfolio/covariance"
   | "portfolio/risk"
   | "portfolio/annualize"
@@ -169,4 +170,34 @@ export async function postReproducibleDcf<TResult = unknown>(
     throw new Error("Calculation service returned invalid DCF provenance.");
   }
   return { ...envelope, provenance } as ReproducibleDcfEnvelope<TResult>;
+}
+
+
+
+export interface DatedPortfolioCashFlow {
+  flow_date: string;
+  amount: string;
+}
+
+export interface PortfolioXirrRequest {
+  cash_flows: DatedPortfolioCashFlow[];
+}
+
+export interface PortfolioXirrResult {
+  annualized_xirr: string;
+  since_inception_return: string;
+  elapsed_days: number;
+  cash_flow_count: number;
+  day_count_basis: number;
+  method_version: string;
+}
+
+/** Calculate investor-perspective money-weighted portfolio return (XIRR). */
+export function postPortfolioXirr(
+  input: PortfolioXirrRequest,
+): Promise<CalculationEnvelope<PortfolioXirrResult>> {
+  return postCalculation<PortfolioXirrRequest, PortfolioXirrResult>(
+    "portfolio/xirr",
+    input,
+  );
 }
