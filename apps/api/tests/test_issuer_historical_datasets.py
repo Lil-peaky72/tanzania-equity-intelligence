@@ -9,7 +9,7 @@ DATA_DIR = Path(__file__).resolve().parents[3] / "data" / "reference"
 
 
 def test_historical_issuer_financial_datasets_are_importable():
-    expected_counts = {2020: 43, 2021: 42, 2022: 46, 2023: 41, '2024-addendum': 12}
+    expected_counts = {2020: 43, 2021: 42, 2022: 46, 2023: 41, '2024-addendum': 14}
     retrieved_at = datetime(2026, 12, 8, 8, tzinfo=UTC)
     submitted_at = datetime(2026, 12, 8, 9, tzinfo=UTC)
 
