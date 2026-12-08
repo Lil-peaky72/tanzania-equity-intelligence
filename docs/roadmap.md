@@ -58,14 +58,20 @@ See the [completion register](status/completion-register.md) for the verified im
 - [x] Equity valuation workspace connected to reproducible DCF API
 - [x] Fixed-income workspace connected to bond price, YTM, duration/convexity/DV01 and credit-spread APIs
 - [x] Portfolio risk and money-weighted return workspaces connected to calculation APIs
-- [ ] Add authenticated persistence and saved workspaces where explicitly approved
+- [x] Academic Research Lab authenticated sign-in and personal saved projects using existing workspace tables and RLS
+- [ ] Add authenticated persistence to other financial workspaces where their ownership and data model are defined
 - [x] Add independent formula benchmarks for CAPM, WACC, DCF, Gordon/multistage DDM, bond price/YTM, duration/convexity/DV01, portfolio stress, NPV/MIRR/XIRR, covariance/risk attribution, Markowitz global minimum variance and efficient frontier, benchmark beta/alpha, trading multiples, FX, liquidity, financial statements, earnings quality, and academic statistics
 - [ ] Complete remaining independent audits for broader portfolio constraints, deeper edge cases, and any calculation family without a standalone reference benchmark
 
 ## Phase 6 — Academic research
-- Reproducible datasets and transformations
-- Descriptive statistics, regression, and hypothesis testing
-- Exportable research outputs and methodology notes
+- [ ] Build a reproducible dataset catalogue with source, rights, period, units, transformations, and version metadata
+- [ ] Add reusable data-cleaning and transformation pipelines that preserve raw inputs
+- [ ] Add descriptive statistics, regression, hypothesis testing, and diagnostic checks with method/version metadata
+- [ ] Persist reproducible run snapshots containing normalized inputs, assumptions, outputs, method versions, and source lineage (schema review required before persistence migration)
+- [ ] Add replay/verification of saved runs and clear handling for unavailable historical data or method versions
+- [ ] Export research outputs to PDF, Excel, and Word with methodology and provenance appendices
+- [ ] Add project search, sorting, comparisons, revision diffs, and collaboration/review workflows
+- [ ] Add end-to-end tests for authentication, ownership isolation, save/load, revision history, and reproducibility using isolated test infrastructure
 
 ## Phase 7 — Reliability and public release
 - Security and access-control testing
