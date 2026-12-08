@@ -9,12 +9,12 @@ DATA_DIR = Path(__file__).resolve().parents[3] / "data" / "reference"
 
 
 def test_historical_issuer_financial_datasets_are_importable():
-    expected_counts = {2020: 43, 2021: 42, 2022: 46, 2023: 41}
+    expected_counts = {2020: 43, 2021: 42, 2022: 46, 2023: 41, '2024-addendum': 12}
     retrieved_at = datetime(2026, 12, 8, 8, tzinfo=UTC)
     submitted_at = datetime(2026, 12, 8, 9, tzinfo=UTC)
 
     for year, expected_count in expected_counts.items():
-        path = DATA_DIR / f"issuer-financial-facts-fy{year}.json"
+        path = (DATA_DIR / "issuer-financial-facts-fy2024-addendum-tcc-dcb.json") if year == "2024-addendum" else (DATA_DIR / f"issuer-financial-facts-fy{year}.json")
         payload = json.loads(path.read_text(encoding="utf-8"))
         candidates = import_issuer_financial_dataset(
             payload,
@@ -23,8 +23,9 @@ def test_historical_issuer_financial_datasets_are_importable():
             retrieved_at=retrieved_at,
         )
         assert len(candidates) == expected_count
-        assert {candidate.period_start.year for candidate in candidates} == {year}
-        assert {candidate.period_end.year for candidate in candidates} == {year}
+        expected_year = 2024 if year == "2024-addendum" else year
+        assert {candidate.period_start.year for candidate in candidates} == {expected_year}
+        assert {candidate.period_end.year for candidate in candidates} == {expected_year}
         assert all(candidate.source.publication_date is None for candidate in candidates)
 
 
