@@ -229,8 +229,10 @@ def validate_bond_risk_measures_result(result) -> ModelValidationReport:
         issues.append(ValidationIssue("bond_risk.price", ValidationSeverity.ERROR,
             "Dirty price must be positive.", ("dirty_price",)))
     if values["annual_effective_yield"] <= Decimal("-1"):
-        issues.append(ValidationIssue("bond_risk.yield_domain", ValidationSeverity.ERROR,
-            "Annual-effective yield must be greater than -100%.", ("annual_effective_yield",)))
+        return _report("Bond risk measures", issues + [ValidationIssue(
+            "bond_risk.yield_domain", ValidationSeverity.ERROR,
+            "Annual-effective yield must be greater than -100%.", ("annual_effective_yield",)
+        )])
     for name in ("macaulay_duration", "modified_duration", "convexity", "dv01"):
         issues.append(ValidationIssue(
             f"bond_risk.nonnegative.{name}",
