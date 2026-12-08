@@ -88,7 +88,7 @@ export interface ApprovedObservationDcfResponse {
   source_observations: ApprovedObservationRecord[];
   publication_note: string;
 }
-\nexport interface AuthSession {
+export interface AuthSession {
   access_token: string; expires_in: number; token_type: string; user: { id: string; email?: string };
 }
 
