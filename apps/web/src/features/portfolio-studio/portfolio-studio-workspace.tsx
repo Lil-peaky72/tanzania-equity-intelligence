@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import "./portfolio-studio.css";
 
@@ -20,8 +21,31 @@ export function PortfolioStudioWorkspace(){
  const [message,setMessage]=useState("");
  const [error,setError]=useState("");
  const [filter,setFilter]=useState("All portfolios");
- useEffect(()=>{try{const raw=localStorage.getItem(KEY);if(raw){const data=JSON.parse(raw);if(Array.isArray(data.transactions)&&Array.isArray(data.prices)){setTransactions(data.transactions);setPrices(data.prices);}}}catch{setError("Saved local portfolio data could not be read. Export a backup before clearing browser data.");}finally{setLoaded(true);}},[]);
- useEffect(()=>{if(loaded){try{localStorage.setItem(KEY,JSON.stringify({transactions,prices}));}catch{setError("Browser storage is full or unavailable. Export your records and remove unused data.");}}},[transactions,prices,loaded]);
+ useEffect(() => {
+  let active = true;
+  queueMicrotask(() => {
+   if (!active) return;
+   try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) {
+     const data: unknown = JSON.parse(raw);
+     if (data && typeof data === "object" && "transactions" in data && "prices" in data && Array.isArray(data.transactions) && Array.isArray(data.prices)) {
+      setTransactions(data.transactions as Transaction[]);
+      setPrices(data.prices as Price[]);
+     }
+    }
+   } catch {
+    setError("Saved local portfolio data could not be read. Export a backup before clearing browser data.");
+   } finally {
+    setLoaded(true);
+   }
+  });
+  return () => { active = false; };
+ }, []);
+ useEffect(() => {
+  if (!loaded) return;
+  try { localStorage.setItem(KEY, JSON.stringify({ transactions, prices })); } catch { /* Keep the in-memory portfolio usable if browser storage is full. */ }
+ }, [transactions, prices, loaded]);
  const names=useMemo(()=>[...new Set([...transactions.map(t=>t.portfolio),...prices.map(p=>p.portfolio),portfolioName].filter(Boolean))].sort(),[transactions,prices,portfolioName]);
  const visible=filter==="All portfolios"?transactions:transactions.filter(t=>t.portfolio===filter);
  const holdings=useMemo(()=>{
@@ -40,8 +64,8 @@ export function PortfolioStudioWorkspace(){
  const row:Transaction={id:crypto.randomUUID(),portfolio:form.portfolio.trim(),date:form.date,kind:form.kind,symbol:form.symbol.trim().toUpperCase(),quantity:form.kind==="DIVIDEND"?0:q,price:p,fees,note:form.note.trim()};setTransactions(old=>[...old,row].sort((a,b)=>a.date.localeCompare(b.date)));setPortfolioName(form.portfolio.trim());setForm({...emptyForm,portfolio:form.portfolio.trim()});setMessage("Transaction recorded in this browser.");}
  function addPrice(e:FormEvent){e.preventDefault();const price=Number(priceForm.price);if(!priceForm.symbol.trim()||!Number.isFinite(price)||price<=0){setError("Enter a valid instrument and positive observed price.");return;}const row={portfolio:filter==="All portfolios"?portfolioName:filter,symbol:priceForm.symbol.trim().toUpperCase(),price,asOf:priceForm.asOf};setPrices(old=>[...old.filter(p=>p.portfolio!==row.portfolio||p.symbol!==row.symbol),row]);setMessage("Manual valuation updated. Record its source separately in the note field or research evidence.");setError("");setPriceForm({symbol:"",price:"",asOf:today});}
  function exportCsv(){const rows=[["portfolio","date","type","symbol","quantity","price_or_dividend_tzs","fees_tzs","note"],...transactions.map(t=>[t.portfolio,t.date,t.kind,t.symbol,String(t.quantity),String(t.price),String(t.fees),t.note])];const csv=rows.map(r=>r.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(",")).join("\n");const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="tei-portfolio-transactions.csv";a.click();URL.revokeObjectURL(url);}
- return <main className="ps-shell"><header className="ps-top"><a href="/">TEI</a><span>TANZANIA EQUITY INTELLIGENCE</span><span>PORTFOLIO MANAGEMENT</span></header><div className="ps-content">
- <div className="ps-heading"><div><div className="ps-kicker">INVESTOR WORKSPACE</div><h1>Portfolio Management Studio</h1><p>Record transactions, monitor distributions and compare portfolio activity.</p></div><a href="/">← Workspace</a></div>
+ return <main className="ps-shell"><header className="ps-top"><Link href="/">TEI</Link><span>TANZANIA EQUITY INTELLIGENCE</span><span>PORTFOLIO MANAGEMENT</span></header><div className="ps-content">
+ <div className="ps-heading"><div><div className="ps-kicker">INVESTOR WORKSPACE</div><h1>Portfolio Management Studio</h1><p>Record transactions, monitor distributions and compare portfolio activity.</p></div><Link href="/">← Workspace</Link></div>
  <div className="ps-notice"><strong>Local workspace · not synced to an account</strong><span>Records are stored in this browser only. Prices are manual inputs, not live DSE quotes. Export regular backups; clearing browser data may erase this workspace.</span></div>
  {error?<p className="ps-error" role="alert">{error}</p>:null}{message?<p className="ps-message" role="status">{message}</p>:null}
  <section className="ps-panel"><div className="ps-panel-head"><div><div className="ps-kicker">PORTFOLIO SELECTOR</div><h2>Manage portfolios</h2></div><button onClick={()=>setFilter("All portfolios")} className={filter==="All portfolios"?"ps-active":""}>All portfolios</button></div><div className="ps-portfolios">{names.map(n=><button key={n} onClick={()=>{setFilter(n);setPortfolioName(n);setForm(f=>({...f,portfolio:n}));}} className={filter===n?"ps-selected":""}>{n}<small>{transactions.filter(t=>t.portfolio===n).length} transactions</small></button>)}</div><form className="ps-new-portfolio" onSubmit={e=>{e.preventDefault();if(portfolioName.trim()){setFilter(portfolioName.trim());setForm(f=>({...f,portfolio:portfolioName.trim()}));setMessage("Portfolio selected. Add its transactions below.");}}}><label>New or selected portfolio name<input value={portfolioName} onChange={e=>setPortfolioName(e.target.value)} maxLength={60}/></label><button type="submit">Select portfolio</button></form></section>
