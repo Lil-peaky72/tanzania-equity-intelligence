@@ -166,7 +166,7 @@ export const issuerReportApi = {
     method: "POST", body: JSON.stringify(payload),
   }),
   recordCandidates: (token: string, runId: string, candidates: Array<{
-    concept_code: string; period_start: string; period_end: string; value: number | null;
+    concept_code: string; period_start: string; period_end: string; value: string | null;
     missing_reason?: string; currency_code?: string; unit: string; scale: string;
     reported_label: string; locator: string;
   }>) => apiRequest<CandidateRecord[]>(`/extraction-runs/${encodeURIComponent(runId)}/candidates`, token, {
@@ -177,7 +177,7 @@ export const issuerReportApi = {
   listValidations: (token: string, candidateId: string) =>
     apiRequest<ValidationRecord[]>(`/candidates/${encodeURIComponent(candidateId)}/validations`, token),
   reviseCandidate: (token: string, candidateId: string, payload: {
-    value: number | null; missing_reason?: string; reported_label: string; locator: string; reason: string;
+    value: string | null; missing_reason?: string; reported_label: string; locator: string; reason: string;
   }) => apiRequest<{ id: string }>(`/candidates/${encodeURIComponent(candidateId)}/revisions`, token, {
     method: "POST", body: JSON.stringify(payload),
   }),
