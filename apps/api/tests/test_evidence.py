@@ -55,6 +55,11 @@ def test_source_rights_are_not_assumed() -> None:
     assert artifact.rights_status is SourceRightsStatus.UNASSESSED
 
 
+def test_evidence_publication_cannot_follow_retrieval() -> None:
+    with pytest.raises(ValidationError, match="cannot follow retrieved_at"):
+        make_artifact(retrieved_at=NOW - timedelta(minutes=1))
+
+
 def test_completed_extraction_requires_completion_timestamp() -> None:
     with pytest.raises(ValidationError, match="requires completed_at"):
         ExtractionRun(
