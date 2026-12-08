@@ -17,13 +17,13 @@ D = Decimal
 
 def test_portfolio_risk_validation_reconciles_weights_and_euler_contributions():
     result = SimpleNamespace(
-        asset_ids=("A", "B"),
-        weights=(("A", D("0.6")), ("B", D("0.4"))),
-        expected_return=D("0.08"),
-        variance=D("0.04"),
-        standard_deviation=D("0.2"),
-        component_contributions=(("A", D("0.12")), ("B", D("0.08"))),
-        covariance_matrix=SimpleNamespace(values=((D("0.04"), D("0")), (D("0"), D("0.04")))),
+        asset_weights=(D("0.6"), D("0.4")),
+        asset_expected_returns=(D("0.08"), D("0.06")),
+        expected_period_return=D("0.072"),
+        portfolio_variance=D("0.04"),
+        portfolio_standard_deviation=D("0.2"),
+        component_risk_contributions=(D("0.12"), D("0.08")),
+        covariance_matrix=((D("0.04"), D("0")), (D("0"), D("0.04"))),
     )
     report = validate_portfolio_risk_result(result)
     assert report.status is ValidationStatus.PASSED
@@ -31,18 +31,17 @@ def test_portfolio_risk_validation_reconciles_weights_and_euler_contributions():
 
 def test_portfolio_risk_validation_flags_broken_euler_sum():
     result = SimpleNamespace(
-        asset_ids=("A", "B"),
-        weights=(("A", D("0.6")), ("B", D("0.4"))),
-        expected_return=D("0.08"),
-        variance=D("0.04"),
-        standard_deviation=D("0.2"),
-        component_contributions=(("A", D("0.12")), ("B", D("0.09"))),
-        covariance_matrix=SimpleNamespace(values=((D("0.04"), D("0")), (D("0"), D("0.04")))),
+        asset_weights=(D("0.6"), D("0.4")),
+        asset_expected_returns=(D("0.08"), D("0.06")),
+        expected_period_return=D("0.072"),
+        portfolio_variance=D("0.04"),
+        portfolio_standard_deviation=D("0.2"),
+        component_risk_contributions=(D("0.12"), D("0.09")),
+        covariance_matrix=((D("0.04"), D("0")), (D("0"), D("0.04"))),
     )
     report = validate_portfolio_risk_result(result)
     assert report.status is ValidationStatus.FAILED
     assert any(issue.code == "portfolio.euler_contributions" for issue in report.issues)
-
 
 def test_bond_price_validation_reconciles_discounted_cash_flows():
     settlement = date(2026, 1, 1)
