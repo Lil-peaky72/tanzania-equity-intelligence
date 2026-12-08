@@ -150,18 +150,12 @@ def test_stale_observation_and_insufficient_coverage_are_rejected():
 def test_non_finite_values_and_naive_timestamps_are_rejected():
     with pytest.raises(CalculationInputError, match="finite"):
         obs("A", "NaN")
-    naive = FactorObservation(
-        issuer_code="A",
-        factor_code="VALUE_PE",
-        value=D("1"),
-        observation_date=date(2026, 11, 30),
-        available_at=datetime(2026, 11, 30, 16),
-        source_reference="source:A",
-    )
-    with pytest.raises(CalculationInputError, match="timezone-aware"):
-        score_factor_cross_section(
-            universe=("A", "B"),
-            observations=(naive, obs("B", "2")),
-            definition=FactorDefinition("VALUE_PE", FactorDirection.LOWER_IS_BETTER),
-            as_of=AS_OF,
+    with pytest.raises(CalculationInputError, match="timezone"):
+        FactorObservation(
+            issuer_code="A",
+            factor_code="VALUE_PE",
+            value=D("1"),
+            observation_date=date(2026, 11, 30),
+            available_at=datetime(2026, 11, 30, 16),
+            source_reference="source:A",
         )
