@@ -27,7 +27,7 @@ import {
 
 const navigation = [
   { label: "Overview", href: "#overview", icon: Activity, active: true },
-  { label: "Market intelligence", href: "#market", icon: ChartNoAxesCombined },
+  { label: "Market intelligence", href: "/market-intelligence", icon: ChartNoAxesCombined },
   { label: "Company intelligence", href: "/issuer-reports", icon: Building2 },
   { label: "Equity valuation", href: "/equity-valuation", icon: Calculator },
   { label: "Cost of capital", href: "/cost-of-capital", icon: Calculator },
@@ -45,7 +45,7 @@ const modules = [
     title: "Market intelligence",
     description: "Explore DSE securities, market activity, indices and verified price history.",
     icon: ChartNoAxesCombined,
-    href: "#market",
+    href: "/market-intelligence",
     tag: "DSE",
   },
   {
@@ -275,7 +275,9 @@ export default function HomePage() {
                   </div>
                   <h3>{module.title}</h3>
                   <p>{module.description}</p>
-                  {module.href === "/issuer-reports" ? (
+                  {module.href === "/market-intelligence" ? (
+                    <Link className="module-link" href={module.href}>Open market intelligence</Link>
+                  ) : module.href === "/issuer-reports" ? (
                     <Link className="module-link" href={module.href}>Open report workspace</Link>
                   ) : module.href === "/equity-valuation" ? (
                     <Link className="module-link" href={module.href}>Open valuation lab</Link>
