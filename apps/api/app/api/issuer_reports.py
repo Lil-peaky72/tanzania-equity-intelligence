@@ -253,29 +253,38 @@ def value_report_from_approved_observations(
 ):
     """Calculate FCFF DCF using only explicitly mapped, currently approved facts."""
     store = service.workflow_store
-    report = store.get_report(report_id)
-    if report is None:
-        raise HTTPException(status_code=404, detail="Issuer report not found.")
-    if not actor.has_any_role_for_issuer({Role.ANALYST, Role.DATA_ADMIN}, report.issuer_code):
-        raise HTTPException(
-            status_code=403,
-            detail="An issuer-scoped analyst or data-admin role is required to run a valuation.",
-        )
-    try:
-        approved = list_approved_observations(store, actor, report_id)
-        valuation = calculate_dcf_from_approved_observations(
-            report=report,
-            observations=approved,
-            request=command,
-        )
-    except WorkflowError as exc:
-        _raise_http(exc)
-    except (ApprovedObservationValuationError, CalculationInputError) as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from None
-
     run_id = uuid4()
     now = datetime.now(UTC)
+
+    # Keep the approved-fact read, candidate locks, re-read, and audit insert in
+    # one transaction. The second read happens after row locks are acquired so
+    # a concurrent correction cannot make an old approval feed this valuation.
     with store.transaction():
+        report = store.get_report(report_id)
+        if report is None:
+            raise HTTPException(status_code=404, detail="Issuer report not found.")
+        if not actor.has_any_role_for_issuer({Role.ANALYST, Role.DATA_ADMIN}, report.issuer_code):
+            raise HTTPException(
+                status_code=403,
+                detail="An issuer-scoped analyst or data-admin role is required to run a valuation.",
+            )
+        try:
+            initial_approved = list_approved_observations(store, actor, report_id)
+            for item in initial_approved:
+                store.lock_candidate(UUID(str(item["candidate_id"])))
+            approved = list_approved_observations(store, actor, report_id)
+            valuation = calculate_dcf_from_approved_observations(
+                report=report,
+                observations=approved,
+                request=command,
+            )
+        except WorkflowError as exc:
+            _raise_http(exc)
+        except LookupError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from None
+        except (ApprovedObservationValuationError, CalculationInputError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+
         store.append_audit_event(AuditEvent(
             entity_type="valuation_run",
             entity_id=run_id,
