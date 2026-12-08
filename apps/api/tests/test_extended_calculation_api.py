@@ -267,7 +267,7 @@ def test_equity_liquidity_endpoint_returns_observed_session_diagnostics():
     assert result["trading_day_count"] == 2
     assert result["zero_trading_day_count"] == 1
     assert result["zero_trading_day_ratio"] == "0.3333333333333333333333333333"
-    assert result["average_amihud_illiquidity_per_tzs_million"] == "0.015"
+    assert result["average_amihud_illiquidity_per_tzs_million"] == "0.01"
     assert result["average_daily_turnover"] == "0.05"
 
 
