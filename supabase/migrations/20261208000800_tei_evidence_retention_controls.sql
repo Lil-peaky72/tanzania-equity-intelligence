@@ -21,6 +21,16 @@ alter table public.tei_evidence_artifacts
   add column if not exists purge_reason text;
 
 alter table public.tei_evidence_artifacts
+  drop constraint if exists tei_evidence_retention_pair_check;
+alter table public.tei_evidence_artifacts
+  add constraint tei_evidence_retention_pair_check
+  check (
+    (retention_policy_code is null and retention_expires_at is null)
+    or
+    (retention_policy_code is not null and retention_expires_at is not null)
+  );
+
+alter table public.tei_evidence_artifacts
   drop constraint if exists tei_evidence_purge_state_check;
 alter table public.tei_evidence_artifacts
   add constraint tei_evidence_purge_state_check
