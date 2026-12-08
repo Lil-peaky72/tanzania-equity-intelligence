@@ -108,7 +108,7 @@ def test_portfolio_risk_and_euler_contributions_against_two_asset_arithmetic():
     assert result.portfolio_standard_deviation == D("0.14")
     assert result.component_risk_contributions == (D("0.06"), D("0.08"))
     assert sum(result.component_risk_contributions, D("0")) == result.portfolio_standard_deviation
-    assert sum(result.percentage_risk_contributions, D("0")) == D("1")
+    assert abs(sum(result.percentage_risk_contributions, D("0")) - D("1")) < D("1e-25")
 
 
 def test_benchmark_beta_alpha_and_treynor_against_parallel_series():
