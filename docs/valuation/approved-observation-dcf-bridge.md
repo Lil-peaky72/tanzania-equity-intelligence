@@ -50,7 +50,7 @@ Concept codes above are illustrative only. They are not a canonical TEI taxonomy
 
 ## Revision safety
 
-An earlier approval must not remain analytically eligible after a newer correction revision is created. The PostgreSQL approved-observation query therefore returns an approval only when it applies to the candidate's current latest revision (or when no revision exists and the approval applies to the original candidate). A new revision must pass validation and a separate review decision before it can feed the DCF bridge.
+An earlier approval must not remain analytically eligible after a newer correction revision is created. The PostgreSQL approved-observation query therefore returns an approval only when it applies to the candidate's current latest revision (or when no revision exists and the approval applies to the original candidate). A new revision must pass validation and a separate review decision before it can feed the DCF bridge. The valuation request opens a transaction, reads the eligible candidate IDs, locks those candidate rows, re-reads the approved set, calculates, and appends the audit event before committing. This prevents a concurrent revision from making an old approval feed the calculation.
 
 ## Financial model
 
