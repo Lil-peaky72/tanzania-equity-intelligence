@@ -46,7 +46,7 @@ ALLOWED_MEDIA_TYPES = frozenset({"application/pdf", "text/csv"})
 
 _WRITE_ROLES = frozenset({Role.ANALYST})
 _WORKSPACE_ROLES = frozenset(
-    {Role.ANALYST, Role.VALIDATOR, Role.REVIEWER, Role.DATA_ADMIN, Role.READER}
+    {Role.ANALYST, Role.VALIDATOR, Role.REVIEWER, Role.DATA_ADMIN}
 )
 
 
