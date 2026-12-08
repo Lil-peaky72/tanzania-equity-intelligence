@@ -210,6 +210,7 @@ def reproducible_dcf(payload: ReproducibleDCFRequest) -> JSONResponse:
                 "calculation": "dcf",
                 "methodology_version": result.method_version,
                 "result": _serialize(result),
+                "validation_report": _serialize(validate_dcf_result(result)),
                 "provenance": {
                     "valuation_date": provenance.valuation_date.isoformat(),
                     "currency_code": provenance.currency_code,
