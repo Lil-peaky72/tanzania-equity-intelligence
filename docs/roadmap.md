@@ -41,10 +41,11 @@ The roadmap is gated by evidence and review, not by a fixed number of coding pha
 - Add prices, volumes, indices, and market summaries
 
 ## Phase 5 — Financial laboratories
-- Equity valuation
-- Fixed-income analytics
-- Portfolio and risk analytics
-- Financial-accuracy test suites for every calculation family
+- [x] Equity valuation workspace connected to reproducible DCF API
+- [x] Fixed-income workspace connected to bond price, YTM, duration/convexity/DV01 and credit-spread APIs
+- [x] Portfolio risk and money-weighted return workspaces connected to calculation APIs
+- [ ] Add authenticated persistence and saved workspaces where explicitly approved
+- [ ] Complete independent calculation-engine verification across all modules
 
 ## Phase 6 — Academic research
 - Reproducible datasets and transformations
