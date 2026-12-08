@@ -25,7 +25,7 @@ def test_hypothetical_portfolio_stress_endpoint_returns_decimal_strings() -> Non
     assert payload["calculation"] == "portfolio_stress"
     assert payload["result"]["total_profit_loss"] == "-160000.000"
     assert payload["result"]["stressed_portfolio_value"] == "840000.000"
-    assert payload["result"]["portfolio_return"] == "-0.16"
+    assert payload["result"]["portfolio_return"] == "-0.160"
     assert payload["result"]["asset_impacts"][0]["profit_loss"] == "-120000.000"
 
 
