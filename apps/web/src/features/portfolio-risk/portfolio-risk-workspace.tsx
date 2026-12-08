@@ -35,6 +35,7 @@ import {
   SECTOR_EXPOSURES,
 } from "./demo-data";
 import type { ScenarioKind, StressScenario, StressScenarioResult } from "./types";
+import { PortfolioRiskValidationWorkbench } from "./portfolio-risk-validation-workbench";
 
 const STORAGE_KEY = "tei.portfolio-risk.scenarios.v1";
 const STORAGE_EVENT = "tei-portfolio-risk-storage";
@@ -564,6 +565,7 @@ export function PortfolioRiskWorkspace() {
         </header>
 
         <div className="content risk-content">
+          <PortfolioRiskValidationWorkbench />
           <section className="risk-page-heading">
             <div>
               <div className="eyebrow"><span className="eyebrow-line" /> PORTFOLIO &amp; RISK LAB</div>
