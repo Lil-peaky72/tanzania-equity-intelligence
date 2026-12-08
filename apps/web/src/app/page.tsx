@@ -33,6 +33,7 @@ const navigation = [
   { label: "Cost of capital", href: "/cost-of-capital", icon: Calculator },
   { label: "Equity liquidity", href: "/equity-liquidity", icon: BarChart3 },
   { label: "Fixed income", href: "/fixed-income", icon: Landmark },
+  { label: "Portfolio studio", href: "/portfolio-studio", icon: Wallet },
   { label: "Portfolio & risk", href: "/portfolio-risk", icon: Wallet },
   { label: "Money-weighted returns", href: "/portfolio-returns", icon: Activity },
   { label: "Financial metrics", href: "/financial-metrics", icon: Calculator },
@@ -287,6 +288,8 @@ export default function HomePage() {
                     <Link className="module-link" href={module.href}>Open liquidity diagnostics</Link>
                   ) : module.href === "/fixed-income" ? (
                     <Link className="module-link" href={module.href}>Open fixed income lab</Link>
+                  ) : module.href === "/portfolio-studio" ? (
+                    <Link className="module-link" href={module.href}>Open portfolio studio</Link>
                   ) : module.href === "/portfolio-risk" ? (
                     <Link className="module-link" href={module.href}>Open portfolio risk lab</Link>
                   ) : module.href === "/portfolio-returns" ? (
