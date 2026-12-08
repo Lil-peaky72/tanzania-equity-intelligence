@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useMemo, useState, type FormEvent } from "react";
 import { issuerReportApi, signInWithPassword, type ApprovedObservationRecord, type AuthSession, type IssuerReportRecord } from "@/features/issuer-reports/issuer-report-api";
 import "./company-research.css";
@@ -68,9 +70,9 @@ export function CompanyResearchWorkspace({ mode = "profile" }: { mode?: "profile
   const profileRows=latestByConcept(observations);
 
   return <main className="research-shell">
-    <header className="research-header"><a href="/">TEI</a><span>TANZANIA EQUITY INTELLIGENCE</span><span className="research-header-right">{mode==="profile"?"COMPANY RESEARCH":"FUNDAMENTAL SCREENER"}</span></header>
+    <header className="research-header"><Link href="/">TEI</Link><span>TANZANIA EQUITY INTELLIGENCE</span><span className="research-header-right">{mode==="profile"?"COMPANY RESEARCH":"FUNDAMENTAL SCREENER"}</span></header>
     <div className="research-content">
-      <div className="research-heading"><div><div className="research-kicker">EVIDENCE-LED EQUITY RESEARCH</div><h1>{mode==="profile"?"Company research profiles":"Fundamental stock screener"}</h1><p>{mode==="profile"?"Build issuer profiles from reviewed and approved financial observations.":"Screen issuers using verified, approved financial observations only."}</p></div><a href="/">← Workspace</a></div>
+      <div className="research-heading"><div><div className="research-kicker">EVIDENCE-LED EQUITY RESEARCH</div><h1>{mode==="profile"?"Company research profiles":"Fundamental stock screener"}</h1><p>{mode==="profile"?"Build issuer profiles from reviewed and approved financial observations.":"Screen issuers using verified, approved financial observations only."}</p></div><Link href="/">← Workspace</Link></div>
       {error?<p className="research-error" role="alert">{error}</p>:null}{notice?<p className="research-notice" role="status">{notice}</p>:null}
       {!session?<section className="research-card research-login"><div className="research-kicker">SECURE ACCESS</div><h2>Sign in to TEI research data</h2><p>Only approved issuer observations are included. Draft, rejected and unreviewed candidates are excluded.</p><form onSubmit={signIn}><label>Email<input type="email" required autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)}/></label><label>Password<input type="password" required autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)}/></label><button disabled={busy}>{busy?"Connecting…":"Sign in securely"}</button></form></section>:
       mode==="profile"?<>
