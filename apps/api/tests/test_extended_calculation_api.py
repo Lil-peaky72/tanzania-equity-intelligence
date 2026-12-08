@@ -162,7 +162,7 @@ def test_reproducible_dcf_endpoint_returns_calculation_and_provenance():
     assert response["calculation"] == "dcf"
     assert response["methodology_version"] == "1.0.0"
     assert response["result"]["value_per_share"]
-    assert response["validation_report"]["model_name"] == "DCF"
+    assert response["validation_report"]["model_name"] == "Discounted cash flow"
     assert response["validation_report"]["status"] in {"passed", "warning", "failed"}
     assert response["provenance"]["valuation_date"] == "2026-12-08"
     assert response["provenance"]["currency_code"] == "TZS"
