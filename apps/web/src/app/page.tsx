@@ -24,7 +24,7 @@ const navigation = [
   { label: "Overview", href: "#overview", icon: Activity, active: true },
   { label: "Market intelligence", href: "#market", icon: ChartNoAxesCombined },
   { label: "Company intelligence", href: "/issuer-reports", icon: Building2 },
-  { label: "Equity valuation", href: "#equity", icon: Calculator },
+  { label: "Equity valuation", href: "/equity-valuation", icon: Calculator },
   { label: "Fixed income", href: "#fixed-income", icon: Landmark },
   { label: "Portfolio & risk", href: "/portfolio-risk", icon: Wallet },
   { label: "Academic research", href: "#research", icon: FlaskConical },
@@ -51,7 +51,7 @@ const modules = [
     title: "Equity valuation lab",
     description: "Build DCF, DDM, CAPM and WACC models with transparent assumptions.",
     icon: Calculator,
-    href: "#equity",
+    href: "/equity-valuation",
     tag: "VALUATION",
   },
   {
@@ -218,7 +218,7 @@ export default function HomePage() {
               <h2>Explore the laboratories</h2>
               <p>Purpose-built tools for Tanzanian financial research.</p>
             </div>
-            <span className="section-count">06 MODULES</span>
+            <span className="section-count">07 MODULES</span>
           </section>
 
           <section className="module-grid">
@@ -234,6 +234,8 @@ export default function HomePage() {
                   <p>{module.description}</p>
                   {module.href === "/issuer-reports" ? (
                     <Link className="module-link" href={module.href}>Open report workspace</Link>
+                  ) : module.href === "/equity-valuation" ? (
+                    <Link className="module-link" href={module.href}>Open valuation lab</Link>
                   ) : (
                     <div className="module-link">Workspace planned</div>
                   )}
