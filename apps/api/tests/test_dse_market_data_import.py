@@ -27,6 +27,10 @@ class FakeStore:
         self.batches = []
         self.accepted_bars = []
         self.accepted_levels = []
+        self.accepted_caps = []
+        self.accepted_summaries = []
+        self.caps = set()
+        self.summaries = set()
         self.quarantine = []
     def transaction(self):
         return nullcontext()
@@ -38,6 +42,16 @@ class FakeStore:
         return (source_id, instrument_code, trade_date) in self.bars
     def contains_index_level(self, source_id, index_code, trade_date):
         return (source_id, index_code, trade_date) in self.levels
+    def contains_market_cap(self, source_id, instrument_code, trade_date):
+        return (source_id,instrument_code,trade_date) in self.caps
+    def contains_market_summary(self, source_id, trade_date):
+        return (source_id,trade_date) in self.summaries
+    def add_market_caps(self, rows, batch_id):
+        self.accepted_caps.extend(rows)
+        self.caps.update((r.source_id,r.instrument_code,r.trade_date) for r in rows)
+    def add_market_summaries(self, rows, batch_id):
+        self.accepted_summaries.extend(rows)
+        self.summaries.update((r.source_id,r.trade_date) for r in rows)
     def add_daily_bars(self, rows, batch_id):
         self.accepted_bars.extend(rows)
         self.bars.update((r.source_id,r.instrument_code,r.trade_date) for r in rows)
@@ -146,3 +160,34 @@ def test_csv_requires_explicit_schema_and_utf8():
             filename="bad.csv", content=b"\xff",
             imported_by="admin-1", imported_at=NOW,
         )
+
+
+
+def test_equity_market_cap_import_preserves_source_reported_capitalisation():
+    store = FakeStore()
+    csv = (
+        "instrument_code,trade_date,market_cap,currency_code,source_record_reference\\n"
+        "CRDB,2026-12-01,1500000000000,TZS,market-cap/1\\n"
+        "NMB,2026-12-01,900000000000,TZS,market-cap/2\\n"
+    ).encode()
+    result = import_dse_csv(
+        store, source_code="DSE_OFFICIAL", series_type=MarketSeriesType.EQUITY_MARKET_CAP,
+        filename="market-caps.csv", content=csv, imported_by="admin-1", imported_at=NOW,
+    )
+    assert result.batch.accepted_count == 2
+    assert result.accepted[0].market_cap == 1500000000000
+
+
+def test_market_daily_summary_import_captures_market_totals():
+    store = FakeStore()
+    csv = (
+        "trade_date,total_market_cap,domestic_market_cap,equity_turnover,equity_volume,equity_deal_count,currency_code,source_record_reference\\n"
+        "2026-12-01,12000000000000,10000000000000,250000000,1250000,84,TZS,daily-summary/1\\n"
+    ).encode()
+    result = import_dse_csv(
+        store, source_code="DSE_OFFICIAL", series_type=MarketSeriesType.MARKET_DAILY_SUMMARY,
+        filename="daily-summary.csv", content=csv, imported_by="admin-1", imported_at=NOW,
+    )
+    assert result.batch.accepted_count == 1
+    assert result.accepted[0].total_market_cap == 12000000000000
+    assert result.accepted[0].equity_deal_count == 84
