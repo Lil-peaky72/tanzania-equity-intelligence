@@ -25,6 +25,7 @@ const navigation = [
   { label: "Market intelligence", href: "#market", icon: ChartNoAxesCombined },
   { label: "Company intelligence", href: "/issuer-reports", icon: Building2 },
   { label: "Equity valuation", href: "/equity-valuation", icon: Calculator },
+  { label: "Equity liquidity", href: "/equity-liquidity", icon: BarChart3 },
   { label: "Fixed income", href: "#fixed-income", icon: Landmark },
   { label: "Portfolio & risk", href: "/portfolio-risk", icon: Wallet },
   { label: "Academic research", href: "#research", icon: FlaskConical },
@@ -53,6 +54,13 @@ const modules = [
     icon: Calculator,
     href: "/equity-valuation",
     tag: "VALUATION",
+  },
+  {
+    title: "Equity liquidity diagnostics",
+    description: "Measure observed-session liquidity, zero-trading frequency, Amihud illiquidity and turnover.",
+    icon: BarChart3,
+    href: "/equity-liquidity",
+    tag: "LIQUIDITY",
   },
   {
     title: "Fixed income lab",
@@ -218,7 +226,7 @@ export default function HomePage() {
               <h2>Explore the laboratories</h2>
               <p>Purpose-built tools for Tanzanian financial research.</p>
             </div>
-            <span className="section-count">07 MODULES</span>
+            <span className="section-count">08 MODULES</span>
           </section>
 
           <section className="module-grid">
@@ -236,6 +244,8 @@ export default function HomePage() {
                     <Link className="module-link" href={module.href}>Open report workspace</Link>
                   ) : module.href === "/equity-valuation" ? (
                     <Link className="module-link" href={module.href}>Open valuation lab</Link>
+                  ) : module.href === "/equity-liquidity" ? (
+                    <Link className="module-link" href={module.href}>Open liquidity diagnostics</Link>
                   ) : (
                     <div className="module-link">Workspace planned</div>
                   )}
