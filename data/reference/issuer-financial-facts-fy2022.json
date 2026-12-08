@@ -1,0 +1,472 @@
+{
+  "dataset_id": "tei-issuer-financial-facts-fy2022-historical-pilot",
+  "dataset_version": "0.1.0",
+  "status": "research_capture_not_approved_for_publication",
+  "captured_on": "2026-12-08",
+  "reporting_period": "FY2022",
+  "currency": "TZS",
+  "purpose": "Selected historical issuer financial facts for FY2022, captured from issuer-published annual reports and financial statements to extend TEI's research history back to 2020.",
+  "limitations": [
+    "Selected annual facts only; this is not a complete financial-statement dataset.",
+    "Every fact retains its own source locator, reporting scope, unit and precision. Comparisons across issuers require sector-aware definitions and scope reconciliation.",
+    "CRDB observations are Group; NMB 2020-2023 observations are Bank scope; TCC observations are Company scope; TBL observations are Group; DCB observations are Bank scope.",
+    "NMB 2020-2023 is Bank scope. Do not compare directly with NMB FY2025 Group consolidated observations without scope reconciliation.",
+    "TBL FY2022 values use the comparative presentation in the FY2023 audited report where noted; accounting presentation may differ from the original FY2022 annual report.",
+    "DCB FY2021 figures use the FY2022 audited report's prior-year comparative, which restates FY2021 results. The earlier FY2021 disclosure differs; do not substitute the originally reported values.",
+    "TCC FY2021 press-release figures are rounded to TZS 0.1 billion and have been converted to TZS million; they are not shown with false precision.",
+    "DCB losses remain negative values. Downstream analytics must not replace them with absolute values or treat them as missing.",
+    "Report approval or audit-signing dates are not verified public-availability timestamps. These observations are not approved for historical point-in-time factor scoring.",
+    "No DSE prices, trading volumes, turnover, index levels, market capitalisation or valuation multiples are included.",
+    "Source documents remain hosted by their publishers; no report PDFs are copied into this repository."
+  ],
+  "issuers": [
+    {
+      "issuer_code": "CRDB",
+      "issuer_name": "CRDB Bank Plc",
+      "sector": "Banks, Finance & Investments",
+      "source": {
+        "title": "CRDB Bank 2025 Integrated Report and Consolidated Financial Statements",
+        "publisher": "CRDB Bank Plc",
+        "url": "https://crdbbank.co.tz/storage/app/media/Our%20Investors/Annual%20Reports/crdb-ir-2025-8th-may-2026.pdf",
+        "scope": "Group",
+        "source_type": "issuer_published_integrated_annual_report",
+        "reporting_period": "year ended 31 December",
+        "locators": "Selected financial highlights and/or audited statements; exact locator recorded per fact"
+      },
+      "facts": [
+        {
+          "metric": "profit_after_tax",
+          "value": "351.4",
+          "unit": "TZS billion",
+          "scope": "group",
+          "precision": "reported_to_one_decimal",
+          "source_locator": "printed page 10, Five-Year Highlights"
+        },
+        {
+          "metric": "operating_income",
+          "value": "1052.5",
+          "unit": "TZS billion",
+          "scope": "group",
+          "precision": "reported_to_one_decimal",
+          "source_locator": "printed page 10, Five-Year Highlights"
+        },
+        {
+          "metric": "net_loans_and_advances",
+          "value": "6876.5",
+          "unit": "TZS billion",
+          "scope": "group",
+          "precision": "reported_to_one_decimal",
+          "source_locator": "printed page 10, Five-Year Highlights"
+        },
+        {
+          "metric": "total_assets",
+          "value": "11636.6",
+          "unit": "TZS billion",
+          "scope": "group",
+          "precision": "reported_to_one_decimal",
+          "source_locator": "printed page 10, Five-Year Highlights"
+        },
+        {
+          "metric": "customer_deposits",
+          "value": "8200.4",
+          "unit": "TZS billion",
+          "scope": "group",
+          "precision": "reported_to_one_decimal",
+          "source_locator": "printed page 10, Five-Year Highlights"
+        },
+        {
+          "metric": "earnings_per_share",
+          "value": "134.5",
+          "unit": "TZS per share",
+          "scope": "group",
+          "precision": "reported_to_one_decimal",
+          "source_locator": "printed page 10, Five-Year Highlights"
+        },
+        {
+          "metric": "return_on_average_assets",
+          "value": "4.9",
+          "unit": "percent",
+          "scope": "group",
+          "precision": "reported_to_one_decimal",
+          "source_locator": "printed page 10, Five-Year Highlights"
+        },
+        {
+          "metric": "return_on_equity",
+          "value": "26.0",
+          "unit": "percent",
+          "scope": "group",
+          "precision": "reported_to_one_decimal",
+          "source_locator": "printed page 10, Five-Year Highlights"
+        },
+        {
+          "metric": "cost_to_income_ratio",
+          "value": "49.4",
+          "unit": "percent",
+          "scope": "group",
+          "precision": "reported_to_one_decimal",
+          "source_locator": "printed page 10, Five-Year Highlights"
+        },
+        {
+          "metric": "non_performing_loan_ratio",
+          "value": "2.8",
+          "unit": "percent",
+          "scope": "group",
+          "precision": "reported_to_one_decimal",
+          "source_locator": "printed page 10, Five-Year Highlights"
+        }
+      ]
+    },
+    {
+      "issuer_code": "NMB",
+      "issuer_name": "NMB Bank Plc",
+      "sector": "Banks, Finance & Investments",
+      "source": {
+        "title": "NMB Integrated Annual Report 2023",
+        "publisher": "NMB Bank Plc",
+        "url": "https://www.nmbbank.co.tz/investor-relations-nmb/financial-and-regulatory-reports/annual-reports?download=394%3Anmb-integrated-annual-report-2023",
+        "scope": "Bank",
+        "source_type": "issuer_published_integrated_annual_report",
+        "reporting_period": "year ended 31 December",
+        "locators": "Selected financial highlights and/or audited statements; exact locator recorded per fact"
+      },
+      "facts": [
+        {
+          "metric": "total_income",
+          "value": "1191768",
+          "unit": "TZS million",
+          "scope": "bank",
+          "precision": "reported_exact_to_TZS_million",
+          "source_locator": "printed page 54, Bank's Five-Year Summary"
+        },
+        {
+          "metric": "total_operating_income",
+          "value": "1110588",
+          "unit": "TZS million",
+          "scope": "bank",
+          "precision": "reported_exact_to_TZS_million",
+          "source_locator": "printed page 54, Bank's Five-Year Summary"
+        },
+        {
+          "metric": "total_operating_expenses",
+          "value": "495423",
+          "unit": "TZS million",
+          "scope": "bank",
+          "precision": "reported_exact_to_TZS_million",
+          "source_locator": "printed page 54, Bank's Five-Year Summary"
+        },
+        {
+          "metric": "impairment_charges",
+          "value": "81180",
+          "unit": "TZS million",
+          "scope": "bank",
+          "precision": "reported_exact_to_TZS_million",
+          "source_locator": "printed page 54, Bank's Five-Year Summary"
+        },
+        {
+          "metric": "profit_after_tax",
+          "value": "431672",
+          "unit": "TZS million",
+          "scope": "bank",
+          "precision": "reported_exact_to_TZS_million",
+          "source_locator": "printed page 54, Bank's Five-Year Summary"
+        },
+        {
+          "metric": "net_loans_and_advances",
+          "value": "6014603",
+          "unit": "TZS million",
+          "scope": "bank",
+          "precision": "reported_exact_to_TZS_million",
+          "source_locator": "printed page 54, Bank's Five-Year Summary"
+        },
+        {
+          "metric": "customer_deposits",
+          "value": "7594832",
+          "unit": "TZS million",
+          "scope": "bank",
+          "precision": "reported_exact_to_TZS_million",
+          "source_locator": "printed page 54, Bank's Five-Year Summary"
+        },
+        {
+          "metric": "total_assets",
+          "value": "10234552",
+          "unit": "TZS million",
+          "scope": "bank",
+          "precision": "reported_exact_to_TZS_million",
+          "source_locator": "printed page 54, Bank's Five-Year Summary"
+        },
+        {
+          "metric": "earnings_per_share",
+          "value": "863",
+          "unit": "TZS per share",
+          "scope": "bank",
+          "precision": "reported_as_whole_TZS",
+          "source_locator": "printed page 54, Bank's Five-Year Summary"
+        },
+        {
+          "metric": "return_on_average_shareholders_fund",
+          "value": "25",
+          "unit": "percent",
+          "scope": "bank",
+          "precision": "reported_as_whole_percent",
+          "source_locator": "printed page 54, Bank's Five-Year Summary"
+        },
+        {
+          "metric": "return_on_average_total_assets",
+          "value": "4",
+          "unit": "percent",
+          "scope": "bank",
+          "precision": "reported_as_whole_percent",
+          "source_locator": "printed page 54, Bank's Five-Year Summary"
+        },
+        {
+          "metric": "non_performing_loan_ratio",
+          "value": "3",
+          "unit": "percent",
+          "scope": "bank",
+          "precision": "reported_as_whole_percent",
+          "source_locator": "printed page 54, Bank's Five-Year Summary"
+        },
+        {
+          "metric": "cost_to_income_ratio",
+          "value": "42",
+          "unit": "percent",
+          "scope": "bank",
+          "precision": "reported_as_whole_percent",
+          "source_locator": "printed page 54, Bank's Five-Year Summary"
+        }
+      ]
+    },
+    {
+      "issuer_code": "TCC",
+      "issuer_name": "Tanzania Cigarette Public Limited Company",
+      "sector": "Consumer Goods",
+      "source": {
+        "title": "TCC Plc Integrated Report 2023",
+        "publisher": "Tanzania Cigarette Public Limited Company",
+        "url": "https://dse.co.tz/storage/securities/TCC/financial_statement/Annual/xFsHSZSPEVPA00bhsLUBQOgUPm3XOHNR93qVf37n.pdf",
+        "scope": "Company",
+        "source_type": "issuer_published_audited_annual_report",
+        "reporting_period": "year ended 31 December",
+        "locators": "Selected financial highlights and/or audited statements; exact locator recorded per fact"
+      },
+      "facts": [
+        {
+          "metric": "revenue",
+          "value": "340604",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_TZS_million",
+          "source_locator": "printed page 80, statement of profit or loss, 2022 comparative"
+        },
+        {
+          "metric": "gross_profit",
+          "value": "190841",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_TZS_million",
+          "source_locator": "printed page 80, statement of profit or loss, 2022 comparative"
+        },
+        {
+          "metric": "profit_before_tax",
+          "value": "106764",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_TZS_million",
+          "source_locator": "printed page 80, statement of profit or loss, 2022 comparative"
+        },
+        {
+          "metric": "profit_for_year",
+          "value": "69206",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_TZS_million",
+          "source_locator": "printed page 80, statement of profit or loss, 2022 comparative"
+        },
+        {
+          "metric": "total_assets",
+          "value": "272946",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_TZS_million",
+          "source_locator": "printed page 81, statement of financial position, 31 Dec 2022"
+        },
+        {
+          "metric": "earnings_per_share",
+          "value": "692",
+          "unit": "TZS per share",
+          "scope": "company",
+          "precision": "audited_basic_and_diluted",
+          "source_locator": "printed page 80, statement of profit or loss, 2022 comparative"
+        }
+      ]
+    },
+    {
+      "issuer_code": "TBL",
+      "issuer_name": "Tanzania Breweries Plc",
+      "sector": "Consumer Goods",
+      "source": {
+        "title": "Tanzania Breweries Plc Annual Report and Financial Statements 2023",
+        "publisher": "Tanzania Breweries Plc",
+        "url": "https://dse.co.tz/storage/securities/TBL/financial_statement/Annual/kewklD3We4p6rpOgISGj7JgsaXEyI28xxExzLKry.pdf",
+        "scope": "Group",
+        "source_type": "issuer_published_audited_annual_report",
+        "reporting_period": "year ended 31 December",
+        "locators": "Selected financial highlights and/or audited statements; exact locator recorded per fact"
+      },
+      "facts": [
+        {
+          "metric": "revenue",
+          "value": "1139448",
+          "unit": "TZS million",
+          "scope": "group",
+          "precision": "audited_comparative_reclassified_TZS_million",
+          "source_locator": "printed page 45, consolidated statement of profit or loss, 2022 comparative"
+        },
+        {
+          "metric": "gross_profit",
+          "value": "448506",
+          "unit": "TZS million",
+          "scope": "group",
+          "precision": "audited_comparative_reclassified_TZS_million",
+          "source_locator": "printed page 45, consolidated statement of profit or loss, 2022 comparative"
+        },
+        {
+          "metric": "operating_profit",
+          "value": "215132",
+          "unit": "TZS million",
+          "scope": "group",
+          "precision": "audited_comparative_reclassified_TZS_million",
+          "source_locator": "printed page 45, consolidated statement of profit or loss, 2022 comparative"
+        },
+        {
+          "metric": "profit_before_tax",
+          "value": "214514",
+          "unit": "TZS million",
+          "scope": "group",
+          "precision": "audited_comparative_TZS_million",
+          "source_locator": "printed page 45, consolidated statement of profit or loss, 2022 comparative"
+        },
+        {
+          "metric": "profit_for_year",
+          "value": "153371",
+          "unit": "TZS million",
+          "scope": "group",
+          "precision": "audited_comparative_TZS_million",
+          "source_locator": "printed page 45, consolidated statement of profit or loss, 2022 comparative"
+        },
+        {
+          "metric": "earnings_per_share",
+          "value": "487",
+          "unit": "TZS per share",
+          "scope": "group",
+          "precision": "audited_comparative",
+          "source_locator": "printed page 45, consolidated statement of profit or loss, 2022 comparative"
+        },
+        {
+          "metric": "total_assets",
+          "value": "1122701",
+          "unit": "TZS million",
+          "scope": "group",
+          "precision": "audited_comparative_TZS_million",
+          "source_locator": "printed page 46, consolidated statement of financial position, 31 Dec 2022"
+        }
+      ]
+    },
+    {
+      "issuer_code": "DCB",
+      "issuer_name": "DCB Commercial Bank Plc",
+      "sector": "Banks, Finance & Investments",
+      "source": {
+        "title": "DCB Commercial Bank Audited Financial Statements for 2022",
+        "publisher": "DCB Commercial Bank Plc",
+        "url": "https://www.dcb.co.tz/storage/files/9Cz2ZqwsHU0kvAWfbtw43Ot1kDwX5vH6tppMrxX7.pdf",
+        "scope": "Bank",
+        "source_type": "issuer_published_audited_financial_statements",
+        "reporting_period": "year ended 31 December",
+        "locators": "Selected financial highlights and/or audited statements; exact locator recorded per fact"
+      },
+      "facts": [
+        {
+          "metric": "total_assets",
+          "value": "211904.07",
+          "unit": "TZS million",
+          "scope": "bank",
+          "precision": "audited_statement_TZS_million",
+          "source_locator": "FY2022 audited statement of financial position, 31 Dec 2022"
+        },
+        {
+          "metric": "net_loans_and_advances",
+          "value": "120847.67",
+          "unit": "TZS million",
+          "scope": "bank",
+          "precision": "audited_statement_TZS_million",
+          "source_locator": "FY2022 audited statement of financial position, 31 Dec 2022"
+        },
+        {
+          "metric": "customer_deposits",
+          "value": "141911.42",
+          "unit": "TZS million",
+          "scope": "bank",
+          "precision": "audited_statement_TZS_million",
+          "source_locator": "FY2022 audited statement of financial position, 31 Dec 2022"
+        },
+        {
+          "metric": "net_interest_income",
+          "value": "15227.03",
+          "unit": "TZS million",
+          "scope": "bank",
+          "precision": "audited_statement_TZS_million",
+          "source_locator": "FY2022 audited statement of profit or loss"
+        },
+        {
+          "metric": "operating_income",
+          "value": "967.35",
+          "unit": "TZS million",
+          "scope": "bank",
+          "precision": "audited_statement_TZS_million",
+          "source_locator": "FY2022 audited statement of profit or loss"
+        },
+        {
+          "metric": "profit_for_year",
+          "value": "747.70",
+          "unit": "TZS million",
+          "scope": "bank",
+          "precision": "audited_statement_TZS_million",
+          "source_locator": "FY2022 audited statement of profit or loss"
+        },
+        {
+          "metric": "earnings_per_share",
+          "value": "7.66",
+          "unit": "TZS per share",
+          "scope": "bank",
+          "precision": "audited_basic_and_diluted",
+          "source_locator": "FY2022 audited statement of profit or loss"
+        },
+        {
+          "metric": "non_performing_loan_ratio",
+          "value": "12.22",
+          "unit": "percent",
+          "scope": "bank",
+          "precision": "reported_to_two_decimal_percent",
+          "source_locator": "FY2022 selected financial condition indicators"
+        },
+        {
+          "metric": "return_on_average_total_assets",
+          "value": "0.35",
+          "unit": "percent",
+          "scope": "bank",
+          "precision": "reported_to_two_decimal_percent",
+          "source_locator": "FY2022 selected performance indicators"
+        },
+        {
+          "metric": "return_on_average_shareholders_fund",
+          "value": "2.63",
+          "unit": "percent",
+          "scope": "bank",
+          "precision": "reported_to_two_decimal_percent",
+          "source_locator": "FY2022 selected performance indicators"
+        }
+      ]
+    }
+  ]
+}
