@@ -62,6 +62,7 @@ const NAVIGATION = [
   { label: "Overview", href: "/", icon: Activity },
   { label: "Issuer reports", href: "/issuer-reports", icon: Layers3 },
   { label: "Portfolio risk", href: "/portfolio-risk", icon: Wallet },
+  { label: "Money-weighted return", href: "/portfolio-returns", icon: Activity },
 ];
 
 const initialDemoResult: StressScenarioResult = {
