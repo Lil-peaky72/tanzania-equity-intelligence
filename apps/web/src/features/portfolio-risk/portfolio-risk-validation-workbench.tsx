@@ -5,6 +5,7 @@ import { Activity, Calculator } from "lucide-react";
 import { postCalculation } from "@/lib/calculation-api";
 import { ModelValidationPanel, type ModelValidationReport } from "@/components/model-validation-panel";
 import "./portfolio-risk-validation-workbench.css";
+import "./portfolio-risk-validation-workbench.css";
 
 type PortfolioRiskResult = {
   expected_period_return: string;
