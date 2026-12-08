@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useState, type FormEvent } from "react";
 import { marketApi, marketSignIn, type MarketCoverage, type MarketSession, type MarketSource, type MarketBar } from "./market-intelligence-api";
 
@@ -8,10 +9,6 @@ const yearAgo = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString().s
 function display(value: unknown) {
   if (value === null || value === undefined || value === "") return "—";
   return typeof value === "object" ? JSON.stringify(value) : String(value);
-}
-function rightsLabel(source: MarketSource) {
-  const uses = Array.isArray(source.permitted_uses) ? source.permitted_uses.join(", ") : "not specified";
-  return `${display(source.rights_status ?? "unassessed")} · uses: ${uses}`;
 }
 
 export function MarketIntelligenceWorkspace() {
@@ -65,7 +62,7 @@ export function MarketIntelligenceWorkspace() {
   return (
     <main className="market-shell">
       <header className="market-header">
-        <a href="/" aria-label="TEI home">TEI</a>
+        <Link href="/" aria-label="TEI home">TEI</Link>
         <span>TANZANIA EQUITY INTELLIGENCE</span>
         <span className="market-header-status">{session ? "AUTHENTICATED SESSION" : "RESTRICTED DATA WORKSPACE"}</span>
       </header>
@@ -73,7 +70,7 @@ export function MarketIntelligenceWorkspace() {
         <div className="market-title-row">
           <div><div className="market-kicker">DSE · MARKET INTELLIGENCE</div><h1>Market Intelligence Centre</h1>
             <p>Explore registered sources, data coverage and permitted historical equity observations.</p></div>
-          <a className="market-back" href="/">← Workspace overview</a>
+          <Link className="market-back" href="/">← Workspace overview</Link>
         </div>
         <section className="market-integrity">
           <strong>Evidence and rights controls are enforced</strong>
