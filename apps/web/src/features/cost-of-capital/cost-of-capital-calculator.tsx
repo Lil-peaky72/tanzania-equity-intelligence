@@ -47,8 +47,10 @@ function compute(v:Inputs):Outputs {
   if(Math.abs(targetD+targetE-1)>0.000001) throw new Error("Target capital structure weights must total exactly 100%.");
   const unleveredInput=v.unleveredBeta.trim()===""?null:parse(v.unleveredBeta,"Unlevered beta",-10,10);
   const debtBeta=parse(v.debtBeta,"Debt beta",-10,10);
-  const bu=unleveredInput??(beta/(1+(1-tax)*(wd/we)));
-  const relevered=bu*(1+(1-tax)*(targetD/targetE));
+  if(unleveredInput===null && we===0) throw new Error("Enter an unlevered beta when current equity weight is zero.");
+  if(targetE===0) throw new Error("Target equity weight must be greater than zero to calculate target levered beta.");
+  const bu=unleveredInput??((beta+debtBeta*(1-tax)*(wd/we))/(1+(1-tax)*(wd/we)));
+  const relevered=bu+(bu-debtBeta)*(1-tax)*(targetD/targetE);
   return {costEquity:ke,costDebtAfterTax:kdAfter,wacc,releveredBeta:relevered,unleveredBeta:bu,equityWeight:we,debtWeight:wd,capm:rf+beta*erp,countryAdjusted:ke,totalPremium:beta*erp+crp};
 }
 function Field({label,value,onChange,help,unit="%",disabled=false}:{label:string;value:string;onChange:(v:string)=>void;help:string;unit?:string;disabled?:boolean}){
@@ -100,7 +102,7 @@ export function CostOfCapitalCalculator(){
      <Field label="Unlevered beta (βU)" value={v.unleveredBeta} onChange={x=>set("unleveredBeta",x)} help="Leave blank to derive from current beta and D/E" unit="β"/>
      <Field label="Target debt weight" value={v.targetDebt} onChange={x=>set("targetDebt",x)} help="Target market-value debt / total capital"/>
      <Field label="Target equity weight" value={v.targetEquity} onChange={x=>set("targetEquity",x)} help="Target market-value equity / total capital"/>
-    </div><div className="cc-weight-ok">Target structure: <strong>{validation.target.toFixed(2)}%</strong> {Math.abs(validation.target-100)<.0001?"· balanced":"· must total 100%"}</div><p className="cc-method-small">Beta relevering uses the simplified Hamada relationship and assumes zero debt beta. The debt beta input is captured for transparency but not applied to this simplified formula.</p></div>:null}</div>
+    </div><div className="cc-weight-ok">Target structure: <strong>{validation.target.toFixed(2)}%</strong> {Math.abs(validation.target-100)<.0001?"· balanced":"· must total 100%"}</div><p className="cc-method-small">Beta unlevering/relevering includes the debt beta assumption. Set debt beta to zero for the conventional simplified Hamada formula.</p></div>:null}</div>
     <div className="cc-form-actions"><button className="cc-primary" onClick={run} type="button">Calculate cost of capital <ArrowLeft size={15}/></button><button className="cc-reset" onClick={reset} type="button"><RotateCcw size={14}/> Reset</button></div>
     {error?<div className="cc-error" role="alert">{error}</div>:null}
    </section>
