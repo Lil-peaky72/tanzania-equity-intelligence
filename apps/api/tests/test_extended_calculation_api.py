@@ -137,3 +137,67 @@ def test_extended_api_rejects_unknown_request_fields():
         json={"observations": ["1", "2"], "fabricated_default": True},
     )
     assert response.status_code == 422
+
+
+def test_reproducible_dcf_endpoint_returns_calculation_and_provenance():
+    payload = {
+        "forecast_free_cash_flows": ["100", "120", "140"],
+        "wacc": "0.10",
+        "terminal_growth_rate": "0.03",
+        "net_debt": "50",
+        "diluted_shares": "10",
+        "valuation_date": "2026-12-08",
+        "currency_code": "TZS",
+    }
+    first = client.post("/api/v1/calculations/dcf/reproducible", json=payload)
+    second = client.post("/api/v1/calculations/dcf/reproducible", json=payload)
+
+    assert first.status_code == 200
+    response = first.json()
+    assert response["calculation"] == "dcf"
+    assert response["methodology_version"] == "1.0.0"
+    assert response["result"]["value_per_share"]
+    assert response["provenance"]["valuation_date"] == "2026-12-08"
+    assert response["provenance"]["currency_code"] == "TZS"
+    assert len(response["provenance"]["input_sha256"]) == 64
+    assert len(response["provenance"]["result_sha256"]) == 64
+    assert response["provenance"]["input_sha256"] == second.json()["provenance"]["input_sha256"]
+    assert response["provenance"]["result_sha256"] == second.json()["provenance"]["result_sha256"]
+
+
+def test_reproducible_dcf_endpoint_changes_fingerprint_when_assumptions_change():
+    base = {
+        "forecast_free_cash_flows": ["100", "120", "140"],
+        "wacc": "0.10",
+        "terminal_growth_rate": "0.03",
+        "net_debt": "50",
+        "diluted_shares": "10",
+        "valuation_date": "2026-12-08",
+        "currency_code": "TZS",
+    }
+    changed = {**base, "wacc": "0.11"}
+    first = client.post("/api/v1/calculations/dcf/reproducible", json=base)
+    second = client.post("/api/v1/calculations/dcf/reproducible", json=changed)
+
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert (
+        first.json()["provenance"]["input_sha256"]
+        != second.json()["provenance"]["input_sha256"]
+    )
+
+
+def test_reproducible_dcf_endpoint_rejects_invalid_currency_code():
+    response = client.post(
+        "/api/v1/calculations/dcf/reproducible",
+        json={
+            "forecast_free_cash_flows": ["100", "120", "140"],
+            "wacc": "0.10",
+            "terminal_growth_rate": "0.03",
+            "net_debt": "50",
+            "diluted_shares": "10",
+            "valuation_date": "2026-12-08",
+            "currency_code": "tsh",
+        },
+    )
+    assert response.status_code == 422
