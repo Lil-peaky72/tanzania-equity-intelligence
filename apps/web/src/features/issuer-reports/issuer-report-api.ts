@@ -29,7 +29,66 @@ export interface ReportWorkspace {
   counts: { evidence: number; extraction_runs: number; candidates: number };
 }
 export interface ValidationRecord { id: string; revision_id: string | null; result: string; checked_at: string; }
-export interface AuthSession {
+
+export interface ApprovedObservationRecord {
+  candidate_id: string;
+  concept_code: string;
+  period_start: string;
+  period_end: string;
+  value: string | number | null;
+  currency_code: string | null;
+  unit: string;
+  scale: string;
+  revision_id: string | null;
+  validation_report_id: string | null;
+  approved_by: string;
+  approved_at: string;
+  source_name: string;
+  source_title: string;
+  source_url: string | null;
+  source_sha256: string;
+  source_locator: string;
+  rights_status: string;
+}
+export interface ApprovedObservationDcfRequest {
+  period_start: string;
+  period_end: string;
+  valuation_date: string;
+  currency_code: string;
+  monetary_unit: string;
+  share_unit: string;
+  free_cash_flow_concept_code: string;
+  net_debt_concept_code: string;
+  diluted_shares_concept_code: string;
+  forecast_growth_rates: string[];
+  wacc: string;
+  terminal_growth_rate: string;
+}
+export interface ApprovedObservationDcfResponse {
+  valuation_run_id: string;
+  calculation: string;
+  methodology_version: string;
+  valuation_date: string;
+  currency_code: string;
+  result: {
+    enterprise_value: string;
+    equity_value: string;
+    value_per_share: string;
+    terminal_value: string;
+    present_value_of_forecast_cash_flows: string;
+    terminal_value_present_value: string;
+    [key: string]: unknown;
+  };
+  provenance: {
+    input_snapshot: string;
+    result_snapshot: string;
+    input_sha256: string;
+    result_sha256: string;
+  };
+  source_observations: ApprovedObservationRecord[];
+  publication_note: string;
+}
+\nexport interface AuthSession {
   access_token: string; expires_in: number; token_type: string; user: { id: string; email?: string };
 }
 
@@ -132,5 +191,9 @@ export const issuerReportApi = {
       method: "POST", body: JSON.stringify({ validation_report_id: validationReportId, decision, reason }),
     }),
   approvedObservations: (token: string, reportId: string) =>
-    apiRequest<Array<Record<string, unknown>>>(`/${encodeURIComponent(reportId)}/approved-observations`, token),
+    apiRequest<ApprovedObservationRecord[]>(`/${encodeURIComponent(reportId)}/approved-observations`, token),
+  calculateApprovedDcf: (token: string, reportId: string, payload: ApprovedObservationDcfRequest) =>
+    apiRequest<ApprovedObservationDcfResponse>(`/${encodeURIComponent(reportId)}/valuations/dcf`, token, {
+      method: "POST", body: JSON.stringify(payload),
+    }),
 };
