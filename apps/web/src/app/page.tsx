@@ -259,7 +259,9 @@ export default function HomePage() {
                   </div>
                   <h3>{module.title}</h3>
                   <p>{module.description}</p>
-                  {module.href === "/market-intelligence" ? (\n                    <Link className="module-link" href={module.href}>Open market intelligence</Link>\n                  ) : module.href === "/issuer-reports" ? (
+                  {module.href === "/market-intelligence" ? (
+                    <Link className="module-link" href={module.href}>Open market intelligence</Link>
+                  ) : module.href === "/issuer-reports" ? (
                     <Link className="module-link" href={module.href}>Open report workspace</Link>
                   ) : module.href === "/equity-valuation" ? (
                     <Link className="module-link" href={module.href}>Open valuation lab</Link>
