@@ -1,0 +1,93 @@
+{
+  "dataset_id": "tei-issuer-financial-facts-fy2024-tol-gases-addendum",
+  "dataset_version": "0.1.0",
+  "status": "research_capture_not_approved_for_publication",
+  "captured_on": "2026-12-08",
+  "reporting_period": "FY2024",
+  "currency": "TZS",
+  "purpose": "Selected audited FY2024 financial facts for TOL Gases PLC, added to extend TEI historical issuer coverage.",
+  "limitations": [
+    "Selected annual facts only; this is not a complete financial-statement dataset.",
+    "TOL Gases reports as a single company; observations are Company scope, not consolidated Group scope.",
+    "Amounts originally reported in TZS thousands are converted to TZS million by dividing by 1,000; EPS remains TZS per share.",
+    "FY2021 is taken from the FY2022 audited comparative. FY2024 is taken from the FY2025 audited comparative. These later comparative presentations are retained as source-reported and should not be blended with earlier published versions without restatement review.",
+    "FY2020 EPS is intentionally omitted because the report's displayed EPS unit/decimal presentation conflicts with the per-share figure in the chairman's statement; no normalization is inferred.",
+    "Report approval dates do not establish public-availability timestamps. These observations are not approved for point-in-time factor scoring.",
+    "Independent maker-checker verification and governance approval remain outstanding.",
+    "No DSE prices, volumes, turnover, indices, market capitalisation or valuation multiples are included."
+  ],
+  "issuers": [
+    {
+      "issuer_code": "TOL",
+      "issuer_name": "TOL Gases PLC",
+      "sector": "Commercial Services",
+      "source": {
+        "title": "TOL Gases PLC Annual Report and Audited Financial Statements 2025",
+        "publisher": "TOL Gases PLC; filed with Dar es Salaam Stock Exchange",
+        "url": "https://dse.co.tz/storage/securities/TOL/financial_statement/Annual/KMxPIj9K516gTpLmCA11fYcdYqed7lyX1qVxxKja.pdf",
+        "reporting_period": "year ended 2025-12-31; includes audited FY2024 comparative",
+        "scope": "Company",
+        "source_type": "issuer_published_audited_annual_financial_statements",
+        "locators": "Statement of profit or loss, printed page 41; statement of financial position, printed page 42; figures originally in TZS thousands"
+      },
+      "facts": [
+        {
+          "metric": "revenue",
+          "value": "30200.703",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_TZS_thousands_converted_to_TZS_millions",
+          "source_locator": "FY2024 comparative revenue, printed page 41"
+        },
+        {
+          "metric": "gross_profit",
+          "value": "11151.882",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_TZS_thousands_converted_to_TZS_millions",
+          "source_locator": "FY2024 comparative gross profit, printed page 41"
+        },
+        {
+          "metric": "operating_profit",
+          "value": "6297.142",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_TZS_thousands_converted_to_TZS_millions",
+          "source_locator": "FY2024 comparative operating profit, printed page 41"
+        },
+        {
+          "metric": "profit_before_tax",
+          "value": "3984.188",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_TZS_thousands_converted_to_TZS_millions",
+          "source_locator": "FY2024 comparative profit before tax, printed page 41"
+        },
+        {
+          "metric": "profit_for_year",
+          "value": "2064.504",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_TZS_thousands_converted_to_TZS_millions",
+          "source_locator": "FY2024 comparative profit for the year, printed page 41"
+        },
+        {
+          "metric": "earnings_per_share",
+          "value": "35.90",
+          "unit": "TZS per share",
+          "scope": "company",
+          "precision": "audited_basic_eps_as_reported",
+          "source_locator": "FY2024 comparative basic EPS, printed page 41"
+        },
+        {
+          "metric": "total_assets",
+          "value": "59466.387",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_TZS_thousands_converted_to_TZS_millions",
+          "source_locator": "FY2024 comparative total assets, printed page 42"
+        }
+      ]
+    }
+  ]
+}
