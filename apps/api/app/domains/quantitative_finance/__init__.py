@@ -157,3 +157,37 @@ __all__ += [
     "PortfolioStressResult",
     "calculate_portfolio_stress",
 ]
+
+
+from .academic_statistics import (
+    DescriptiveStatisticsResult,
+    PearsonCorrelationResult,
+    SimpleLinearRegressionResult,
+    calculate_descriptive_statistics,
+    calculate_pearson_correlation,
+    calculate_simple_linear_regression,
+)
+
+from .trading_comparables import (
+    ImpliedSharePriceResult,
+    PeerMultipleSummary,
+    TradingMultiplesResult,
+    calculate_implied_share_price,
+    calculate_peer_median_multiple,
+    calculate_trading_multiples,
+)
+
+__all__ += [
+    "DescriptiveStatisticsResult",
+    "PearsonCorrelationResult",
+    "SimpleLinearRegressionResult",
+    "calculate_descriptive_statistics",
+    "calculate_pearson_correlation",
+    "calculate_simple_linear_regression",
+    "ImpliedSharePriceResult",
+    "PeerMultipleSummary",
+    "TradingMultiplesResult",
+    "calculate_implied_share_price",
+    "calculate_peer_median_multiple",
+    "calculate_trading_multiples",
+]
