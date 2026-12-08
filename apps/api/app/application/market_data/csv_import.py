@@ -71,6 +71,13 @@ class EquityMarketCapSnapshot(BaseModel):
             raise ValueError("market_cap must be finite and non-negative")
         return value
 
+    @field_validator("captured_at")
+    @classmethod
+    def aware_cap_capture(cls, value):
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("captured_at must include a timezone")
+        return value
+
 
 class MarketDailySummary(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -142,7 +149,7 @@ class MarketDataImportBatch(BaseModel):
 class MarketDataImportResult(BaseModel):
     model_config = ConfigDict(frozen=True)
     batch: MarketDataImportBatch
-    accepted: tuple[EquityDailyBar | IndexDailyLevel, ...]
+    accepted: tuple[EquityDailyBar | IndexDailyLevel | EquityMarketCapSnapshot | MarketDailySummary, ...]
     quarantined: tuple[QuarantinedRow, ...]
     duplicates: int
 
