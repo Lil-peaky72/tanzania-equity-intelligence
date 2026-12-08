@@ -166,9 +166,9 @@ def test_csv_requires_explicit_schema_and_utf8():
 def test_equity_market_cap_import_preserves_source_reported_capitalisation():
     store = FakeStore()
     csv = (
-        "instrument_code,trade_date,market_cap,currency_code,source_record_reference\\n"
-        "CRDB,2026-12-01,1500000000000,TZS,market-cap/1\\n"
-        "NMB,2026-12-01,900000000000,TZS,market-cap/2\\n"
+        "instrument_code,trade_date,market_cap,currency_code,source_record_reference\n"
+        "CRDB,2026-12-01,1500000000000,TZS,market-cap/1\n"
+        "NMB,2026-12-01,900000000000,TZS,market-cap/2\n"
     ).encode()
     result = import_dse_csv(
         store, source_code="DSE_OFFICIAL", series_type=MarketSeriesType.EQUITY_MARKET_CAP,
@@ -181,8 +181,8 @@ def test_equity_market_cap_import_preserves_source_reported_capitalisation():
 def test_market_daily_summary_import_captures_market_totals():
     store = FakeStore()
     csv = (
-        "trade_date,total_market_cap,domestic_market_cap,equity_turnover,equity_volume,equity_deal_count,currency_code,source_record_reference\\n"
-        "2026-12-01,12000000000000,10000000000000,250000000,1250000,84,TZS,daily-summary/1\\n"
+        "trade_date,total_market_cap,domestic_market_cap,equity_turnover,equity_volume,equity_deal_count,currency_code,source_record_reference\n"
+        "2026-12-01,12000000000000,10000000000000,250000000,1250000,84,TZS,daily-summary/1\n"
     ).encode()
     result = import_dse_csv(
         store, source_code="DSE_OFFICIAL", series_type=MarketSeriesType.MARKET_DAILY_SUMMARY,
