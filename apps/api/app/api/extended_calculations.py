@@ -329,6 +329,16 @@ def portfolio_return_statistics(payload: PortfolioReturnStatisticsRequest):
     ))
 
 
+@router.post("/portfolio/xirr")
+def portfolio_xirr(payload: PortfolioXirrRequest):
+    return _calculate(
+        "portfolio_money_weighted_return",
+        lambda: calculate_money_weighted_return(
+            tuple(DatedCashFlow(**item.model_dump()) for item in payload.cash_flows)
+        ),
+    )
+
+
 @router.post("/portfolio/covariance")
 def portfolio_covariance(payload: PortfolioCovarianceRequest):
     return _calculate("portfolio_covariance", lambda: calculate_covariance_analysis(
