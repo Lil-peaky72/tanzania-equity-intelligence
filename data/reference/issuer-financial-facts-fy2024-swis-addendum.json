@@ -1,0 +1,100 @@
+{
+  "dataset_id": "tei-issuer-financial-facts-fy2024-swis-addendum",
+  "dataset_version": "0.1.0",
+  "status": "research_capture_not_approved_for_publication",
+  "captured_on": "2026-12-08",
+  "reporting_period": "FY2024",
+  "currency": "TZS",
+  "purpose": "Selected audited FY2024 financial facts for SWIS to extend TEI historical issuer coverage.",
+  "limitations": [
+    "Selected facts only; not a complete financial statement dataset.",
+    "Swissport Tanzania PLC reports as a single Company; all observations are Company scope.",
+    "Amounts originally reported in TZS thousands have been converted to TZS million by dividing by 1,000. Amounts already reported in TZS million are retained; EPS remains TZS per share.",
+    "The FY2022 PAT conflict is resolved in favour of the audited statement: TZS 2,606 million. The financial summary table in the 2022 annual report agrees with this audited amount; no 2,290 figure is used.",
+    "Report approval/signing dates are not assumed to be public-availability timestamps. Publication timestamps remain unset; records are not approved for point-in-time factor scoring.",
+    "Independent maker-checker verification and governance approval remain outstanding.",
+    "No DSE market prices, volumes, turnover, indices, market capitalisation or valuation multiples are included."
+  ],
+  "issuers": [
+    {
+      "issuer_code": "SWIS",
+      "issuer_name": "Swissport Tanzania Plc",
+      "sector": "Commercial Services",
+      "source": {
+        "title": "Swissport Tanzania Plc Annual Report 2025 (audited FY2024 comparative)",
+        "publisher": "Swissport Tanzania Plc",
+        "url": "https://dse.co.tz/storage/securities/SWIS/financial_statement/Annual/Zn82UOYcuqRCHDHffOOlyjzF7RMXCGsoJyIDMT0j.pdf",
+        "reporting_period": "year ended 2024-12-31",
+        "scope": "Company",
+        "source_type": "issuer_published_audited_annual_financial_statements",
+        "locators": "Audited statement of profit or loss, printed page 68; statement of financial position, printed page 69"
+      },
+      "facts": [
+        {
+          "metric": "revenue",
+          "value": "51009",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_TZS_millions_as_reported",
+          "source_locator": "FY2024 audited comparative revenue from contracts with customers"
+        },
+        {
+          "metric": "other_operating_income",
+          "value": "464",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_TZS_millions_as_reported",
+          "source_locator": "FY2024 audited comparative"
+        },
+        {
+          "metric": "operating_profit",
+          "value": "8585",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_TZS_millions_as_reported",
+          "source_locator": "FY2024 audited comparative"
+        },
+        {
+          "metric": "profit_before_tax",
+          "value": "8202",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_TZS_millions_as_reported",
+          "source_locator": "FY2024 audited comparative"
+        },
+        {
+          "metric": "profit_for_year",
+          "value": "5511",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_TZS_millions_as_reported",
+          "source_locator": "FY2024 audited comparative"
+        },
+        {
+          "metric": "earnings_per_share",
+          "value": "153.1",
+          "unit": "TZS per share",
+          "scope": "company",
+          "precision": "audited_basic_eps_as_reported",
+          "source_locator": "FY2024 audited comparative basic EPS"
+        },
+        {
+          "metric": "total_assets",
+          "value": "50857",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_TZS_millions_as_reported",
+          "source_locator": "FY2024 audited comparative statement of financial position"
+        },
+        {
+          "metric": "total_equity",
+          "value": "36627",
+          "unit": "TZS million",
+          "scope": "company",
+          "precision": "audited_statement_TZS_millions_as_reported",
+          "source_locator": "FY2024 audited comparative statement of financial position"
+        }
+      ]
+    }
+  ]
+}
