@@ -3,6 +3,11 @@ set -euo pipefail
 
 : "${TEI_RESTORE_DATABASE_URL:?Set TEI_RESTORE_DATABASE_URL to an isolated restore target}"
 : "${AGE_IDENTITY_FILE:?Set AGE_IDENTITY_FILE to the authorised decryption identity}"
+: "${TEI_RESTORE_CONFIRMATION:?Set TEI_RESTORE_CONFIRMATION=ISOLATED_NON_PRODUCTION}"
+if [[ "$TEI_RESTORE_CONFIRMATION" != "ISOLATED_NON_PRODUCTION" ]]; then
+  echo "Restore requires explicit isolated non-production confirmation." >&2
+  exit 1
+fi
 backup_file="${1:?Usage: restore-db.sh path/to/backup.dump.age}"
 
 if [[ -n "${TEI_DATABASE_URL:-}" && "$TEI_RESTORE_DATABASE_URL" == "$TEI_DATABASE_URL" ]]; then
