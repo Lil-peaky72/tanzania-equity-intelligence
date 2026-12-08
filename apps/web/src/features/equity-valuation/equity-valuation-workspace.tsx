@@ -15,6 +15,7 @@ import {
   type ReproducibleDcfEnvelope,
 } from "@/lib/calculation-api";
 import "./equity-valuation.css";
+import { ModelValidationPanel } from "@/components/model-validation-panel";
 
 interface DcfPeriodResult {
   period: number;
@@ -253,6 +254,7 @@ export function EquityValuationWorkspace() {
 
           {result ? (
             <section className="valuation-results" aria-live="polite">
+              <ModelValidationPanel report={result.validation_report} />
               <div className="valuation-result-heading">
                 <div><span className="valuation-overline">CALCULATION OUTPUT</span><h2>DCF result</h2><p>Valuation date {result.provenance.valuation_date} · {result.provenance.currency_code} · methodology {result.methodology_version}</p></div>
                 <span className="valuation-success"><CheckCircle2 size={14} /> CALCULATED</span>

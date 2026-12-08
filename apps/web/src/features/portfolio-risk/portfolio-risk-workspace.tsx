@@ -35,6 +35,7 @@ import {
   SECTOR_EXPOSURES,
 } from "./demo-data";
 import type { ScenarioKind, StressScenario, StressScenarioResult } from "./types";
+import { PortfolioRiskValidationWorkbench } from "./portfolio-risk-validation-workbench";
 
 const STORAGE_KEY = "tei.portfolio-risk.scenarios.v1";
 const STORAGE_EVENT = "tei-portfolio-risk-storage";
@@ -587,6 +588,8 @@ export function PortfolioRiskWorkspace() {
             </div>
             <span className="risk-integrity-status"><ShieldCheck size={14} /> EXAMPLE ONLY</span>
           </section>
+
+          <PortfolioRiskValidationWorkbench />
 
           <section aria-labelledby="portfolio-overview-title" className="risk-section" id="portfolio-overview">
             <div className="risk-section-heading">

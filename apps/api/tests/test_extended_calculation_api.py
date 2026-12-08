@@ -109,6 +109,9 @@ def test_portfolio_risk_endpoint_rejects_unaligned_or_invalid_weights():
     result = response.json()["result"]
     assert result["asset_weights"] == ["0.6", "0.4"]
     assert result["portfolio_standard_deviation"] is not None
+    validation = response.json()["validation_report"]
+    assert validation["model_name"] == "Portfolio risk"
+    assert validation["status"] in {"passed", "warning", "failed"}
 
 
 def test_earnings_quality_endpoint_returns_transparent_indicators():
@@ -159,6 +162,8 @@ def test_reproducible_dcf_endpoint_returns_calculation_and_provenance():
     assert response["calculation"] == "dcf"
     assert response["methodology_version"] == "1.0.0"
     assert response["result"]["value_per_share"]
+    assert response["validation_report"]["model_name"] == "Discounted cash flow"
+    assert response["validation_report"]["status"] in {"passed", "warning", "failed"}
     assert response["provenance"]["valuation_date"] == "2026-12-08"
     assert response["provenance"]["currency_code"] == "TZS"
     assert len(response["provenance"]["input_sha256"]) == 64
@@ -353,3 +358,43 @@ def test_portfolio_xirr_endpoint_rejects_non_conventional_cash_flows():
 
     assert response.status_code == 422
     assert "exactly one sign transition" in response.json()["detail"]
+
+
+def test_fixed_income_calculation_endpoints_return_validation_reports():
+    bond_price = client.post(
+        "/api/v1/calculations/fixed-income/bond-price",
+        json={
+            "settlement_date": "2026-01-01",
+            "cash_flows": [{"payment_date": "2027-01-01", "amount": "110"}],
+            "annual_effective_yield": "0.10",
+            "convention": "ACT/365F",
+        },
+    )
+    assert bond_price.status_code == 200
+    assert bond_price.json()["validation_report"]["model_name"] == "Bond pricing"
+
+    risk = client.post(
+        "/api/v1/calculations/fixed-income/risk-measures",
+        json={
+            "settlement_date": "2026-01-01",
+            "cash_flows": [{"payment_date": "2027-01-01", "amount": "110"}],
+            "annual_effective_yield": "0.10",
+            "convention": "ACT/365F",
+        },
+    )
+    assert risk.status_code == 200
+    assert risk.json()["validation_report"]["model_name"] == "Bond risk measures"
+
+    spread = client.post(
+        "/api/v1/calculations/fixed-income/credit-spread-risk",
+        json={
+            "settlement_date": "2026-01-01",
+            "cash_flows": [{"payment_date": "2027-01-01", "amount": "110"}],
+            "reference_yield": "0.03",
+            "credit_spread": "0.02",
+            "convention": "ACT/365F",
+            "scenarios": [{"name": "Widen 50bp", "spread_change": "0.005"}],
+        },
+    )
+    assert spread.status_code == 200
+    assert spread.json()["validation_report"]["model_name"] == "Credit spread risk"

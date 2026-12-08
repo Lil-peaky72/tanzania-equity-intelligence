@@ -239,3 +239,20 @@ __all__ += [
     "FactorCrossSectionResult",
     "score_factor_cross_section",
 ]
+
+
+from .model_validation_integrations import (
+    validate_bond_price_result,
+    validate_bond_risk_measures_result,
+    validate_credit_spread_risk_result,
+    validate_portfolio_risk_result,
+    validate_ytm_result,
+)
+
+__all__ += [
+    "validate_portfolio_risk_result",
+    "validate_bond_price_result",
+    "validate_ytm_result",
+    "validate_bond_risk_measures_result",
+    "validate_credit_spread_risk_result",
+]

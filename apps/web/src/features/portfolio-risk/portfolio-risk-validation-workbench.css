@@ -1,0 +1,45 @@
+.portfolio-validation-workbench {
+  margin: 1.25rem 0 1.75rem;
+  padding: 1.2rem;
+  border: 1px solid var(--border, #dce3e8);
+  border-radius: 16px;
+  background: var(--surface, #fff);
+}
+.pvw-heading { display: flex; align-items: flex-start; gap: .8rem; }
+.pvw-icon {
+  display: grid; place-items: center; flex: 0 0 38px; height: 38px;
+  border-radius: 11px; background: var(--muted, #f1f4f6);
+}
+.pvw-heading > div:last-child { display: grid; gap: .2rem; }
+.pvw-heading span { color: var(--muted-foreground, #63717c); font-size: .68rem; letter-spacing: .09em; font-weight: 700; }
+.pvw-heading h2 { margin: 0; font-size: 1.05rem; }
+.pvw-heading p { margin: .15rem 0 0; color: var(--muted-foreground, #63717c); font-size: .82rem; line-height: 1.5; }
+.pvw-form {
+  display: grid; grid-template-columns: minmax(0, 2fr) minmax(180px, 1fr);
+  gap: .85rem; margin-top: 1rem; align-items: end;
+}
+.pvw-form label { display: grid; gap: .4rem; min-width: 0; }
+.pvw-form label > span { font-size: .8rem; font-weight: 650; }
+.pvw-form textarea, .pvw-form input {
+  width: 100%; border: 1px solid var(--border, #dce3e8); border-radius: 9px;
+  background: var(--background, #fff); color: inherit; padding: .7rem;
+  font: inherit; font-size: .82rem; resize: vertical;
+}
+.pvw-form small { color: var(--muted-foreground, #63717c); font-size: .72rem; line-height: 1.4; }
+.pvw-form button {
+  display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+  grid-column: 1 / -1; justify-self: start; border: 0; border-radius: 9px;
+  padding: .65rem .9rem; background: #173f36; color: white; font: inherit;
+  font-size: .82rem; font-weight: 650; cursor: pointer;
+}
+.pvw-form button:disabled { opacity: .6; cursor: wait; }
+.pvw-error { color: #b42318; font-size: .82rem; }
+.pvw-results { margin-top: .9rem; }
+.pvw-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .65rem; }
+.pvw-metrics article { display: grid; gap: .3rem; padding: .75rem; border-radius: 10px; background: var(--muted, #f5f6f7); }
+.pvw-metrics span { color: var(--muted-foreground, #63717c); font-size: .72rem; }
+.pvw-metrics strong { font-size: 1rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+@media (max-width: 700px) {
+  .pvw-form { grid-template-columns: 1fr; }
+  .pvw-metrics { grid-template-columns: 1fr; }
+}
