@@ -35,7 +35,8 @@ The roadmap is gated by evidence and review, not by a fixed number of coding pha
 - [ ] Apply migrations and configure isolated staging Auth, database, private bucket, and malware scanner
 - [ ] Complete a staging end-to-end test from evidence upload through approval
 - [ ] Import one issuer annual report as preserved source evidence and manually extract a scoped set of statement values
-- [ ] Connect approved observations to reproducible ratios and valuation lineage
+- [x] Connect approved observations to FCFF DCF with explicit concept mapping, revision-safe approved-fact selection, and source-hash lineage
+- [ ] Connect approved observations to reproducible financial ratios and additional valuation models
 - [ ] Implement automated document extraction and extraction-job lifecycle
 
 See the [completion register](status/completion-register.md) for the verified implementation boundary and outstanding release gates.
@@ -56,7 +57,8 @@ See the [completion register](status/completion-register.md) for the verified im
 - [x] Fixed-income workspace connected to bond price, YTM, duration/convexity/DV01 and credit-spread APIs
 - [x] Portfolio risk and money-weighted return workspaces connected to calculation APIs
 - [ ] Add authenticated persistence and saved workspaces where explicitly approved
-- [ ] Complete independent calculation-engine verification across all modules
+- [x] Add independent formula benchmarks for CAPM, WACC, DCF, Gordon/multistage DDM, bond price/YTM, duration/convexity/DV01, and portfolio stress
+- [ ] Expand independent calculation-engine verification across remaining modules, including portfolio covariance/frontier, XIRR, and capital-budgeting methods
 
 ## Phase 6 — Academic research
 - Reproducible datasets and transformations

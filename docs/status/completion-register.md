@@ -92,3 +92,29 @@ Accordingly, the earlier statements that issuer-report HTTP routes, the authenti
 - End-to-end browser testing against an isolated staging database, security testing, backup/restore rehearsal, and independent calculation-reference audits remain outstanding.
 
 The frontend's successful Vercel build proves compilation and static generation only. It does not prove API availability, authentication, database readiness, or the end-to-end evidence-to-approved-observation workflow.
+
+
+## 5. Superseding status update — 8 December 2026 (PR #108)
+
+PR #108 connected the approved-observation workflow to the FCFF DCF engine and added initial independent formula benchmarks. The current code now includes:
+
+- `apps/api/app/application/issuer_reports/valuation.py`: explicit concept-code mapping and period/currency/unit/scale validation, historical FCFF anchoring, analyst-supplied forecast growth assumptions, DCF calculation, and source/reviewer lineage snapshots.
+- `POST /api/v1/issuer-reports/{report_id}/valuations/dcf`: issuer-scoped analyst/data-admin authorization, approved-only reads, transactional candidate row locks and re-read to prevent a concurrent correction from feeding a stale approval, plus append-only valuation audit events.
+- PostgreSQL approved-observation selection now excludes an approval if a newer correction revision exists but has not itself been approved.
+- `apps/web/src/features/issuer-reports/`: explicit concept selection and DCF assumptions form, result display, and source-hash lineage display.
+- `apps/api/tests/test_approved_observation_valuation.py`: bridge validation, access-control, audit, and stale-revision tests.
+- `apps/api/tests/test_independent_calculation_benchmarks.py`: independent formula benchmarks for CAPM, WACC, DCF, Gordon/multistage DDM, bond price/YTM, duration/convexity/DV01, and portfolio stress.
+- The merged PR's CI run completed with **621 API tests passing**, frontend lint/tests/typecheck/production build passing, and the identity, issuer-scoped authorization/RLS, and market-data rights-gate database checks passing.
+
+### Still outstanding / not production-ready
+
+- Live `/ready` was tested on the deployed API preview and returned HTTP 503 with `workflow_service_configured=false`, `postgres=false`, `private_evidence_storage=false`, and `malware_scanner=false`. `/health` returned HTTP 200. This is expected until the operator configures the approved infrastructure.
+- Vercel frontend and API projects have preview deployments; project environment variables and hosted Supabase/PostgreSQL/Storage/ClamAV are not configured. The frontend sign-in page currently reports missing public Supabase/API configuration.
+- No hosted migrations, production RLS changes, service-role keys, or secrets were applied in this work.
+- The DCF endpoint logs run ID, method version, selected candidate IDs, and input/result hashes, but does not yet persist a full valuation-run table or full snapshot record in durable storage.
+- Concept codes are intentionally not inferred or standardised; formal statement-concept taxonomy review remains open.
+- The DCF bridge currently supports an explicitly selected historical FCFF base with analyst-supplied annual growth rates, net debt, and diluted shares; it does not yet build ratios, derive net debt from debt/cash, or support automated extraction.
+- Independent benchmarks are an initial audited set, not a complete audit of all financial families. Portfolio covariance/frontier, XIRR, capital-budgeting, FX, and further edge cases remain.
+- DSE source rights, data publication rights, end-to-end staging tests, backup/restore rehearsal, security/performance/accessibility testing, and operational monitoring remain release gates.
+
+A preview build or successful CI run proves code/build checks, not production readiness or permission to publish source data.

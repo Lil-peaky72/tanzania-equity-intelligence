@@ -52,6 +52,8 @@ The routes are not automatically production-ready merely because they exist. Dur
 - `TEI_WEB_ORIGINS`: comma-separated exact web origins; no wildcard.
 - Browser deployment: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `NEXT_PUBLIC_TEI_API_URL`.
 
+The workflow also exposes `POST /api/v1/issuer-reports/{report_id}/valuations/dcf`. This FCFF DCF bridge reads only currently approved observations and requires explicit concept-code mappings for historical free cash flow, net debt, and diluted shares. The request must match the report period, reporting currency, and declared units; scales are converted only for documented units/thousands/millions/billions labels. Forecast growth rates, WACC, and terminal growth are analyst-supplied decimal fractions. The response contains source/reviewer lineage and SHA-256 input/result fingerprints, and an audit event records the calculation. It does not yet persist a full valuation-run record. See [Approved-observation DCF bridge](../../docs/valuation/approved-observation-dcf-bridge.md).
+
 The browser keeps its Supabase access token in component memory; a page refresh requires signing in again. Evidence uploads are subject to the service size limit, SHA-256 hashing, private-bucket verification, and a clean malware-scan verdict. Evidence rights remain unassessed until reviewed; upload does not grant permission to publish or redistribute source material.
 
 `GET /health` is a liveness check. `GET /ready` is the dependency readiness probe and should return HTTP 200 only when the durable workflow service, PostgreSQL, private evidence bucket, and malware scanner are ready. A successful frontend build does not establish API readiness.
