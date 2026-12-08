@@ -4,6 +4,8 @@ from typing import Literal
 from fastapi import FastAPI
 from pydantic import BaseModel, ConfigDict
 
+from app.api.calculations import router as calculations_router
+
 
 class HealthResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -21,6 +23,8 @@ app = FastAPI(
     docs_url="/docs",
     redoc_url=None,
 )
+
+app.include_router(calculations_router)
 
 
 @app.get("/health", response_model=HealthResponse, tags=["operations"])
