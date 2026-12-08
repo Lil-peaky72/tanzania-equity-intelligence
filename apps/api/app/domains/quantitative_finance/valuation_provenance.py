@@ -57,6 +57,10 @@ def create_valuation_provenance(
         raise CalculationInputError("currency_code must be a three-letter uppercase code.")
     if not isinstance(inputs, Mapping) or not inputs:
         raise CalculationInputError("inputs must be a non-empty mapping with named assumptions.")
+    if not isinstance(result, Mapping) and not (
+        is_dataclass(result) and not isinstance(result, type)
+    ):
+        raise CalculationInputError("result must be a mapping or calculation result dataclass.")
 
     canonical_inputs = _canonical_value(inputs)
     canonical_result = _canonical_value(result)
