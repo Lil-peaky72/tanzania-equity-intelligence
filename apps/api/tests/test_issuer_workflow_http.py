@@ -9,7 +9,7 @@ from app.api.issuer_auth import authenticated_issuer_actor
 from app.application.issuer_reports.context import Role
 
 
-def test_auth_dependency_verifies_user_and_uses_only_global_database_roles(monkeypatch):
+def test_auth_dependency_verifies_user_and_loads_global_and_issuer_roles(monkeypatch):
     actor_id = str(uuid4())
     monkeypatch.setenv("SUPABASE_URL", "https://project.supabase.co")
     monkeypatch.setenv("SUPABASE_ANON_KEY", "anon-test")
@@ -31,9 +31,8 @@ def test_auth_dependency_verifies_user_and_uses_only_global_database_roles(monke
             if url.endswith("/auth/v1/user"):
                 assert headers["Authorization"] == "Bearer user-jwt"
                 return Response(200, {"id": actor_id, "user_metadata": {"role": "data_admin"}})
-            assert params["issuer_code"] == "is.null"
             assert headers["Authorization"] == "Bearer service-test"
-            return Response(200, [{"role": "analyst", "issuer_code": None}])
+            return Response(200, [{"role": "analyst", "issuer_code": None}, {"role": "reviewer", "issuer_code": "TBL"}])
 
     async def run():
         with patch("app.api.issuer_auth.httpx.AsyncClient", return_value=Client()):
@@ -44,6 +43,9 @@ def test_auth_dependency_verifies_user_and_uses_only_global_database_roles(monke
     actor = asyncio.run(run())
     assert actor.actor_id == actor_id
     assert actor.roles == frozenset({Role.ANALYST})
+    assert actor.issuer_roles == (("TBL", Role.REVIEWER),)
+    assert actor.has_any_role_for_issuer({Role.REVIEWER}, "TBL")
+    assert not actor.has_any_role_for_issuer({Role.REVIEWER}, "NMB")
     assert actor.correlation_id == f"req-{actor_id}"
 
 

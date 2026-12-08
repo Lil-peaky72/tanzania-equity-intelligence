@@ -54,9 +54,9 @@ def _utc_now() -> datetime:
     return datetime.now(UTC)
 
 
-def _require_role(ctx: ActorContext, allowed: frozenset[Role], action: str) -> None:
-    if not (ctx.roles & allowed):
-        raise AuthorizationError(f"Not permitted to {action}.")
+def _require_issuer_role(ctx: ActorContext, allowed: frozenset[Role], issuer_code: str, action: str) -> None:
+    if not ctx.has_any_role_for_issuer(allowed, issuer_code):
+        raise AuthorizationError(f"Not permitted to {action} for issuer {issuer_code}.")
 
 
 def _verify_media(content: bytes, media_type: str) -> None:
@@ -113,7 +113,7 @@ class IssuerReportService:
                 entity_id=entity_id,
                 event_type=event_type,
                 actor_id=ctx.actor_id,
-                actor_roles=tuple(sorted(role.value for role in ctx.roles)),
+                actor_roles=ctx.role_labels,
                 occurred_at=occurred_at,
                 correlation_id=ctx.correlation_id,
                 references=references or {},
@@ -130,7 +130,7 @@ class IssuerReportService:
     def register_report(
         self, ctx: ActorContext, command: RegisterReportCommand
     ) -> IssuerReport:
-        _require_role(ctx, _WRITE_ROLES, "register an issuer report")
+        _require_issuer_role(ctx, _WRITE_ROLES, command.issuer_code, "register an issuer report")
         now = self._now()
         try:
             report = IssuerReport(
@@ -155,8 +155,8 @@ class IssuerReportService:
     def register_evidence(
         self, ctx: ActorContext, report_id: UUID, command: RegisterEvidenceCommand
     ) -> EvidenceArtifactSummary:
-        _require_role(ctx, _WRITE_ROLES, "register report evidence")
-        self._report_or_404(report_id)
+        report = self._report_or_404(report_id)
+        _require_issuer_role(ctx, _WRITE_ROLES, report.issuer_code, "register report evidence")
         content = command.content
         if not content:
             raise InvalidInputError("Evidence content must not be empty.")
@@ -222,8 +222,8 @@ class IssuerReportService:
         Runs are immutable. A two-phase running-then-completed lifecycle is
         deferred until an automated extractor exists to need it.
         """
-        _require_role(ctx, _WRITE_ROLES, "record an extraction run")
-        self._report_or_404(report_id)
+        report = self._report_or_404(report_id)
+        _require_issuer_role(ctx, _WRITE_ROLES, report.issuer_code, "record an extraction run")
         if command.status is ExtractionStatus.RUNNING:
             raise InvalidInputError(
                 "Only finished extraction runs (completed or failed) can be recorded."
@@ -273,7 +273,6 @@ class IssuerReportService:
         inputs: Sequence[CandidateInput],
     ) -> tuple[ObservationCandidate, ...]:
         """Record unreviewed candidates for a completed run, all or nothing."""
-        _require_role(ctx, _WRITE_ROLES, "record extraction candidates")
         if not inputs:
             raise InvalidInputError("At least one candidate is required.")
         run = self._store.get_extraction_run(run_id)
@@ -286,6 +285,7 @@ class IssuerReportService:
         if artifact is None or report_id is None:
             raise NotFoundError("Evidence for the extraction run was not found.")
         report = self._report_or_404(report_id)
+        _require_issuer_role(ctx, _WRITE_ROLES, report.issuer_code, "record extraction candidates")
 
         now = self._now()
         keys: set[tuple[str, object, object, str]] = set()
@@ -373,8 +373,8 @@ class IssuerReportService:
         return tuple(built)
 
     def get_workspace(self, ctx: ActorContext, report_id: UUID) -> ReportWorkspace:
-        _require_role(ctx, _WORKSPACE_ROLES, "view the report workspace")
         report = self._report_or_404(report_id)
+        _require_issuer_role(ctx, _WORKSPACE_ROLES, report.issuer_code, "view the report workspace")
         evidence = self._store.list_evidence(report_id)
         runs = self._store.list_extraction_runs(report_id)
         candidates = self._store.list_candidates(report_id)
