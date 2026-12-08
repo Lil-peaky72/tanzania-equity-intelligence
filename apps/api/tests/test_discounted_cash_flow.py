@@ -1,4 +1,5 @@
-from decimal import Decimal
+from decimal import Decimal, localcontext
+from fractions import Fraction
 
 import pytest
 
@@ -79,3 +80,48 @@ def test_dcf_zero_net_debt_claims_and_assets_bridge_correctly() -> None:
         diluted_shares=D("10"), other_claims=D("5"), non_operating_assets=D("12"),
     )
     assert result.equity_value == result.enterprise_value - D("5") + D("12")
+
+
+def test_dcf_matches_independent_exact_fraction_oracle() -> None:
+    """Cross-check the Decimal engine against rational arithmetic.
+
+    Fraction calculations are deliberately independent of the production
+    discount-factor and terminal-value implementation.
+    """
+    cash_flows = (100, 110, 120)
+    wacc = Fraction(10, 100)
+    growth = Fraction(3, 100)
+    pv_forecast = sum(
+        (Fraction(amount, 1) / (1 + wacc) ** period)
+        for period, amount in enumerate(cash_flows, start=1)
+    )
+    next_year_fcf = Fraction(cash_flows[-1], 1) * (1 + growth)
+    terminal_value = next_year_fcf / (wacc - growth)
+    pv_terminal = terminal_value / (1 + wacc) ** len(cash_flows)
+    enterprise_value = pv_forecast + pv_terminal
+    equity_value = enterprise_value - 200 - 10 + 25
+    value_per_share = equity_value / 50
+
+    def as_decimal(value: Fraction) -> Decimal:
+        return Decimal(value.numerator) / Decimal(value.denominator)
+
+    result = calculate_dcf(
+        forecast_free_cash_flows=tuple(D(str(value)) for value in cash_flows),
+        wacc=D("0.10"),
+        terminal_growth_rate=D("0.03"),
+        net_debt=D("200"),
+        diluted_shares=D("50"),
+        other_claims=D("10"),
+        non_operating_assets=D("25"),
+    )
+
+    with localcontext() as context:
+        context.prec = 45
+        tolerance = D("1e-24")
+        assert abs(result.present_value_of_forecast_cash_flows - as_decimal(pv_forecast)) < tolerance
+        assert abs(result.next_year_free_cash_flow - as_decimal(next_year_fcf)) < tolerance
+        assert abs(result.terminal_value - as_decimal(terminal_value)) < tolerance
+        assert abs(result.terminal_value_present_value - as_decimal(pv_terminal)) < tolerance
+        assert abs(result.enterprise_value - as_decimal(enterprise_value)) < tolerance
+        assert abs(result.equity_value - as_decimal(equity_value)) < tolerance
+        assert abs(result.value_per_share - as_decimal(value_per_share)) < tolerance
