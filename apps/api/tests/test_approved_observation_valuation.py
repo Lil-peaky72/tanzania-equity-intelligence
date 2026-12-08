@@ -198,6 +198,9 @@ class _Store:
     def list_approved_observations(self, report_id):
         return self.observations if report_id == self.report.id else ()
 
+    def lock_candidate(self, candidate_id):
+        assert any(item["candidate_id"] == str(candidate_id) for item in self.observations)
+
     @contextmanager
     def transaction(self):
         yield
