@@ -22,6 +22,8 @@ from app.domains.market_data.models import EquityDailyBar, MarketDataSource
 class MarketSeriesType(StrEnum):
     EQUITY_DAILY_BAR = "equity_daily_bar"
     INDEX_DAILY_LEVEL = "index_daily_level"
+    EQUITY_MARKET_CAP = "equity_market_cap"
+    MARKET_DAILY_SUMMARY = "market_daily_summary"
 
 
 class IndexDailyLevel(BaseModel):
@@ -45,6 +47,55 @@ class IndexDailyLevel(BaseModel):
     @field_validator("captured_at")
     @classmethod
     def aware_capture_time(cls, value):
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("captured_at must include a timezone")
+        return value
+
+
+
+class EquityMarketCapSnapshot(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    id: UUID = Field(default_factory=uuid4)
+    instrument_code: str = Field(min_length=1, max_length=32)
+    trade_date: date
+    market_cap: Decimal
+    currency_code: str = Field(pattern=r"^[A-Z]{3}$")
+    source_id: UUID
+    source_record_reference: str = Field(min_length=1, max_length=300)
+    captured_at: datetime
+
+    @field_validator("market_cap")
+    @classmethod
+    def finite_non_negative_cap(cls, value):
+        if not value.is_finite() or value < 0:
+            raise ValueError("market_cap must be finite and non-negative")
+        return value
+
+
+class MarketDailySummary(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    id: UUID = Field(default_factory=uuid4)
+    trade_date: date
+    total_market_cap: Decimal
+    domestic_market_cap: Decimal
+    equity_turnover: Decimal
+    equity_volume: Decimal
+    equity_deal_count: int = Field(ge=0)
+    currency_code: str = Field(pattern=r"^[A-Z]{3}$")
+    source_id: UUID
+    source_record_reference: str = Field(min_length=1, max_length=300)
+    captured_at: datetime
+
+    @field_validator("total_market_cap", "domestic_market_cap", "equity_turnover", "equity_volume")
+    @classmethod
+    def finite_non_negative_metrics(cls, value):
+        if not value.is_finite() or value < 0:
+            raise ValueError("market summary values must be finite and non-negative")
+        return value
+
+    @field_validator("captured_at")
+    @classmethod
+    def aware_summary_capture(cls, value):
         if value.tzinfo is None or value.utcoffset() is None:
             raise ValueError("captured_at must include a timezone")
         return value
@@ -86,6 +137,10 @@ class MarketDataImportStore(Protocol):
     def begin_import(self, batch: MarketDataImportBatch) -> None: ...
     def contains_daily_bar(self, source_id: UUID, instrument_code: str, trade_date: date) -> bool: ...
     def contains_index_level(self, source_id: UUID, index_code: str, trade_date: date) -> bool: ...
+    def contains_market_cap(self, source_id: UUID, instrument_code: str, trade_date: date) -> bool: ...
+    def contains_market_summary(self, source_id: UUID, trade_date: date) -> bool: ...
+    def add_market_caps(self, rows, batch_id: UUID) -> None: ...
+    def add_market_summaries(self, rows, batch_id: UUID) -> None: ...
     def add_daily_bars(self, rows: tuple[EquityDailyBar, ...], batch_id: UUID) -> None: ...
     def add_index_levels(self, rows: tuple[IndexDailyLevel, ...], batch_id: UUID) -> None: ...
     def add_quarantine(self, rows: tuple[QuarantinedRow, ...], batch_id: UUID) -> None: ...
@@ -100,6 +155,11 @@ EQUITY_COLUMNS = {
 INDEX_COLUMNS = {
     "index_code", "trade_date", "close_level", "currency_code",
     "source_record_reference",
+}
+MARKET_CAP_COLUMNS = {"instrument_code", "trade_date", "market_cap", "currency_code", "source_record_reference"}
+MARKET_SUMMARY_COLUMNS = {
+    "trade_date", "total_market_cap", "domestic_market_cap", "equity_turnover",
+    "equity_volume", "equity_deal_count", "currency_code", "source_record_reference",
 }
 
 
@@ -142,7 +202,12 @@ def import_dse_csv(
     if source is None:
         raise ValueError(f"Market-data source is not registered: {source_code}")
     records, headers = _parse_rows(content)
-    required = EQUITY_COLUMNS if series_type is MarketSeriesType.EQUITY_DAILY_BAR else INDEX_COLUMNS
+    required = {
+        MarketSeriesType.EQUITY_DAILY_BAR: EQUITY_COLUMNS,
+        MarketSeriesType.INDEX_DAILY_LEVEL: INDEX_COLUMNS,
+        MarketSeriesType.EQUITY_MARKET_CAP: MARKET_CAP_COLUMNS,
+        MarketSeriesType.MARKET_DAILY_SUMMARY: MARKET_SUMMARY_COLUMNS,
+    }[series_type]
     # Header validation is exact enough to prevent silently assuming missing fields.
     header = set(headers)
     if not required.issubset(header):
@@ -156,7 +221,11 @@ def import_dse_csv(
     for row_number, raw in enumerate(records, start=2):
         try:
             trade_date = date.fromisoformat(raw["trade_date"].strip())
-            key_code = raw["instrument_code"].strip() if series_type is MarketSeriesType.EQUITY_DAILY_BAR else raw["index_code"].strip()
+            key_code = (
+                raw["instrument_code"].strip()
+                if series_type in {MarketSeriesType.EQUITY_DAILY_BAR, MarketSeriesType.EQUITY_MARKET_CAP}
+                else raw.get("index_code", "MARKET").strip() or "MARKET"
+            )
             key = (key_code, trade_date)
             if not key_code:
                 raise ValueError("instrument/index code is required")
@@ -176,7 +245,7 @@ def import_dse_csv(
                 if store.contains_daily_bar(source.id, key_code, trade_date):
                     duplicates += 1
                     continue
-            else:
+            elif series_type is MarketSeriesType.INDEX_DAILY_LEVEL:
                 row = IndexDailyLevel(
                     index_code=key_code, trade_date=trade_date,
                     close_level=_decimal(raw["close_level"]),
@@ -185,6 +254,32 @@ def import_dse_csv(
                     captured_at=imported_at,
                 )
                 if store.contains_index_level(source.id, key_code, trade_date):
+                    duplicates += 1
+                    continue
+            elif series_type is MarketSeriesType.EQUITY_MARKET_CAP:
+                row = EquityMarketCapSnapshot(
+                    instrument_code=key_code, trade_date=trade_date,
+                    market_cap=_decimal(raw["market_cap"]),
+                    currency_code=raw["currency_code"].strip().upper(),
+                    source_id=source.id, source_record_reference=raw["source_record_reference"].strip(),
+                    captured_at=imported_at,
+                )
+                if store.contains_market_cap(source.id, key_code, trade_date):
+                    duplicates += 1
+                    continue
+            else:
+                row = MarketDailySummary(
+                    trade_date=trade_date,
+                    total_market_cap=_decimal(raw["total_market_cap"]),
+                    domestic_market_cap=_decimal(raw["domestic_market_cap"]),
+                    equity_turnover=_decimal(raw["equity_turnover"]),
+                    equity_volume=_decimal(raw["equity_volume"]),
+                    equity_deal_count=int(raw["equity_deal_count"]),
+                    currency_code=raw["currency_code"].strip().upper(),
+                    source_id=source.id, source_record_reference=raw["source_record_reference"].strip(),
+                    captured_at=imported_at,
+                )
+                if store.contains_market_summary(source.id, trade_date):
                     duplicates += 1
                     continue
             accepted.append(row)
@@ -209,8 +304,12 @@ def import_dse_csv(
         store.begin_import(batch)
         if series_type is MarketSeriesType.EQUITY_DAILY_BAR:
             store.add_daily_bars(tuple(accepted), batch_id)
-        else:
+        elif series_type is MarketSeriesType.INDEX_DAILY_LEVEL:
             store.add_index_levels(tuple(accepted), batch_id)
+        elif series_type is MarketSeriesType.EQUITY_MARKET_CAP:
+            store.add_market_caps(tuple(accepted), batch_id)
+        else:
+            store.add_market_summaries(tuple(accepted), batch_id)
         store.add_quarantine(tuple(quarantined), batch_id)
         store.complete_import(batch)
     return MarketDataImportResult(
