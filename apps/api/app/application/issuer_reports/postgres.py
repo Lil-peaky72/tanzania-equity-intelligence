@@ -277,7 +277,7 @@ class PostgresWorkflowStore:
           where e.report_id=%s and d.decision='approved'
             and not exists (select 1 from public.tei_review_decisions newer
               where newer.candidate_id=d.candidate_id
-                and newer.decided_at>d.decided_at)
+                and (newer.decided_at,newer.id)>(d.decided_at,d.id))
           order by c.id,d.decided_at desc"""
         active = self._connection.get()
         if active is not None:
