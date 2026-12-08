@@ -23,6 +23,7 @@ const ALLOWED_CALCULATIONS = new Set([
   "equity/trading-multiples",
   "equity/peer-multiple",
   "equity/implied-share-price",
+  "equity/liquidity",
   "fx/translate",
   "financial-statements/analyze",
   "financial-statements/compare",
