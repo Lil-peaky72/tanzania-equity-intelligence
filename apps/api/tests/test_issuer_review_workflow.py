@@ -132,3 +132,28 @@ def test_duplicate_final_decision_is_rejected():
     decide_review(store, reviewer, store.candidate.id, command)
     with pytest.raises(ConflictError):
         decide_review(store, reviewer, store.candidate.id, command)
+
+
+
+def test_issuer_scoped_workflow_roles_cannot_cross_issuer_boundaries():
+    store = Store()
+    tbl_analyst = ActorContext(
+        actor_id="tbl-analyst", roles=frozenset(), correlation_id="tbl-only",
+        issuer_roles=(("TBL", Role.ANALYST),),
+    )
+    nmb_analyst = ActorContext(
+        actor_id="nmb-analyst", roles=frozenset(), correlation_id="nmb-only",
+        issuer_roles=(("NMB", Role.ANALYST),),
+    )
+    revision = create_revision(
+        store, tbl_analyst, store.candidate.id,
+        RevisionCommand(value=Decimal("125"), reported_label="Revenue",
+                        locator="page 43", reason="Corrected transcription against source."),
+    )
+    assert revision.revision_number == 1
+    with pytest.raises(AuthorizationError):
+        create_revision(
+            store, nmb_analyst, store.candidate.id,
+            RevisionCommand(value=Decimal("130"), reported_label="Revenue",
+                            locator="page 44", reason="Attempt outside assigned issuer scope."),
+        )
