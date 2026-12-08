@@ -7,9 +7,9 @@ CREATE SCHEMA auth;
 CREATE TABLE auth.users (id uuid PRIMARY KEY);
 CREATE FUNCTION auth.uid() RETURNS uuid
 LANGUAGE sql STABLE
-AS $
+AS $auth$
   SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
-$;
+$auth$;
 GRANT USAGE ON SCHEMA auth TO authenticated;
 GRANT EXECUTE ON FUNCTION auth.uid() TO authenticated;
 
@@ -45,7 +45,7 @@ VALUES (
   1,
   '{"version":1}'
 );
-DO $
+DO $test$
 BEGIN
   BEGIN
     UPDATE public.research_workspaces
@@ -56,13 +56,13 @@ BEGIN
     NULL;
   END;
 END
-$;
+$test$;
 
 -- User B cannot read A's rows, forge ownership, or attach a project to A's workspace.
 RESET ROLE;
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', false);
-DO $$
+DO $test$
 BEGIN
   IF EXISTS (SELECT 1 FROM public.user_profiles) THEN
     RAISE EXCEPTION 'cross-user profile read was not blocked';
@@ -93,10 +93,10 @@ BEGIN
     NULL;
   END;
 END
-$$;
+$test$;
 
 -- The browser role cannot mutate revisions or write audit events.
-DO $$
+DO $test$
 BEGIN
   IF has_table_privilege(current_user, 'public.research_project_revisions', 'UPDATE')
      OR has_table_privilege(current_user, 'public.research_project_revisions', 'DELETE') THEN
@@ -106,12 +106,12 @@ BEGIN
     RAISE EXCEPTION 'browser audit-event inserts must not be granted';
   END IF;
 END
-$$;
+$test$;
 
 RESET ROLE;
 
 -- Anonymous role receives no table privileges; all exposed tables have RLS.
-DO $$
+DO $test$
 DECLARE
   table_name text;
 BEGIN
@@ -135,6 +135,6 @@ BEGIN
     END IF;
   END LOOP;
 END
-$$;
+$test$;
 
 \echo 'Identity migration and RLS smoke tests passed.'
