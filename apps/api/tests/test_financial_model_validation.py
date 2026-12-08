@@ -131,3 +131,68 @@ def test_validation_does_not_mutate_analyst_inputs() -> None:
 def test_statement_validation_rejects_negative_thresholds() -> None:
     with pytest.raises(CalculationInputError, match="cannot be negative"):
         validate_financial_statement_period(make_period(2025), unusual_movement_threshold=D("-0.1"))
+
+
+from app.domains.quantitative_finance.benchmark_performance import (
+    BenchmarkPerformanceResult,
+)
+from app.domains.quantitative_finance.discounted_cash_flow import calculate_dcf
+from app.domains.quantitative_finance.model_validation import (
+    validate_benchmark_performance_result,
+    validate_dcf_result,
+)
+
+
+def test_benchmark_performance_validation_reconciles_jensen_alpha() -> None:
+    result = BenchmarkPerformanceResult(
+        observation_count=24,
+        risk_free_rate_per_period=D("0.01"),
+        asset_arithmetic_mean=D("0.03"),
+        benchmark_arithmetic_mean=D("0.02"),
+        beta=D("1.2"),
+        jensen_alpha_per_period=D("0.018"),
+        sharpe_ratio_annualized=D("1.5"),
+        sortino_ratio_annualized=D("2.0"),
+        treynor_ratio_annualized=D("0.2"),
+        tracking_error_annualized=D("0.1"),
+        information_ratio_annualized=D("0.8"),
+    )
+    report = validate_benchmark_performance_result(result)
+    assert report.status is ValidationStatus.PASSED
+
+
+def test_benchmark_performance_validation_flags_corrupted_alpha_and_short_sample() -> None:
+    result = BenchmarkPerformanceResult(
+        observation_count=5, risk_free_rate_per_period=D("0.01"),
+        asset_arithmetic_mean=D("0.03"), benchmark_arithmetic_mean=D("0.02"),
+        beta=D("1.2"), jensen_alpha_per_period=D("0.5"),
+        sharpe_ratio_annualized=None, sortino_ratio_annualized=None,
+        treynor_ratio_annualized=D("0.2"), tracking_error_annualized=D("0.1"),
+        information_ratio_annualized=D("0.8"),
+    )
+    report = validate_benchmark_performance_result(result)
+    assert report.status is ValidationStatus.FAILED
+    assert report.checks_warned == 2
+
+
+def test_dcf_validation_reconciles_independent_valuation_bridge() -> None:
+    result = calculate_dcf(
+        forecast_free_cash_flows=(D("100"), D("120"), D("140")),
+        wacc=D("0.10"), terminal_growth_rate=D("0.03"),
+        net_debt=D("50"), diluted_shares=D("10"),
+    )
+    report = validate_dcf_result(result)
+    assert report.status is ValidationStatus.PASSED
+    assert report.checks_failed == 0
+
+
+def test_dcf_validation_detects_corrupted_output_field() -> None:
+    from dataclasses import replace
+    result = calculate_dcf(
+        forecast_free_cash_flows=(D("100"), D("120")),
+        wacc=D("0.10"), terminal_growth_rate=D("0.03"),
+        net_debt=D("0"), diluted_shares=D("10"),
+    )
+    report = validate_dcf_result(replace(result, value_per_share=result.value_per_share + D("1")))
+    assert report.status is ValidationStatus.FAILED
+    assert any(issue.code == "dcf.value_per_share" for issue in report.issues)
