@@ -4,6 +4,57 @@ import Link from "next/link";
 import { useCallback, useMemo, useState, type FormEvent } from "react";
 import { issuerReportApi, signInWithPassword, type ApprovedObservationDcfResponse, type ApprovedObservationRecord, type AuthSession, type CandidateRecord, type ReportWorkspace } from "../issuer-report-api";
 
+
+type ParsedCsvCandidate = {concept_code:string;reported_label:string;value:string;locator:string;};
+const CONCEPT_ALIASES:Array<[string,string[]]>=[
+ ["REVENUE",["revenue","turnover","sales","total revenue","net sales"]],
+ ["COST_OF_SALES",["cost of sales","cost of revenue","cost of goods sold","cost of services"]],
+ ["GROSS_PROFIT",["gross profit"]],
+ ["OPERATING_PROFIT",["operating profit","operating income","profit from operations"]],
+ ["FINANCE_COSTS",["finance costs","finance expense","interest expense"]],
+ ["PROFIT_BEFORE_TAX",["profit before tax","income before tax","profit before taxation"]],
+ ["INCOME_TAX",["income tax expense","tax expense","income tax"]],
+ ["NET_PROFIT",["profit for the year","profit for the period","net profit","net income","profit attributable to owners"]],
+ ["TOTAL_ASSETS",["total assets"]],
+ ["CURRENT_ASSETS",["current assets","total current assets"]],
+ ["NON_CURRENT_ASSETS",["non-current assets","non current assets","total non-current assets"]],
+ ["TOTAL_LIABILITIES",["total liabilities"]],
+ ["CURRENT_LIABILITIES",["current liabilities","total current liabilities"]],
+ ["NON_CURRENT_LIABILITIES",["non-current liabilities","non current liabilities"]],
+ ["TOTAL_EQUITY",["total equity","shareholders' equity","equity attributable to owners"]],
+ ["CASH_AND_CASH_EQUIVALENTS",["cash and cash equivalents","cash equivalents"]],
+ ["OPERATING_CASH_FLOW",["net cash from operating activities","cash generated from operations","operating cash flow"]],
+ ["INVESTING_CASH_FLOW",["net cash used in investing activities","investing cash flow"]],
+ ["FINANCING_CASH_FLOW",["net cash from financing activities","financing cash flow"]],
+ ["DIVIDENDS_PAID",["dividends paid","dividend"]],
+ ["BASIC_EPS",["basic earnings per share","basic eps"]],
+ ["DILUTED_EPS",["diluted earnings per share","diluted eps"]],
+ ["DIVIDEND_PER_SHARE",["dividend per share","dps"]]
+];
+function parseCsvRows(input:string):string[][]{
+ const delimiter=(input.split(/\r?\n/).find(line=>line.trim())??"").split(";").length>(input.split(/\r?\n/).find(line=>line.trim())??"").split(",").length?";":(input.split(/\r?\n/).find(line=>line.trim())??"").includes("\t")?"\t":",";
+ const rows:string[][]=[];let row:string[]=[],cell="",quoted=false;
+ for(let i=0;i<input.length;i++){const ch=input[i];if(ch==='"'){if(quoted&&input[i+1]==='"'){cell+='"';i++;}else quoted=!quoted;}else if(ch===delimiter&&!quoted){row.push(cell.trim());cell="";}else if((ch==="\n"||ch==="\r")&&!quoted){if(ch==="\r"&&input[i+1]==="\n")i++;row.push(cell.trim());if(row.some(v=>v.length))rows.push(row);row=[];cell="";}else cell+=ch;}
+ row.push(cell.trim());if(row.some(v=>v.length))rows.push(row);return rows;
+}
+function mapCsvFinancialRows(input:string):{candidates:ParsedCsvCandidate[];skipped:number;reason:string}{
+ const rows=parseCsvRows(input);if(rows.length<2)return {candidates:[],skipped:0,reason:"CSV needs a header and at least one data row."};
+ const headers=rows[0].map(v=>v.toLowerCase().replace(/[^a-z0-9]+/g," ").trim());
+ const labelIndex=headers.findIndex(v=>/(account|description|line item|particular|financial statement item|caption|concept)/.test(v));
+ const valueIndex=headers.findIndex((v,i)=>i!==(labelIndex<0?0:labelIndex)&&/(amount|value|current year|reported value|figure|balance|202[0-9]|202[0-9] actual)/.test(v));
+ const li=labelIndex<0?0:labelIndex;const vi=valueIndex<0?(headers.length>1?(li===0?1:0):-1):valueIndex;
+ if(vi<0||vi===li)return {candidates:[],skipped:0,reason:"Could not identify separate description and amount columns. Use headers such as 'Line item' and 'Amount'."};
+ const aliases=new Map<string,string>();for(const [code,names] of CONCEPT_ALIASES)for(const name of names)aliases.set(name,code);
+ const candidates:ParsedCsvCandidate[]=[];let skipped=0;
+ for(let i=1;i<rows.length;i++){const label=rows[i][li]??"";const raw=rows[i][vi]??"";if(!label||!raw){skipped++;continue;}
+ const normalized=label.toLowerCase().replace(/[^a-z0-9]+/g," ").trim();const code=aliases.get(normalized);
+ const numeric=raw.replace(/[,$£€TZS\s]/gi,"").replace(/^\((.*)\)$/,"-$1").replace(/,/g,"");
+ if(!code||!/^[-+]?(?:\d+\.?\d*|\.\d+)$/.test(numeric)){skipped++;continue;}
+ candidates.push({concept_code:code,reported_label:label,value:numeric,locator:"CSV row "+(i+1)});
+ }
+ return {candidates,skipped,reason:candidates.length?"":"No recognized financial-statement labels with numeric values were found. Review the CSV headers and labels or enter unmatched items manually."};
+}
+
 const fieldClass = "live-issuer-field";
 
 export function LiveIssuerReportWorkspace() {
@@ -143,6 +194,35 @@ export function LiveIssuerReportWorkspace() {
 
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not record extraction run."); }
     finally { setBusy(false); }
+  }
+
+
+  async function handleCsvExtraction(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();if(!workspace)return;
+    const data=new FormData(event.currentTarget);const file=data.get("csv_file");
+    if(!(file instanceof File)||!file.size){setError("Choose a CSV file to extract.");return;}
+    if(file.size>10*1024*1024){setError("CSV extraction is limited to 10 MB per file.");return;}
+    const evidenceId=String(data.get("evidence_artifact_id")??"");
+    if(!evidenceId){setError("Select the already-uploaded CSV evidence record so extraction remains linked to its source.");return;}
+    setBusy(true);setError("");setNotice("");
+    try{
+      const parsed=mapCsvFinancialRows(await file.text());
+      if(!parsed.candidates.length)throw new Error(parsed.reason);
+      const now=new Date().toISOString();
+      const run=await withSession(token=>issuerReportApi.recordExtractionRun(token,workspace.report.id,{
+        evidence_artifact_id:evidenceId,method:"csv_import",extractor_name:"tei-financial-csv-rules",extractor_version:"1.0.0",
+        status:"completed",started_at:now,completed_at:now,
+      }));
+      await withSession(token=>issuerReportApi.recordCandidates(token,run.id,parsed.candidates.map(item=>({
+        concept_code:item.concept_code,period_start:workspace.report.period_start,period_end:workspace.report.period_end,
+        value:item.value, currency_code:workspace.report.reporting_currency,unit:"currency",scale:"units",
+        reported_label:item.reported_label,locator:item.locator,
+      }))));
+      await withSession(token=>loadWorkspace(workspace.report.id,token));
+      setNotice("CSV extraction created "+parsed.candidates.length+" unreviewed candidates; "+parsed.skipped+" rows were skipped (unmapped labels, headers or non-numeric values). Confirm units and scale, then validate and independently review each candidate.");
+      event.currentTarget.reset();
+    }catch(cause){setError(cause instanceof Error?cause.message:"CSV extraction failed.");}
+    finally{setBusy(false);}
   }
 
   async function handleCandidate(event: FormEvent<HTMLFormElement>) {
@@ -354,7 +434,18 @@ export function LiveIssuerReportWorkspace() {
           </section>
 
           <section className="live-issuer-card">
-            <h2>3 · Enter statement candidates</h2>
+            <h2>3 · Automated CSV statement extraction</h2>
+            <p className="live-issuer-muted">Import a structured CSV export from an annual report or spreadsheet. TEI maps recognized financial line labels to standard concepts and creates unreviewed candidates with row-level source locators. It does not guess unknown labels or silently approve values.</p>
+            <form className="live-issuer-grid" onSubmit={handleCsvExtraction}>
+              <label className={fieldClass}>Original CSV evidence record<select name="evidence_artifact_id" required defaultValue=""><option value="" disabled>Select uploaded CSV evidence</option>{workspace.evidence.filter(item=>item.media_type==="text/csv").map(item=><option key={item.id} value={item.id}>{item.title} · {item.id.slice(0,8)}</option>)}</select></label>
+              <label className={fieldClass}>CSV file to parse<input name="csv_file" type="file" accept=".csv,text/csv" required /></label>
+              <button className="live-issuer-primary" disabled={busy||!workspace.evidence.some(item=>item.media_type==="text/csv")}>Extract recognized financial rows</button>
+            </form>
+            <p className="live-issuer-muted">Supported mappings include revenue, cost of sales, gross and operating profit, profit before tax, net profit, assets, liabilities, equity, cash flows, EPS and dividends. Values are imported as currency units; adjust scale in candidate revisions where the source reports thousands or millions. PDF text extraction and scanned-document OCR are not included in this CSV parser.</p>
+          </section>
+
+          <section className="live-issuer-card">
+            <h2>4 · Enter statement candidates</h2>
             <form className="live-issuer-grid" onSubmit={handleCandidate}>
               <label className={fieldClass}>Extraction run<select name="run_id" required>{workspace.extraction_runs.map(run => <option key={run.id} value={run.id}>{run.status} · {run.id.slice(0, 8)}</option>)}</select></label>
               <label className={fieldClass}>Concept code<input name="concept_code" placeholder="REVENUE" required pattern="[A-Za-z][A-Za-z0-9_.-]{1,63}" /></label>
@@ -372,7 +463,7 @@ export function LiveIssuerReportWorkspace() {
           </section>
 
           <section className="live-issuer-card">
-            <h2>4 · Validate and independently review</h2>
+            <h2>5 · Validate and independently review</h2>
             {workspace.candidates.length ? <div className="live-issuer-list">{workspace.candidates.map(candidate => <article className="live-issuer-candidate" key={candidate.id}>
               <div><strong>{candidate.reported_label} · {candidate.concept_code}</strong><small>{candidate.value ?? candidate.missing_reason} · {candidate.currency_code ?? "No currency"} · {candidate.source.locator}</small><small>Candidate ID: {candidate.id}</small></div>
               <div className="live-issuer-actions">
