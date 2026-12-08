@@ -42,7 +42,7 @@ function mapCsvFinancialRows(input:string,targetYear:string):{candidates:ParsedC
  const headers=rows[0].map(v=>v.toLowerCase().replace(/[^a-z0-9]+/g," ").trim());
  const labelIndex=headers.findIndex(v=>/(account|description|line item|particular|financial statement item|caption|concept)/.test(v));
  const li=labelIndex<0?0:labelIndex;
- const numericColumns=headers.map((v,i)=>({v,i})).filter(({v,i})=>i!==li&&/(amount|value|current year|reported value|figure|balance|20\\d{2})/.test(v));
+ const numericColumns=headers.map((v,i)=>({v,i})).filter(({v,i})=>i!==li&&/(amount|value|current year|reported value|figure|balance|20\d{2})/.test(v));
  const yearColumns=numericColumns.filter(({v})=>new RegExp("(^|\\\\D)"+targetYear+"($|\\\\D)").test(v));
  let vi=-1;
  if(yearColumns.length===1)vi=yearColumns[0].i;
