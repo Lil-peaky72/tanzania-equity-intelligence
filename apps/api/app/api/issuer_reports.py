@@ -21,7 +21,14 @@ from app.application.issuer_reports.models import (
     CandidateInput, RecordExtractionRunCommand, RegisterEvidenceCommand,
     RegisterReportCommand,
 )
-from app.application.issuer_reports.services import IssuerReportService\nfrom app.application.issuer_reports.models import AuditEvent\nfrom app.application.issuer_reports.valuation import (\n    ApprovedObservationDCFRequest, ApprovedObservationValuationError,\n    calculate_dcf_from_approved_observations,\n)\nfrom app.domains.quantitative_finance.cost_of_capital import CalculationInputError\nfrom app.api.calculations import _serialize
+from app.application.issuer_reports.services import IssuerReportService
+from app.application.issuer_reports.models import AuditEvent
+from app.application.issuer_reports.valuation import (
+    ApprovedObservationDCFRequest, ApprovedObservationValuationError,
+    calculate_dcf_from_approved_observations,
+)
+from app.domains.quantitative_finance.cost_of_capital import CalculationInputError
+from app.api.calculations import _serialize
 
 from .issuer_auth import authenticated_issuer_actor
 from app.application.issuer_reports.review_workflow import (
