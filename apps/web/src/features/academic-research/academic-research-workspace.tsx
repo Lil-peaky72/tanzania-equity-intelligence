@@ -21,6 +21,8 @@ type AnalysisKind = "descriptive" | "correlation" | "regression";
 type CalculationResult = Record<string, unknown>;
 type ResearchUser = { id: string; email: string | null };
 type SavedProject = { id: string; title: string; updated_at: string };
+type LastRunInput = { payload: Record<string, unknown>; assumptions: Record<string, unknown> };
+type SavedCalculationRun = { id: string; calculation_key: string; method_version: string; engine_version: string; input_sha256: string; result_sha256: string; created_at: string };
 
 const ANALYSES: Array<{ id: AnalysisKind; title: string; detail: string }> = [
   { id: "descriptive", title: "Descriptive statistics", detail: "Distribution and dispersion of one variable" },
@@ -88,6 +90,10 @@ export function AcademicResearchWorkspace() {
   const [selectedProjectId, setSelectedProjectId] = useState("");
   const [projectBusy, setProjectBusy] = useState(false);
   const [projectNotice, setProjectNotice] = useState("");
+  const [lastRunInput, setLastRunInput] = useState<LastRunInput | null>(null);
+  const [snapshotBusy, setSnapshotBusy] = useState(false);
+  const [snapshotNotice, setSnapshotNotice] = useState("");
+  const [calculationRuns, setCalculationRuns] = useState<SavedCalculationRun[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -150,6 +156,8 @@ export function AcademicResearchWorkspace() {
     setError(null);
     setResult(null);
     setRunMetadata(null);
+    setLastRunInput(null);
+    setSnapshotNotice("");
   }
 
   function changeAnalysis(next: AnalysisKind) {
@@ -157,6 +165,8 @@ export function AcademicResearchWorkspace() {
     setError(null);
     setResult(null);
     setRunMetadata(null);
+    setLastRunInput(null);
+    setSnapshotNotice("");
   }
 
   async function runAnalysis(event: FormEvent<HTMLFormElement>) {
@@ -196,13 +206,26 @@ export function AcademicResearchWorkspace() {
       setIsRunning(true);
       const path = `academic/${endpoint}` as CalculationPath;
       const envelope = await postCalculation<typeof payload, CalculationResult>(path, payload);
-      setResult(record(envelope.result));
+      const calculationResult = record(envelope.result);
+      setResult(calculationResult);
       setRunMetadata({
         calculation: envelope.calculation,
         methodologyVersion: envelope.methodology_version,
         sourceReference: sourceReference.trim(),
         sampleDefinition: sampleDefinition.trim(),
       });
+      setLastRunInput({
+        payload,
+        assumptions: {
+          analysis,
+          xName,
+          yName,
+          sampleDefinition: sampleDefinition.trim(),
+          inputAlignment: analysis === "descriptive" ? "single-series" : "paired-by-position",
+          missingValueTreatment: "No automatic alignment or missing-value imputation",
+        },
+      });
+      setSnapshotNotice("");
     } catch (runError) {
       setError(runError instanceof Error ? runError.message : "The research calculation could not be completed.");
     } finally {
@@ -283,6 +306,70 @@ export function AcademicResearchWorkspace() {
     }
   }
 
+  async function refreshCalculationRuns(projectId: string) {
+    const response = await fetch(`/api/research-calculation-runs?projectId=${encodeURIComponent(projectId)}`, { cache: "no-store" });
+    const payload = await response.json() as { runs?: SavedCalculationRun[]; detail?: string };
+    if (!response.ok) throw new Error(payload.detail ?? "Could not load calculation history.");
+    setCalculationRuns(Array.isArray(payload.runs) ? payload.runs : []);
+  }
+
+  async function saveCalculationSnapshot() {
+    if (!authUser || !result || !runMetadata || !lastRunInput) {
+      setSnapshotNotice("Sign in and complete a calculation before saving its reproducibility record.");
+      return;
+    }
+    setSnapshotBusy(true);
+    setSnapshotNotice("");
+    try {
+      let projectId = activeProjectId;
+      if (!projectId) {
+        const projectResponse = await fetch("/api/research-projects", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            title: projectTitle.trim() || "Untitled research project",
+            changeSummary: "Created project for reproducible calculation snapshot",
+            content: { analysis, xName, yName, xValues, yValues, sourceReference, sampleDefinition, result, runMetadata },
+          }),
+        });
+        const project = await projectResponse.json() as { id?: string; revisionNumber?: number; detail?: string };
+        if (!projectResponse.ok || !project.id) throw new Error(project.detail ?? "Could not create a project for this calculation.");
+        projectId = project.id;
+        setActiveProjectId(project.id);
+        setSelectedProjectId(project.id);
+        await refreshProjects();
+      }
+
+      const response = await fetch("/api/research-calculation-runs", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          projectId,
+          calculationKey: runMetadata.calculation,
+          methodVersion: runMetadata.methodologyVersion,
+          engineVersion: apiStatusMessage.match(/v([A-Za-z0-9._-]+)/)?.[1] ?? "unreported",
+          input: lastRunInput.payload,
+          assumptions: lastRunInput.assumptions,
+          result,
+          sourceReferences: [runMetadata.sourceReference],
+          metadata: {
+            sampleDefinition: runMetadata.sampleDefinition,
+            analysis,
+            savedAtClient: new Date().toISOString(),
+          },
+        }),
+      });
+      const saved = await response.json() as { id?: string; inputSha256?: string; resultSha256?: string; detail?: string };
+      if (!response.ok || !saved.id) throw new Error(saved.detail ?? "Calculation snapshot could not be saved.");
+      await refreshCalculationRuns(projectId);
+      setSnapshotNotice(`Immutable run saved · ${saved.id.slice(0, 8)} · input and result fingerprints recorded`);
+    } catch (saveError) {
+      setSnapshotNotice(saveError instanceof Error ? saveError.message : "Calculation snapshot could not be saved.");
+    } finally {
+      setSnapshotBusy(false);
+    }
+  }
+
   async function loadProject() {
     if (!selectedProjectId) return;
     setProjectBusy(true);
@@ -307,6 +394,7 @@ export function AcademicResearchWorkspace() {
       setRunMetadata(saved.runMetadata && typeof saved.runMetadata === "object" ? saved.runMetadata as { calculation: string; methodologyVersion: string; sourceReference: string; sampleDefinition: string } : null);
       setActiveProjectId(payload.project.id);
       setProjectTitle(payload.project.title);
+      await refreshCalculationRuns(payload.project.id);
       setProjectNotice("Saved project loaded.");
       setError(null);
     } catch (loadError) {
@@ -469,6 +557,27 @@ export function AcademicResearchWorkspace() {
                 </>
               )}
               <p className="academic-result-footnote">Outputs are returned by the server-side Decimal calculation engine. No automatic rounding is applied to the stored result strings; the display formats numbers for readability.</p>
+              <div className="academic-project-actions">
+                <button type="button" onClick={saveCalculationSnapshot} disabled={!authUser || snapshotBusy}>
+                  {snapshotBusy ? "Saving immutable run…" : "Save reproducibility record"}
+                </button>
+                {!authUser ? <span>Sign in to preserve this run in your private research history.</span> : null}
+              </div>
+              {snapshotNotice ? <p className="academic-account-notice" role="status">{snapshotNotice}</p> : null}
+              {activeProjectId && calculationRuns.length > 0 ? (
+                <div className="academic-run-history">
+                  <h3>Immutable calculation history</h3>
+                  <div className="academic-run-history-list">
+                    {calculationRuns.map((run) => (
+                      <article key={run.id} className="academic-run-history-item">
+                        <div><strong>{run.calculation_key}</strong><span>Method {run.method_version} · Engine {run.engine_version}</span></div>
+                        <time dateTime={run.created_at}>{new Date(run.created_at).toLocaleString()}</time>
+                        <details><summary>Integrity fingerprints</summary><code>Input SHA-256: {run.input_sha256}</code><code>Result SHA-256: {run.result_sha256}</code></details>
+                      </article>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
             </section>
           ) : (
             <section className="academic-empty-state"><div><FlaskConical size={20} /></div><strong>Your results will appear here</strong><p>Provide the source reference, sample definition and observations, then run a method to see the calculation output and methodology version.</p></section>

@@ -206,3 +206,31 @@ No service-role key, database password, or shared API secret was retrieved or ch
 - Automated extraction, statement-concept taxonomy approval, source-rights review, DSE historical data permission, security testing, backup/restore rehearsal, performance/accessibility, monitoring, and incident procedures remain outstanding.
 
 This section supersedes earlier statements in Sections 4–7 that the hosted migrations, RLS, or private bucket had not been applied. Those statements were accurate at their respective earlier checks but are no longer current.
+
+
+## 10. Reproducible Academic Research calculation snapshots — 8 December 2026 (PR #138)
+
+The TEI Supabase project now has an additive `public.research_calculation_runs` table for immutable completed-run snapshots.
+
+### Database implementation applied and verified
+
+- Applied migration `20261208154431_tei_reproducible_research_calculation_runs` to the existing TEI Supabase project.
+- Applied migrations `20261208154456_tei_index_research_calculation_run_owner_fk` and `20261208154652_tei_optimize_research_calculation_run_history_index`; the final history index covers project, owner, and descending creation time.
+- Verified 15 columns, RLS enabled, two owner-scoped policies, one immutable-mutation trigger, three final indexes (primary key, idempotency uniqueness, and project/owner/history), authenticated SELECT/INSERT grants, and no anonymous grants.
+- The table records project/owner, calculation key, method version, engine version, inputs, assumptions, result, source references, metadata, SHA-256 fingerprints, idempotency key, and timestamp.
+- No existing rows were changed or deleted. No issuer-governance or market-data access policy was modified.
+
+### Application implementation in PR #138
+
+- Adds authenticated GET/POST routes for calculation-run history.
+- Adds server-side payload validation and canonical JSON SHA-256 fingerprints.
+- Adds a save-snapshot action and recent immutable-run history to the Academic Research Lab.
+- Uses the signed-in user's JWT and existing RLS; no service-role key is used.
+- Adds focused validation tests and implementation documentation.
+
+### Limitations / next work
+
+- PR #138 is open; application code is not merged into `main`.
+- CI execution has not yet been confirmed. Vercel status checks continue to report the known build-rate limit; no deployment was attempted.
+- Full historical replay is not implemented. Snapshots preserve method/engine labels and exact payloads, but replay requires a retained implementation version and source dataset.
+- Add a version registry and deterministic replay verifier; report unavailable versions or source data as non-replayable rather than silently substituting current logic.
