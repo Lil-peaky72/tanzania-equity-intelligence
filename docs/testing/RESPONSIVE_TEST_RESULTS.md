@@ -2,7 +2,7 @@
 
 ## Automated suite
 
-Playwright 1-worker smoke suite: 36 route/viewport combinations passed.
+Playwright 1-worker smoke suite: 138/138 route and workflow checks passed.
 
 ## Screen sizes
 
@@ -15,16 +15,28 @@ Playwright 1-worker smoke suite: 36 route/viewport combinations passed.
 | 390 × 844 | Passed |
 | 360 × 800 | Passed |
 
-## Routes tested
+## Routes and workflows tested
+
+At all six viewport sizes:
 
 - `/`
+- `/market-intelligence`
 - `/issuer-reports`
+- `/company-research`
+- `/equity-screener`
 - `/equity-valuation`
 - `/fixed-income`
 - `/portfolio-risk`
 - `/academic-research`
+- `/login`, `/register`, `/forgot-password`, `/reset-password`, `/account`
 
-Each route was checked for horizontal overflow beyond the viewport.
+Each route was checked for horizontal overflow beyond the viewport. Sign-in,
+registration, recovery, password reset, profile update, and market CSV
+accepted/quarantined-row presentation, approved company research, and concept
+screener filtering were exercised with mocked API responses at all six
+viewport sizes. These browser tests do not represent live Supabase or staging
+authorization. Unauthenticated market and issuer API proxy requests were also
+verified to return HTTP 401.
 The suite is in `tests/e2e/responsive-smoke.spec.ts`.
 
 ## Implementation

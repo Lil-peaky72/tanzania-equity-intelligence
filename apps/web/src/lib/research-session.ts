@@ -7,9 +7,10 @@ const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
 export interface ResearchUser {
   id: string;
   email: string | null;
+  displayName: string | null;
 }
 
-function supabaseConfig() {
+export function supabaseConfig() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, "");
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) throw new Error("Supabase Auth is not configured for this deployment.");
@@ -83,13 +84,23 @@ export async function getResearchSession(): Promise<{
     return null;
   }
 
-  const user = await response.json() as { id?: unknown; email?: unknown };
+  const user = await response.json() as {
+    id?: unknown;
+    email?: unknown;
+    user_metadata?: { display_name?: unknown };
+  };
   if (typeof user.id !== "string") {
     await clearResearchSession();
     return null;
   }
   return {
-    user: { id: user.id, email: typeof user.email === "string" ? user.email : null },
+    user: {
+      id: user.id,
+      email: typeof user.email === "string" ? user.email : null,
+      displayName: typeof user.user_metadata?.display_name === "string"
+        ? user.user_metadata.display_name
+        : null,
+    },
     accessToken,
   };
 }

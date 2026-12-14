@@ -14,6 +14,7 @@ import {
   FlaskConical,
   Landmark,
   LockKeyhole,
+  Search,
   ShieldCheck,
   Wallet,
   BookOpenText,
@@ -33,6 +34,20 @@ const modules = [
     icon: Building2,
     href: "/issuer-reports",
     tag: "ISSUERS",
+  },
+  {
+    title: "Company research profiles",
+    description: "Review source-linked issuer facts and statements after governance approval.",
+    icon: Building2,
+    href: "/company-research",
+    tag: "PROFILES",
+  },
+  {
+    title: "Fundamental observation screener",
+    description: "Filter approved reported observations by concept and value without synthetic scoring.",
+    icon: Search,
+    href: "/equity-screener",
+    tag: "SCREEN",
   },
   {
     title: "Equity valuation lab",
@@ -163,7 +178,7 @@ export default function HomePage() {
               <h2>Explore the laboratories</h2>
               <p>Purpose-built tools for Tanzanian financial research.</p>
             </div>
-            <span className="section-count">12 MODULES</span>
+            <span className="section-count">14 MODULES</span>
           </section>
 
           <section className="module-grid">
@@ -181,6 +196,10 @@ export default function HomePage() {
                     <Link className="module-link" href={module.href}>Open market intelligence</Link>
                   ) : module.href === "/issuer-reports" ? (
                     <Link className="module-link" href={module.href}>Open report workspace</Link>
+                  ) : module.href === "/company-research" ? (
+                    <Link className="module-link" href={module.href}>Open issuer profiles</Link>
+                  ) : module.href === "/equity-screener" ? (
+                    <Link className="module-link" href={module.href}>Open observation screener</Link>
                   ) : module.href === "/equity-valuation" ? (
                     <Link className="module-link" href={module.href}>Open valuation lab</Link>
                   ) : module.href === "/research-report" ? (

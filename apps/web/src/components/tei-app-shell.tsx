@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useMemo, useState, type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   Activity,
   BarChart3,
@@ -25,6 +25,8 @@ const navigation = [
   { label: "Overview", href: "/", icon: Activity },
   { label: "Market intelligence", href: "/market-intelligence", icon: ChartNoAxesCombined },
   { label: "Company intelligence", href: "/issuer-reports", icon: Building2 },
+  { label: "Company research", href: "/company-research", icon: Building2 },
+  { label: "Equity screener", href: "/equity-screener", icon: Search },
   { label: "Equity valuation", href: "/equity-valuation", icon: Calculator },
   { label: "Research report", href: "/research-report", icon: FileText },
   { label: "Cost of capital", href: "/cost-of-capital", icon: Calculator },
@@ -40,8 +42,51 @@ const navigation = [
 
 export function TeiAppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [user, setUser] = useState<{ id: string; email: string | null; displayName: string | null } | null>(null);
+  const [accountError, setAccountError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    const loadSession = () => {
+      fetch("/api/research-auth/session", { cache: "no-store" })
+        .then(async response => {
+          if (!active) return;
+          if (!response.ok) {
+            setUser(null);
+            return;
+          }
+          const payload = await response.json() as { user?: typeof user };
+          if (active) setUser(payload.user ?? null);
+        })
+        .catch(() => { if (active) setUser(null); });
+    };
+    const onAuthChange = (event: Event) => {
+      const detail = (event as CustomEvent<typeof user>).detail;
+      setUser(detail ?? null);
+    };
+    loadSession();
+    window.addEventListener("tei-auth-change", onAuthChange);
+    return () => {
+      active = false;
+      window.removeEventListener("tei-auth-change", onAuthChange);
+    };
+  }, []);
+
+  async function signOut() {
+    setAccountError("");
+    try {
+      const response = await fetch("/api/research-auth/logout", { method: "POST" });
+      if (!response.ok) throw new Error("Could not sign out. Try again.");
+      setUser(null);
+      window.dispatchEvent(new CustomEvent("tei-auth-change", { detail: null }));
+      router.push("/");
+    } catch (cause) {
+      setAccountError(cause instanceof Error ? cause.message : "Could not sign out.");
+    }
+  }
 
   const matches = useMemo(() => {
     const normalized = query.trim().toLowerCase();
@@ -141,7 +186,22 @@ export function TeiAppShell({ children }: { children: ReactNode }) {
                 </div>
               </div>
             </details>
-            <Link className="tei-avatar" href="/issuer-reports" aria-label="Open authenticated workspace">G</Link>
+            {user ? (
+              <details className="tei-account-disclosure">
+                <summary className="tei-avatar" aria-label="Open account menu">
+                  {(user.displayName?.[0] ?? user.email?.[0] ?? "U").toUpperCase()}
+                </summary>
+                <div className="tei-account-menu">
+                  <strong>{user.displayName || user.email || "Signed in"}</strong>
+                  <Link href="/account">Account profile</Link>
+                  <Link href="/academic-research">Saved research</Link>
+                  <button type="button" onClick={signOut}>Sign out</button>
+                  {accountError ? <span role="alert">{accountError}</span> : null}
+                </div>
+              </details>
+            ) : (
+              <Link className="tei-avatar" href="/login" aria-label="Sign in to TEI">G</Link>
+            )}
           </div>
         </header>
 

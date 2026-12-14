@@ -93,6 +93,29 @@ Accordingly, the earlier statements that issuer-report HTTP routes, the authenti
 
 The frontend's successful Vercel build proves compilation and static generation only. It does not prove API availability, authentication, database readiness, or the end-to-end evidence-to-approved-observation workflow.
 
+## 9. Follow-on implementation status — auth, issuer research and market intake
+
+Implemented on the recovery branch:
+
+- Cookie-backed Supabase Auth registration, login, recovery/reset, profile
+  update, refresh and logout routes; UI controls and account routes.
+- Approved-only issuer profile and raw-concept screener pages, using the
+  shared HttpOnly session through a server-side API proxy.
+- Same-origin cookie-authenticated market-data API proxy, rights-filtered
+  history reads, and browser CSV intake with import summary and quarantine
+  display.
+- Shared sidebar and dashboard links for company research and screening.
+
+Verification: web lint, typecheck, 31 Vitest cases, production build, all 666
+API tests, 8 focused market CSV tests, and 138/138 responsive/browser-mocked
+workflow checks passed. The six required viewport sizes were covered.
+
+This is not a claim of live-service readiness: Supabase email flows, staging
+role enforcement, hosted market import, approved financial facts, DSE market
+rights and production deployment remain unverified. No real DSE observations
+were imported and `DSE_OFFICIAL` remains `unassessed`. Browser workflow tests
+mock API responses and do not replace isolated staging E2E.
+
 
 ## 5. Superseding status update — 8 December 2026 (PR #108)
 

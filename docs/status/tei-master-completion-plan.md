@@ -118,3 +118,49 @@ The next verified priority is issuer-report extraction and workspace integration
 
 Live browser E2E workflows remain blocked by the missing server-only
 dependencies and approved staging Auth users/issuer roles listed in this plan.
+
+## 10. Follow-on implementation — shared auth, issuer research and market intake
+
+### Implemented
+
+- Added registration, login, password recovery/reset, account profile and
+  session endpoints using Supabase Auth and HttpOnly access/refresh cookies.
+  Role grants remain server-managed; profile updates only change display name.
+- Added company research profile and fundamental observation screener pages.
+  Both call the approved-observation API and preserve source, period, scope and
+  rights lineage through a cookie-authenticated server proxy; the screener
+  filters raw observations without scoring.
+- Added both routes to shared navigation and dashboard modules.
+- Routed market-data API access through a same-origin server proxy that reads
+  the existing cookie session; browser JavaScript no longer handles market
+  access tokens. The existing CSV endpoint is connected to the UI with source
+  code, four series schemas, batch hash/counts, quarantine rows, and clear
+  rights warnings.
+- Corrected frontend market-source, coverage and price field mappings to the
+  API's actual response contracts.
+
+### Evidence
+
+- `npm run lint`, `npm run typecheck`, `npm test` (31 tests), and production
+  build passed.
+- API suite: 666 passed; focused market CSV parser suite: 8 passed.
+- Playwright: 138/138 responsive, mocked Auth/profile, approved company
+  research/screener, and mocked market CSV
+  import checks passed, including unauthenticated proxy rejection, across
+  1920×1080, 1366×768, 1024×768, 768×1024, 390×844, and 360×800.
+- Browser authentication and market-import workflows use mocked API responses.
+  No hosted Auth session, staging import, or role assignment was exercised.
+
+### Still blocked / incomplete
+
+- No authorized DSE files, access method, explicit terms or hosted staging API
+  credentials were supplied to the runtime; no real market observations were
+  imported. `DSE_OFFICIAL` remains `unassessed`.
+- Live Auth email confirmation, password recovery delivery, session expiry,
+  and server role denial require a non-production Supabase environment.
+- Approved-only profile/screener views remain empty until governed issuer
+  observations exist. Captured research facts have not been approved or
+  persisted to a staging workspace.
+- Remaining end-to-end report approval, academic persistence/export, portfolio
+  saved-workspace and DSE rights-filter workflows still require configured
+  isolated staging dependencies. Production was not changed.

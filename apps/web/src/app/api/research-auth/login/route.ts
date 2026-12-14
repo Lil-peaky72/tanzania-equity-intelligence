@@ -37,7 +37,7 @@ export async function POST(request: NextRequest) {
       access_token?: string;
       refresh_token?: string;
       expires_in?: number;
-      user?: { id?: unknown; email?: unknown };
+      user?: { id?: unknown; email?: unknown; user_metadata?: { display_name?: unknown } };
       msg?: string;
       message?: string;
       error_description?: string;
@@ -59,6 +59,9 @@ export async function POST(request: NextRequest) {
       user: {
         id: payload.user.id,
         email: typeof payload.user.email === "string" ? payload.user.email : null,
+        displayName: typeof payload.user.user_metadata?.display_name === "string"
+          ? payload.user.user_metadata.display_name
+          : null,
       },
     });
   } catch {

@@ -6,6 +6,7 @@ import "../features/issuer-reports/issuer-reports.css";
 import "../features/portfolio-risk/portfolio-risk.css";
 import "../features/thesis-ledger/thesis-ledger.css";
 import "../features/academic-research/academic-research.css";
+import "../features/auth/auth-workspace.css";
 
 export const metadata: Metadata = {
   title: {

@@ -1,0 +1,266 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import type { ApprovedObservationRecord, IssuerReportRecord } from "@/features/issuer-reports/issuer-report-api";
+import "./company-research.css";
+
+type ScreenRow = { report: IssuerReportRecord; observation: ApprovedObservationRecord };
+type ResearchUser = { id: string; email: string | null };
+
+async function companyResearchGet<T>(path: string): Promise<T> {
+  const response = await fetch(`/api/company-research${path}`, { cache: "no-store" });
+  if (!response.ok) {
+    let detail = `Request failed (HTTP ${response.status}).`;
+    try {
+      const body = await response.json() as { detail?: unknown };
+      if (typeof body.detail === "string") detail = body.detail;
+    } catch { /* Keep the explicit HTTP failure. */ }
+    throw new Error(detail);
+  }
+  return response.json() as Promise<T>;
+}
+
+function formatValue(row: ApprovedObservationRecord) {
+  if (row.value === null) return "Not reported";
+  const value = Number(row.value);
+  const formatted = Number.isFinite(value)
+    ? new Intl.NumberFormat("en-TZ", { maximumFractionDigits: 4 }).format(value)
+    : String(row.value);
+  return [row.currency_code, formatted, row.scale, row.unit]
+    .filter((part, index) => part && !(index === 2 && part === "unit"))
+    .join(" ");
+}
+
+function latestByConcept(rows: ApprovedObservationRecord[]) {
+  const sorted = [...rows].sort((a, b) => b.period_end.localeCompare(a.period_end));
+  const latest = new Map<string, ApprovedObservationRecord>();
+  for (const row of sorted) if (!latest.has(row.concept_code)) latest.set(row.concept_code, row);
+  return [...latest.values()].sort((a, b) => a.concept_code.localeCompare(b.concept_code));
+}
+
+export function CompanyResearchWorkspace({ mode = "profile" }: { mode?: "profile" | "screener" }) {
+  const [user, setUser] = useState<ResearchUser | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [reports, setReports] = useState<IssuerReportRecord[]>([]);
+  const [selectedId, setSelectedId] = useState("");
+  const [observations, setObservations] = useState<ApprovedObservationRecord[]>([]);
+  const [screenRows, setScreenRows] = useState<ScreenRow[]>([]);
+  const [concept, setConcept] = useState("");
+  const [minimum, setMinimum] = useState("");
+  const [maximum, setMaximum] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      setBusy(true);
+      setError("");
+      try {
+        const sessionResponse = await fetch("/api/research-auth/session", { cache: "no-store" });
+        if (!sessionResponse.ok) {
+          if (active) setUser(null);
+          return;
+        }
+        const session = await sessionResponse.json() as { user?: ResearchUser | null };
+        if (!session.user) {
+          if (active) setUser(null);
+          return;
+        }
+        if (active) setUser(session.user);
+        const registeredReports = await companyResearchGet<IssuerReportRecord[]>("");
+        if (!active) return;
+        setReports(registeredReports);
+        if (mode === "profile" && registeredReports.length) {
+          const report = registeredReports[0];
+          const rows = await companyResearchGet<ApprovedObservationRecord[]>(`/${encodeURIComponent(report.id)}/approved-observations`);
+          if (!active) return;
+          setSelectedId(report.id);
+          setObservations(rows);
+          setNotice(`${rows.length} approved observations loaded with source lineage.`);
+        } else if (mode === "screener") {
+          const rows = await Promise.all(registeredReports.map(async report => {
+            const approved = await companyResearchGet<ApprovedObservationRecord[]>(`/${encodeURIComponent(report.id)}/approved-observations`);
+            return approved.map(observation => ({ report, observation }));
+          }));
+          if (!active) return;
+          setScreenRows(rows.flat());
+          setNotice("Screen data contains only approved observations.");
+        } else {
+          setNotice(`${registeredReports.length} issuer reports are available to this account.`);
+        }
+      } catch (cause) {
+        if (active) setError(cause instanceof Error ? cause.message : "Could not load authorized issuer research.");
+      } finally {
+        if (active) {
+          setBusy(false);
+          setAuthLoading(false);
+        }
+      }
+    }
+    const onAuthChange = (event: Event) => {
+      const next = (event as CustomEvent<ResearchUser | null>).detail;
+      if (next) void load();
+      else {
+        setUser(null);
+        setReports([]);
+        setObservations([]);
+        setScreenRows([]);
+        setSelectedId("");
+      }
+    };
+    void load();
+    window.addEventListener("tei-auth-change", onAuthChange);
+    return () => {
+      active = false;
+      window.removeEventListener("tei-auth-change", onAuthChange);
+    };
+  }, [mode]);
+
+  async function loadProfile(reportId: string) {
+    setBusy(true);
+    setError("");
+    try {
+      const rows = await companyResearchGet<ApprovedObservationRecord[]>(`/${encodeURIComponent(reportId)}/approved-observations`);
+      setSelectedId(reportId);
+      setObservations(rows);
+      setNotice(`${rows.length} approved observations loaded with source lineage.`);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not load approved issuer observations.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function signOut() {
+    try {
+      const response = await fetch("/api/research-auth/logout", { method: "POST" });
+      if (!response.ok) throw new Error("Could not sign out. Try again.");
+      setUser(null);
+      setReports([]);
+      setObservations([]);
+      setScreenRows([]);
+      setSelectedId("");
+      window.dispatchEvent(new CustomEvent("tei-auth-change", { detail: null }));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not sign out.");
+    }
+  }
+
+  const selectedReport = reports.find(report => report.id === selectedId);
+  const profileRows = useMemo(() => latestByConcept(observations), [observations]);
+  const concepts = useMemo(
+    () => [...new Set(screenRows.map(row => row.observation.concept_code))].sort(),
+    [screenRows],
+  );
+  const matches = useMemo(() => {
+    if (!concept) return [];
+    const lower = minimum.trim() === "" ? null : Number(minimum);
+    const upper = maximum.trim() === "" ? null : Number(maximum);
+    return screenRows.filter(({ observation }) => {
+      if (observation.concept_code !== concept || observation.value === null) return false;
+      const value = Number(observation.value);
+      return Number.isFinite(value) && (lower === null || value >= lower) && (upper === null || value <= upper);
+    });
+  }, [screenRows, concept, minimum, maximum]);
+
+  return (
+    <main className="research-shell">
+      <div className="research-content">
+        <div className="research-heading">
+          <div>
+            <div className="research-kicker">EVIDENCE-LED EQUITY RESEARCH</div>
+            <h1>{mode === "profile" ? "Company research profiles" : "Fundamental observation screener"}</h1>
+            <p>
+              {mode === "profile"
+                ? "Review issuer facts only after independent validation and approval."
+                : "Filter approved raw observations; this is not an investment score or recommendation."}
+            </p>
+          </div>
+          {user ? <button type="button" onClick={() => void signOut()}>Sign out</button> : null}
+        </div>
+
+        {error ? <p className="research-error" role="alert">{error}</p> : null}
+        {notice ? <p className="research-notice" role="status">{notice}</p> : null}
+
+        {authLoading ? <p className="research-empty" role="status">Checking your TEI sign-in session…</p> : !user ? (
+          <section className="research-card research-login">
+            <div className="research-kicker">SECURE ACCESS</div>
+            <h2>Sign in to issuer research</h2>
+            <p>Unreviewed research captures are excluded. This workspace reads approved-only API records.</p>
+            <Link href="/login">Continue to TEI sign in</Link>
+          </section>
+        ) : mode === "profile" ? (
+          <>
+            <section className="research-card">
+              <div className="research-card-heading"><div><div className="research-kicker">ISSUER REGISTER</div><h2>Select a company report</h2></div><span>{reports.length} reports</span></div>
+              {reports.length ? (
+                <div className="research-report-list">
+                  {reports.map(report => (
+                    <button key={report.id} className={selectedId === report.id ? "selected" : ""} onClick={() => void loadProfile(report.id)} disabled={busy}>
+                      <strong>{report.issuer_code}</strong>
+                      <span>{report.title}</span>
+                      <small>{report.period_start} — {report.period_end} · {report.reporting_currency} · {report.consolidation_scope}</small>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p className="research-empty">No issuer reports are registered for this account. Start an intake in the <Link href="/issuer-reports">issuer report workspace</Link>.</p>
+              )}
+            </section>
+            {selectedReport ? (
+              <>
+                <section className="research-card research-company-banner">
+                  <div><div className="research-kicker">ISSUER PROFILE</div><h2>{selectedReport.issuer_code}</h2><p>{selectedReport.title}</p></div>
+                  <div><span>REPORTING PERIOD</span><strong>{selectedReport.period_start} — {selectedReport.period_end}</strong><small>{selectedReport.consolidation_scope} · {selectedReport.reporting_currency}</small></div>
+                </section>
+                <ObservationTable rows={profileRows} />
+              </>
+            ) : null}
+          </>
+        ) : (
+          <>
+            <section className="research-metrics">
+              <article><span>ISSUER REPORTS</span><strong>{reports.length}</strong></article>
+              <article><span>APPROVED OBSERVATIONS</span><strong>{screenRows.length}</strong></article>
+              <article><span>CONCEPTS</span><strong>{concepts.length}</strong></article>
+              <article><span>ISSUERS</span><strong>{new Set(screenRows.map(row => row.report.issuer_code)).size}</strong></article>
+            </section>
+            <section className="research-card">
+              <div className="research-kicker">SCREEN CONDITIONS</div><h2>Choose an approved concept</h2>
+              <div className="research-filter">
+                <label>Financial concept<select value={concept} onChange={event => setConcept(event.target.value)}><option value="">Select a concept</option>{concepts.map(item => <option key={item}>{item}</option>)}</select></label>
+                <label>Minimum reported value<input type="number" value={minimum} onChange={event => setMinimum(event.target.value)} placeholder="No minimum" /></label>
+                <label>Maximum reported value<input type="number" value={maximum} onChange={event => setMaximum(event.target.value)} placeholder="No maximum" /></label>
+              </div>
+              <p className="research-hint">Results are raw values. Compare only matching units, currencies, periods and consolidation scopes; no scoring or valuation is applied.</p>
+            </section>
+            <section className="research-card">
+              <div className="research-card-heading"><div><div className="research-kicker">MATCHING OBSERVATIONS</div><h2>Screen results</h2></div><span>{matches.length} matches</span></div>
+              {matches.length ? (
+                <div className="research-table-wrap"><table><thead><tr><th>Issuer</th><th>Report</th><th>Period</th><th>Scope</th><th>Concept</th><th>Reported value</th><th>Source</th></tr></thead><tbody>
+                  {matches.map(({ report, observation }) => <tr key={`${report.id}-${observation.candidate_id}`}><td><strong>{report.issuer_code}</strong></td><td>{report.title}</td><td>{observation.period_start} — {observation.period_end}</td><td>{report.consolidation_scope}</td><td>{observation.concept_code}</td><td>{formatValue(observation)}</td><td>{observation.source_title}<small>{observation.source_locator}</small></td></tr>)}
+                </tbody></table></div>
+              ) : <p className="research-empty">{concept ? "No approved observations match these conditions." : "Choose a concept to filter approved observations."}</p>}
+            </section>
+          </>
+        )}
+      </div>
+    </main>
+  );
+}
+
+function ObservationTable({ rows }: { rows: ApprovedObservationRecord[] }) {
+  return (
+    <section className="research-card">
+      <div className="research-card-heading"><div><div className="research-kicker">APPROVED FINANCIAL DATA</div><h2>Latest approved observations</h2></div><span>{rows.length} concepts</span></div>
+      {rows.length ? (
+        <div className="research-table-wrap"><table><thead><tr><th>Financial concept</th><th>Period</th><th>Reporting value</th><th>Source and locator</th><th>Review status</th></tr></thead><tbody>
+          {rows.map(row => <tr key={row.candidate_id}><td><strong>{row.concept_code}</strong></td><td>{row.period_start} — {row.period_end}</td><td>{formatValue(row)}</td><td>{row.source_title}<small>{row.source_name} · {row.source_locator}</small></td><td>Approved · {row.rights_status}</td></tr>)}
+        </tbody></table></div>
+      ) : <p className="research-empty">No approved observations exist for this report. Submit evidence and complete independent validation and review.</p>}
+    </section>
+  );
+}

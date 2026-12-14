@@ -11,11 +11,19 @@ const viewports = [
 
 const routes = [
   "/",
+  "/market-intelligence",
   "/issuer-reports",
+  "/company-research",
+  "/equity-screener",
   "/equity-valuation",
   "/fixed-income",
   "/portfolio-risk",
   "/academic-research",
+  "/login",
+  "/register",
+  "/forgot-password",
+  "/reset-password",
+  "/account",
 ];
 
 for (const viewport of viewports) {
@@ -32,5 +40,195 @@ for (const viewport of viewports) {
         expect(overflow, `${route} horizontal overflow`).toBeLessThanOrEqual(1);
       });
     }
+
+    test("sign-in uses the server session endpoint and returns to a safe destination", async ({ page }) => {
+      await page.route("**/api/research-auth/login", route => route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ user: { id: "test-user", email: "researcher@example.test", displayName: "Researcher" } }),
+      }));
+      await page.goto("/login?next=/academic-research");
+      await page.getByLabel("Email address").fill("researcher@example.test");
+      await page.getByLabel("Password").fill("a-strong-password");
+      await page.getByRole("button", { name: "Sign in" }).click();
+      await page.waitForURL("**/academic-research");
+    });
+
+    test("sign-up presents confirmation-required state", async ({ page }) => {
+      await page.route("**/api/research-auth/register", route => route.fulfill({
+        status: 201,
+        contentType: "application/json",
+        body: JSON.stringify({ registered: true, confirmationRequired: true, user: null }),
+      }));
+      await page.goto("/register");
+      await page.getByLabel("Display name").fill("Researcher");
+      await page.getByLabel("Email address").fill("researcher@example.test");
+      await page.getByLabel("Password").fill("a-strong-password");
+      await page.getByRole("button", { name: "Create account" }).click();
+      await expect(page.getByRole("status")).toContainText("Check your email");
+    });
+
+    test("password recovery uses a non-enumerating confirmation", async ({ page }) => {
+      await page.route("**/api/research-auth/recover", route => route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ sent: true, message: "If an account exists for that email, a password recovery link will arrive shortly." }),
+      }));
+      await page.goto("/forgot-password");
+      await page.getByLabel("Email address").fill("researcher@example.test");
+      await page.getByRole("button", { name: "Send recovery link" }).click();
+      await expect(page.getByRole("status")).toContainText("If an account exists");
+    });
+
+    test("recovery token is used in memory to update the password", async ({ page }) => {
+      await page.route("**/api/research-auth/reset", route => route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ updated: true }),
+      }));
+      await page.goto("/reset-password#access_token=temporary-recovery-token&type=recovery");
+      await page.getByLabel("New password", { exact: true }).fill("a-new-secure-password");
+      await page.getByLabel("Confirm new password", { exact: true }).fill("a-new-secure-password");
+      await page.getByRole("button", { name: "Update password" }).click();
+      await expect(page.getByRole("status")).toContainText("Password updated");
+      await expect(page).toHaveURL(/\/reset-password$/);
+    });
+
+    test("profile changes are submitted through the profile API", async ({ page }) => {
+      await page.route("**/api/research-auth/profile", async route => {
+        if (route.request().method() === "GET") {
+          await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({ user: { id: "test-user", email: "researcher@example.test", displayName: "Old name" } }),
+          });
+        } else {
+          await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({ updated: true, displayName: "New name" }),
+          });
+        }
+      });
+      await page.goto("/account");
+      await page.getByLabel("Display name").fill("New name");
+      await page.getByRole("button", { name: "Save profile" }).click();
+      await expect(page.getByRole("status")).toContainText("Profile saved");
+    });
+
+    test("market CSV import reports accepted and quarantined rows", async ({ page }) => {
+      await page.route("**/api/research-auth/session", route => route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ user: { id: "data-admin", email: "admin@example.test" } }),
+      }));
+      await page.route("**/api/market-data/sources", route => route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ sources: [{ source_code: "DSE_OFFICIAL", display_name: "DSE", rights_status: "unassessed", permitted_uses: [] }] }),
+      }));
+      await page.route("**/api/market-data/coverage", route => route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ coverage: [], analytics_rule: "permitted sources only" }),
+      }));
+      await page.route("**/api/market-data/imports/csv**", route => route.fulfill({
+        status: 201,
+        contentType: "application/json",
+        body: JSON.stringify({
+          batch: { id: "batch-1", filename: "sample.csv", content_sha256: "a".repeat(64), accepted_count: 1, quarantined_count: 1, duplicate_count: 0, status: "completed" },
+          accepted: [],
+          quarantined: [{ row_number: 3, raw_record: { instrument_code: "BAD" }, errors: ["invalid date"] }],
+          duplicates: 0,
+        }),
+      }));
+      await page.goto("/market-intelligence");
+      await expect(page.getByRole("heading", { name: "Import a source-registered CSV" })).toBeVisible();
+      await page.getByLabel("CSV file").setInputFiles({
+        name: "sample.csv",
+        mimeType: "text/csv",
+        buffer: Buffer.from("instrument_code,trade_date\\nCRDB,2026-01-01\\nBAD,not-a-date\\n"),
+      });
+      await page.getByRole("button", { name: "Validate and import" }).click();
+      await expect(page.locator(".market-notice")).toContainText("1 accepted, 1 quarantined");
+      await expect(page.getByText("invalid date")).toBeVisible();
+    });
+
+    test("company research shows source-linked approved observations", async ({ page }) => {
+      await page.route("**/api/research-auth/session", route => route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ user: { id: "analyst-1", email: "analyst@example.test" } }),
+      }));
+      await page.route("**/api/company-research", route => route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify([{
+          id: "report-1", issuer_code: "CRDB", title: "FY2025 Annual Report",
+          period_type: "annual", period_start: "2025-01-01", period_end: "2025-12-31",
+          consolidation_scope: "consolidated", reporting_currency: "TZS",
+          registered_by: "analyst-1", registered_at: "2026-01-01T00:00:00Z",
+        }]),
+      }));
+      await page.route("**/api/company-research/report-1/approved-observations", route => route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify([{
+          candidate_id: "candidate-1", concept_code: "Revenue", period_start: "2025-01-01",
+          period_end: "2025-12-31", value: "1200000", currency_code: "TZS", unit: "currency",
+          scale: "unit", revision_id: "revision-1", validation_report_id: "validation-1",
+          approved_by: "reviewer-1", approved_at: "2026-01-02T00:00:00Z",
+          source_name: "Annual report", source_title: "CRDB Annual Report FY2025",
+          source_url: null, source_sha256: "f".repeat(64), source_locator: "Page 18",
+          rights_status: "unassessed",
+        }]),
+      }));
+      await page.goto("/company-research");
+      await expect(page.getByRole("heading", { name: "Latest approved observations" })).toBeVisible();
+      await expect(page.getByText("CRDB Annual Report FY2025")).toBeVisible();
+      await expect(page.getByText("Page 18")).toBeVisible();
+    });
+
+    test("equity screener filters approved observations by concept", async ({ page }) => {
+      await page.route("**/api/research-auth/session", route => route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ user: { id: "analyst-1", email: "analyst@example.test" } }),
+      }));
+      await page.route("**/api/company-research", route => route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify([{
+          id: "report-1", issuer_code: "CRDB", title: "FY2025 Annual Report",
+          period_type: "annual", period_start: "2025-01-01", period_end: "2025-12-31",
+          consolidation_scope: "consolidated", reporting_currency: "TZS",
+          registered_by: "analyst-1", registered_at: "2026-01-01T00:00:00Z",
+        }]),
+      }));
+      await page.route("**/api/company-research/report-1/approved-observations", route => route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify([{
+          candidate_id: "candidate-1", concept_code: "Revenue", period_start: "2025-01-01",
+          period_end: "2025-12-31", value: "1200000", currency_code: "TZS", unit: "currency",
+          scale: "unit", revision_id: "revision-1", validation_report_id: "validation-1",
+          approved_by: "reviewer-1", approved_at: "2026-01-02T00:00:00Z",
+          source_name: "Annual report", source_title: "CRDB Annual Report FY2025",
+          source_url: null, source_sha256: "f".repeat(64), source_locator: "Page 18",
+          rights_status: "unassessed",
+        }]),
+      }));
+      await page.goto("/equity-screener");
+      await page.getByLabel("Financial concept").selectOption("Revenue");
+      await expect(page.getByText("1 matches")).toBeVisible();
+      await expect(page.getByText("CRDB Annual Report FY2025")).toBeVisible();
+    });
+
+    test("market and issuer research proxies reject requests without a session", async ({ request }) => {
+      const marketResponse = await request.get("/api/market-data/sources");
+      const issuerResponse = await request.get("/api/company-research");
+      expect(marketResponse.status()).toBe(401);
+      expect(issuerResponse.status()).toBe(401);
+    });
   });
 }

@@ -1,7 +1,6 @@
 export interface MarketSource {
   source_code: string;
-  name?: string;
-  provider_name?: string;
+  display_name: string;
   rights_status?: string;
   permitted_uses?: string[];
   [key: string]: unknown;
@@ -9,35 +8,45 @@ export interface MarketSource {
 export interface MarketCoverage {
   source_code?: string;
   series_type?: string;
-  instrument_code?: string;
-  index_code?: string;
-  first_observation?: string;
-  last_observation?: string;
+  series_code?: string;
+  first_trade_date?: string;
+  last_trade_date?: string;
   observation_count?: number;
   [key: string]: unknown;
 }
 export interface MarketBar {
   trade_date: string;
-  open?: string | number | null;
-  high?: string | number | null;
-  low?: string | number | null;
-  close?: string | number | null;
+  open_price?: string | number | null;
+  high_price?: string | number | null;
+  low_price?: string | number | null;
+  close_price?: string | number | null;
   volume?: string | number | null;
   turnover?: string | number | null;
   [key: string]: unknown;
 }
-export interface MarketSession {
-  access_token: string;
-  user: { id: string; email?: string };
-}
-function settings() {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  const apiUrl = process.env.NEXT_PUBLIC_TEI_API_URL;
-  if (!supabaseUrl || !anonKey || !apiUrl) {
-    throw new Error("Market intelligence needs the public Supabase URL, publishable key and TEI API URL configured.");
-  }
-  return { supabaseUrl: supabaseUrl.replace(/\/$/, ""), anonKey, apiUrl: apiUrl.replace(/\/$/, "") };
+export interface MarketUser { id: string; email?: string | null }
+export type MarketSeriesType =
+  | "equity_daily_bar"
+  | "index_daily_level"
+  | "equity_market_cap"
+  | "market_daily_summary";
+export interface MarketImportResult {
+  batch: {
+    id: string;
+    filename: string;
+    content_sha256: string;
+    accepted_count: number;
+    quarantined_count: number;
+    duplicate_count: number;
+    status: string;
+  };
+  accepted: unknown[];
+  quarantined: Array<{
+    row_number: number;
+    raw_record: Record<string, string>;
+    errors: string[];
+  }>;
+  duplicates: number;
 }
 async function errorMessage(response: Response) {
   try {
@@ -45,29 +54,34 @@ async function errorMessage(response: Response) {
     return typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail ?? body);
   } catch { return `Request failed (HTTP ${response.status}).`; }
 }
-export async function marketSignIn(email: string, password: string): Promise<MarketSession> {
-  const config = settings();
-  const response = await fetch(`${config.supabaseUrl}/auth/v1/token?grant_type=password`, {
-    method: "POST",
-    headers: { apikey: config.anonKey, "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password }),
+async function marketGet<T>(path: string): Promise<T> {
+  const response = await fetch(`/api/market-data${path}`, {
+    cache: "no-store",
   });
   if (!response.ok) throw new Error(await errorMessage(response));
-  return response.json() as Promise<MarketSession>;
+  return response.json() as Promise<T>;
 }
-async function marketGet<T>(path: string, token: string): Promise<T> {
-  const config = settings();
-  const response = await fetch(`${config.apiUrl}/api/v1/market-data${path}`, {
-    headers: { Authorization: `Bearer ${token}` }, cache: "no-store",
+async function marketPost<T>(path: string, body: BodyInit, contentType: string): Promise<T> {
+  const response = await fetch(`/api/market-data${path}`, {
+    method: "POST",
+    headers: { "Content-Type": contentType },
+    body,
+    cache: "no-store",
   });
   if (!response.ok) throw new Error(await errorMessage(response));
   return response.json() as Promise<T>;
 }
 export const marketApi = {
-  sources: (token: string) => marketGet<{ sources: MarketSource[] }>("/sources", token),
-  coverage: (token: string) => marketGet<{ coverage: MarketCoverage[]; analytics_rule: string }>("/coverage", token),
-  bars: (token: string, instrument: string, start: string, end: string) =>
+  sources: () => marketGet<{ sources: MarketSource[] }>("/sources"),
+  coverage: () => marketGet<{ coverage: MarketCoverage[]; analytics_rule: string }>("/coverage"),
+  bars: (instrument: string, start: string, end: string) =>
     marketGet<{ records: MarketBar[]; count: number; rights_filter: string }>(
-      `/equity-daily-bars?instrument_code=${encodeURIComponent(instrument)}&start_date=${encodeURIComponent(start)}&end_date=${encodeURIComponent(end)}&limit=500`, token,
+      `/equity-daily-bars?instrument_code=${encodeURIComponent(instrument)}&start_date=${encodeURIComponent(start)}&end_date=${encodeURIComponent(end)}&limit=500`,
+    ),
+  importCsv: (sourceCode: string, seriesType: MarketSeriesType, file: File) =>
+    marketPost<MarketImportResult>(
+      `/imports/csv?source_code=${encodeURIComponent(sourceCode)}&series_type=${encodeURIComponent(seriesType)}&filename=${encodeURIComponent(file.name)}`,
+      file,
+      "text/csv",
     ),
 };

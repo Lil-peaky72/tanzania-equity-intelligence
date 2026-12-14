@@ -7,7 +7,8 @@
 | Web lint/typecheck/Vitest | Passed |
 | API pytest suite | 666 passed |
 | Next.js production build | Passed |
-| Playwright responsive suite | 36/36 passed |
+| Playwright responsive/auth/market-import/company-research suite | 138/138 passed |
+| Market CSV import parser tests | 8 passed |
 | Identity RLS staging smoke | Passed |
 | Issuer workflow RLS staging smoke | Passed |
 | Market-data migration/rights smoke | Passed |
@@ -20,7 +21,7 @@
 |---|---|---|
 | 1 Dashboard → issuer search/profile/statements/ratios | Blocked for live staging | No hosted staging issuer records or public issuer search contract |
 | 2 Issuer upload → evidence → entry → validation → approval | Blocked | Database URL, service role, malware scanner and shared secret remain unavailable |
-| 3 DSE CSV → quarantine → rights-filtered dashboard | Infrastructure tested; browser E2E blocked | DSE rights remain unassessed; staging auth/hosted API not configured |
+| 3 DSE CSV → quarantine → rights-filtered dashboard | Parser and mocked browser workflow passed; live staging blocked | DSE rights remain unassessed; staging auth/hosted API not configured |
 | 4 Portfolio → assets → returns → risk → frontier | Calculation tests pass; browser E2E partial | Calculation suite passed; live saved-workspace persistence is not configured |
 | 5 Academic → dataset → analysis → snapshot → export | Unit/routes present; browser E2E blocked | Staging Supabase auth and owner-scoped snapshot endpoint unavailable |
 | 6 Mobile sign-in → dashboard → analysis → issuer review | Blocked | Approved staging accounts and issuer roles unavailable |
@@ -36,3 +37,26 @@
 
 No secret value was retrieved or changed, and no production operation was
 performed.
+
+## Current implementation increment
+
+- Account registration, login, password recovery/reset, profile update and
+  cookie-backed session/logout routes are implemented. Browser workflows use
+  mocked Auth API responses; no real Supabase account was used.
+- Company research profile and observation-screener routes display only
+  approved-observation API results through a cookie-authenticated server proxy
+  and are reachable from shared navigation.
+- Market and issuer-research data proxies reject requests without an active
+  shared session (HTTP 401 in the browser integration check).
+- Market intelligence now uses the shared HttpOnly-cookie session through a
+  server-side API proxy. It shows source/coverage records, uses the API's
+  actual field names, supports rights-filtered price queries and exposes the
+  existing CSV importer with batch hashes, accepted counts and quarantined
+  row details.
+- The CSV browser test uses a mocked API response; the eight importer tests
+  exercise parser/quarantine/duplicate behavior. No staging import was
+  executed and no DSE market data was loaded.
+- No migration or production configuration was changed. Hosted Supabase Auth,
+  live role authorization, backend connectivity and actual issuer/report
+  workflows remain unverified without approved staging credentials and
+  server-only dependencies.
