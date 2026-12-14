@@ -76,7 +76,7 @@ class PostgresWorkflowStore:
         sql = """select id,issuer_code,title,period_type,period_start,period_end,
                  consolidation_scope,reporting_currency,registered_by::text as registered_by,
                  registered_at from public.tei_issuer_reports
-                 order by registered_at desc,id desc limit 250"""
+                 order by registered_at desc,id desc"""
         active = self._connection.get()
         if active is not None:
             rows = active.execute(sql).fetchall()
