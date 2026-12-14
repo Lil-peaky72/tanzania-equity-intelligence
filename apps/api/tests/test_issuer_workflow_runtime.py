@@ -38,19 +38,40 @@ def test_readiness_returns_200_only_when_all_issuer_dependencies_are_ready(monke
     }
 
 
-def test_readiness_fails_closed_when_postgres_is_unavailable(monkeypatch):
+def test_readiness_logs_postgres_diagnostics_without_exposing_them(monkeypatch, caplog):
     configure_ready(monkeypatch)
+
+    class PostgresAuthenticationError(Exception):
+        sqlstate = "28P01"
+
+        class diag:
+            message_primary = "password authentication failed for user tei_api"
 
     class OfflineStore:
         def check_connection(self):
-            raise OSError("private connection detail must not be returned")
+            raise PostgresAuthenticationError()
 
     monkeypatch.setattr(api_main, "workflow_store", OfflineStore())
     response = TestClient(api_main.app).get("/ready")
     assert response.status_code == 503
     assert response.json()["status"] == "not_ready"
     assert response.json()["checks"]["postgres"] is False
-    assert "private connection detail" not in response.text
+    assert "28P01" in caplog.text
+    assert "password authentication failed for user tei_api" in caplog.text
+    assert "password authentication failed" not in response.text
+
+
+def test_readiness_logs_when_database_url_is_not_configured(monkeypatch, caplog):
+    configure_ready(monkeypatch)
+    monkeypatch.setattr(api_main, "workflow_store", None)
+    api_main.app.state.issuer_report_service = None
+
+    response = TestClient(api_main.app).get("/ready")
+
+    assert response.status_code == 503
+    assert response.json()["checks"]["workflow_service_configured"] is False
+    assert response.json()["checks"]["postgres"] is False
+    assert "TEI_DATABASE_URL is not configured" in caplog.text
 
 
 def test_readiness_fails_closed_when_scanner_or_bucket_is_not_ready(monkeypatch):
