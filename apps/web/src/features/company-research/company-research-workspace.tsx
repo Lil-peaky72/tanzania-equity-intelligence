@@ -15,6 +15,9 @@ async function companyResearchGet<T>(path: string): Promise<T> {
     try {
       const body = await response.json() as { detail?: unknown };
       if (typeof body.detail === "string") detail = body.detail;
+      else if (body.detail && typeof body.detail === "object" && "message" in body.detail && typeof body.detail.message === "string") {
+        detail = body.detail.message;
+      }
     } catch { /* Keep the explicit HTTP failure. */ }
     throw new Error(detail);
   }
@@ -81,13 +84,37 @@ export function CompanyResearchWorkspace({ mode = "profile" }: { mode?: "profile
           setObservations(rows);
           setNotice(`${rows.length} approved observations loaded with source lineage.`);
         } else if (mode === "screener") {
-          const rows = await Promise.all(registeredReports.map(async report => {
-            const approved = await companyResearchGet<ApprovedObservationRecord[]>(`/${encodeURIComponent(report.id)}/approved-observations`);
-            return approved.map(observation => ({ report, observation }));
+          const observationsByReport: ApprovedObservationRecord[][] = Array.from(
+            { length: registeredReports.length },
+            () => [],
+          );
+          const failedReports: string[] = [];
+          let nextReportIndex = 0;
+          const workerCount = Math.min(5, registeredReports.length);
+          await Promise.all(Array.from({ length: workerCount }, async () => {
+            while (nextReportIndex < registeredReports.length) {
+              const reportIndex = nextReportIndex++;
+              const report = registeredReports[reportIndex];
+              try {
+                observationsByReport[reportIndex] = await companyResearchGet<ApprovedObservationRecord[]>(
+                  `/${encodeURIComponent(report.id)}/approved-observations`,
+                );
+              } catch (cause) {
+                const reason = cause instanceof Error ? cause.message : "request failed";
+                failedReports.push(`${report.issuer_code}: ${reason}`);
+              }
+            }
           }));
           if (!active) return;
-          setScreenRows(rows.flat());
-          setNotice("Screen data contains only approved observations.");
+          setScreenRows(registeredReports.flatMap((report, index) =>
+            observationsByReport[index].map(observation => ({ report, observation })),
+          ));
+          if (failedReports.length) {
+            setError(`Could not load approved data for ${failedReports.length} report${failedReports.length === 1 ? "" : "s"}: ${failedReports.join("; ")}`);
+            setNotice("Showing approved observations from the reports that loaded successfully.");
+          } else {
+            setNotice("Screen data contains only approved observations.");
+          }
         } else {
           setNotice(`${registeredReports.length} issuer reports are available to this account.`);
         }
