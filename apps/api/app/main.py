@@ -1,6 +1,7 @@
 from datetime import UTC, datetime
 import logging
 import os
+import re
 import secrets
 from typing import Literal
 
@@ -19,6 +20,20 @@ from app.application.issuer_reports.services import IssuerReportService
 from app.application.issuer_reports.supabase_storage import SupabasePrivateEvidenceStore
 
 logger = logging.getLogger(__name__)
+
+
+def _safe_postgres_error_message(message: str) -> str:
+    message = re.sub(
+        r"(?i)(postgres(?:ql)?://)[^/@\s]+@",
+        r"\1[REDACTED]@",
+        message,
+    )
+    message = re.sub(
+        r"(?i)(password\s*=\s*)(?:'[^']*'|\"[^\"]*\"|[^\s&]+)",
+        r"\1[REDACTED]",
+        message,
+    )
+    return " ".join(message.splitlines())
 
 
 class HealthResponse(BaseModel):
@@ -137,11 +152,12 @@ def readiness():
             checks["postgres"] = True
         except Exception as error:
             diagnostic = getattr(getattr(error, "diag", None), "message_primary", None)
+            message = diagnostic or str(error) or "unavailable"
             logger.error(
                 "PostgreSQL readiness check failed (error_type=%s, sqlstate=%s, message=%s)",
                 type(error).__name__,
                 getattr(error, "sqlstate", None) or "unavailable",
-                diagnostic or "unavailable",
+                _safe_postgres_error_message(message),
             )
     if evidence_store is not None:
         try:
