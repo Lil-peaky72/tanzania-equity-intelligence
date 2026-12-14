@@ -175,14 +175,57 @@ export function MarketIntelligenceWorkspace() {
                 <label>To<input type="date" value={end} onChange={event => setEnd(event.target.value)} required /></label>
                 <button disabled={busy || !instrument.trim() || end < start}>{busy ? "Loading…" : "Load observations"}</button>
               </form>
-              {bars.length ? <div className="market-table-wrap"><table><thead><tr><th>Date</th><th>Open</th><th>High</th><th>Low</th><th>Close</th><th>Volume</th><th>Turnover</th></tr></thead><tbody>
-                {bars.map((bar, index) => <tr key={`${bar.trade_date}-${index}`}><td>{bar.trade_date}</td><td>{display(bar.open_price)}</td><td>{display(bar.high_price)}</td><td>{display(bar.low_price)}</td><td><strong>{display(bar.close_price)}</strong></td><td>{display(bar.volume)}</td><td>{display(bar.turnover)}</td></tr>)}
-              </tbody></table></div> : <p className="market-empty">Select an instrument and date range to query the permitted analytics series.</p>}
+              {bars.length ? <>
+                <DailyPriceChart instrument={instrument.trim().toUpperCase()} bars={bars} />
+                <div className="market-table-wrap"><table><thead><tr><th>Date</th><th>Open</th><th>High</th><th>Low</th><th>Close</th><th>Volume</th><th>Turnover</th><th>Currency</th><th>Source record</th></tr></thead><tbody>
+                  {bars.map((bar, index) => <tr key={`${bar.trade_date}-${index}`}><td>{bar.trade_date}</td><td>{display(bar.open_price)}</td><td>{display(bar.high_price)}</td><td>{display(bar.low_price)}</td><td><strong>{display(bar.close_price)}</strong></td><td>{display(bar.volume)}</td><td>{display(bar.turnover)}</td><td>{display(bar.currency_code)}</td><td><strong>{display(bar.source_code)}</strong><small>{display(bar.source_record_reference)}</small></td></tr>)}
+                </tbody></table></div>
+              </> : <p className="market-empty">Select an instrument and date range to query the permitted analytics series.</p>}
             </section>
             <div className="market-session-footer"><span>Signed in as {user.email ?? user.id}</span><button className="market-quiet" onClick={() => void signOut()}>Sign out</button></div>
           </>
         )}
       </div>
     </main>
+  );
+}
+
+function DailyPriceChart({ instrument, bars }: { instrument: string; bars: MarketBar[] }) {
+  const values = bars.flatMap(bar => {
+    const close = Number(bar.close_price);
+    return Number.isFinite(close) ? [{ date: bar.trade_date, close }] : [];
+  });
+  if (!values.length) return null;
+  const width = 720;
+  const height = 220;
+  const padding = { top: 16, right: 14, bottom: 30, left: 62 };
+  const min = Math.min(...values.map(item => item.close));
+  const max = Math.max(...values.map(item => item.close));
+  const range = max - min || Math.max(Math.abs(max) * 0.02, 1);
+  const plotWidth = width - padding.left - padding.right;
+  const plotHeight = height - padding.top - padding.bottom;
+  const points = values.map((item, index) => ({
+    ...item,
+    x: padding.left + (values.length === 1 ? plotWidth / 2 : index * plotWidth / (values.length - 1)),
+    y: padding.top + (max - item.close) / range * plotHeight,
+  }));
+  const formatPrice = (value: number) => new Intl.NumberFormat("en-TZ", { maximumFractionDigits: 2 }).format(value);
+  return (
+    <figure className="market-chart">
+      <figcaption>{instrument} reported close history <span>Rights-filtered source observations only</span></figcaption>
+      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${instrument} close-price history from ${values[0].date} through ${values.at(-1)?.date}`}>
+        <line x1={padding.left} y1={padding.top} x2={width - padding.right} y2={padding.top} />
+        <line x1={padding.left} y1={padding.top + plotHeight / 2} x2={width - padding.right} y2={padding.top + plotHeight / 2} />
+        <line x1={padding.left} y1={padding.top + plotHeight} x2={width - padding.right} y2={padding.top + plotHeight} />
+        <text x={padding.left - 8} y={padding.top + 4} textAnchor="end">{formatPrice(max)}</text>
+        <text x={padding.left - 8} y={padding.top + plotHeight + 4} textAnchor="end">{formatPrice(min)}</text>
+        <polyline points={points.map(point => `${point.x},${point.y}`).join(" ")} />
+        {points.map(point => <circle key={`${point.date}-${point.x}`} cx={point.x} cy={point.y} r="3">
+          <title>{point.date}: {formatPrice(point.close)}</title>
+        </circle>)}
+        <text x={padding.left} y={height - 6}>{values[0].date}</text>
+        <text x={width - padding.right} y={height - 6} textAnchor="end">{values.at(-1)?.date}</text>
+      </svg>
+    </figure>
   );
 }

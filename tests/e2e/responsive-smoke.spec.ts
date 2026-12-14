@@ -132,6 +132,18 @@ for (const viewport of viewports) {
         contentType: "application/json",
         body: JSON.stringify({ coverage: [], analytics_rule: "permitted sources only" }),
       }));
+      await page.route("**/api/market-data/equity-daily-bars**", route => route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          count: 2,
+          rights_filter: "permitted analytics sources only",
+          records: [
+            { trade_date: "2026-01-01", close_price: "10.25", currency_code: "TZS", source_code: "DSE_OFFICIAL", source_record_reference: "bar/1" },
+            { trade_date: "2026-01-02", close_price: "11.50", currency_code: "TZS", source_code: "DSE_OFFICIAL", source_record_reference: "bar/2" },
+          ],
+        }),
+      }));
       await page.route("**/api/market-data/imports/csv**", route => route.fulfill({
         status: 201,
         contentType: "application/json",
@@ -152,6 +164,9 @@ for (const viewport of viewports) {
       await page.getByRole("button", { name: "Validate and import" }).click();
       await expect(page.locator(".market-notice")).toContainText("1 accepted, 1 quarantined");
       await expect(page.getByText("invalid date")).toBeVisible();
+      await page.getByRole("button", { name: "Load observations" }).click();
+      await expect(page.getByRole("img", { name: /TBL close-price history/ })).toBeVisible();
+      await expect(page.getByText("bar/1")).toBeVisible();
     });
 
     test("company research shows source-linked approved observations", async ({ page }) => {

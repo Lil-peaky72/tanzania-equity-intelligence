@@ -16,6 +16,10 @@ export interface MarketCoverage {
 }
 export interface MarketBar {
   trade_date: string;
+  currency_code?: string;
+  source_code?: string;
+  source_record_reference?: string;
+  captured_at?: string;
   open_price?: string | number | null;
   high_price?: string | number | null;
   low_price?: string | number | null;

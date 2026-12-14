@@ -135,7 +135,8 @@ dependencies and approved staging Auth users/issuer roles listed in this plan.
   the existing cookie session; browser JavaScript no longer handles market
   access tokens. The existing CSV endpoint is connected to the UI with source
   code, four series schemas, batch hash/counts, quarantine rows, and clear
-  rights warnings.
+  rights warnings. Rights-filtered close-price results render a responsive
+  chart, and result tables preserve currency and source-record references.
 - Routed the issuer-report workflow through the same HttpOnly session and
   same-origin API proxy. The workspace restores session/report state without
   keeping access tokens in browser component state.

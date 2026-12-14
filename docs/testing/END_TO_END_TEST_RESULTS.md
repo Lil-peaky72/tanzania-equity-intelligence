@@ -55,7 +55,8 @@ performed.
   server-side API proxy. It shows source/coverage records, uses the API's
   actual field names, supports rights-filtered price queries and exposes the
   existing CSV importer with batch hashes, accepted counts and quarantined
-  row details.
+  row details. Permitted price queries render a responsive source-data chart
+  and preserve currency and source-record references in the table.
 - The CSV browser test uses a mocked API response; the eight importer tests
   exercise parser/quarantine/duplicate behavior. No staging import was
   executed and no DSE market data was loaded.
