@@ -1,8 +1,13 @@
 """Privileged CSV intake for source-registered market observations."""
 from datetime import UTC, date, datetime
+import os
+import secrets
+from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
 from app.application.issuer_reports.context import ActorContext, Role
+from app.application.market_data.dse_provider import DSEMarketDataProvider
+from app.application.market_data.ingestion import MarketDataIngestionService
 from app.application.market_data.csv_import import (
     DuplicateMarketDataImport, MarketSeriesType, import_dse_csv,
 )
@@ -133,3 +138,170 @@ def get_index_daily_levels(
         "count": len(records),
         "rights_filter": "permitted analytics sources only",
     }
+
+
+@router.get("/overview")
+def get_market_overview(
+    actor: ActorContext = Depends(authenticated_issuer_actor),
+    store: PostgresMarketDataImportStore = Depends(get_market_store),
+):
+    _require_market_reader(actor)
+    return store.list_market_overview()
+
+
+@router.get("/quotes")
+def get_market_quotes(
+    instrument_codes: str = Query(default="", max_length=500),
+    actor: ActorContext = Depends(authenticated_issuer_actor),
+    store: PostgresMarketDataImportStore = Depends(get_market_store),
+):
+    _require_market_reader(actor)
+    codes = tuple(
+        code.strip().upper()
+        for code in instrument_codes.split(",")
+        if code.strip()
+    )[:100]
+    return {
+        "quotes": store.list_quotes(codes),
+        "count": len(store.list_quotes(codes)),
+        "data_kind_rule": "Only captured latest_available, delayed or real_time provider observations are returned.",
+    }
+
+
+@router.get("/breadth")
+def get_market_breadth(
+    actor: ActorContext = Depends(authenticated_issuer_actor),
+    store: PostgresMarketDataImportStore = Depends(get_market_store),
+):
+    _require_market_reader(actor)
+    overview = store.list_market_overview()
+    return {"breadth": overview["breadth"]}
+
+
+@router.get("/corporate-actions")
+def get_corporate_actions(
+    instrument_code: str = Query(default="", max_length=32),
+    limit: int = Query(default=200, ge=1, le=1000),
+    actor: ActorContext = Depends(authenticated_issuer_actor),
+    store: PostgresMarketDataImportStore = Depends(get_market_store),
+):
+    _require_market_reader(actor)
+    code = instrument_code.strip().upper() or None
+    records = store.list_corporate_actions(code, limit)
+    return {"actions": records, "count": len(records)}
+
+
+@router.get("/ingestion/status")
+def get_ingestion_status(
+    actor: ActorContext = Depends(authenticated_issuer_actor),
+    store: PostgresMarketDataImportStore = Depends(get_market_store),
+):
+    _require_market_reader(actor)
+    return {"runs": store.list_ingestion_runs()}
+
+
+def _run_live_ingestion(
+    store: PostgresMarketDataImportStore,
+    instrument_code: str,
+    start_date: date,
+    end_date: date,
+    mode: str,
+) -> dict:
+    source = store.source_by_code(os.getenv("TEI_DSE_SOURCE_CODE", "DSE_OFFICIAL"))
+    if source is None:
+        raise RuntimeError("The DSE_OFFICIAL market-data source is not registered.")
+    provider = DSEMarketDataProvider(source=source)
+    if not provider.is_configured():
+        raise RuntimeError(
+            "Live DSE ingestion is not configured: TEI_DSE_API_BASE_URL and "
+            "TEI_DSE_API_KEY are required."
+        )
+    service = MarketDataIngestionService(store, provider, source)
+    return service.run(
+        instrument_code=instrument_code,
+        start_date=start_date,
+        end_date=end_date,
+        mode=mode,
+    )
+
+
+@router.post("/ingestion/run", status_code=status.HTTP_202_ACCEPTED)
+def run_market_ingestion(
+    instrument_code: str = Query(min_length=1, max_length=32),
+    start_date: date = Query(),
+    end_date: date = Query(),
+    mode: Literal["manual", "backfill"] = Query(default="manual"),
+    actor: ActorContext = Depends(authenticated_issuer_actor),
+    store: PostgresMarketDataImportStore = Depends(get_market_store),
+):
+    if Role.DATA_ADMIN not in actor.roles:
+        raise HTTPException(status_code=403, detail="A global data_admin role is required.")
+    if end_date < start_date:
+        raise HTTPException(status_code=422, detail="end_date must not precede start_date.")
+    try:
+        return _run_live_ingestion(
+            store,
+            instrument_code.strip().upper(),
+            start_date,
+            end_date,
+            mode,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from None
+
+
+@router.post("/ingestion/scheduled", status_code=status.HTTP_202_ACCEPTED)
+def run_scheduled_market_ingestion(
+    request: Request,
+    instrument_code: str = Query(default="", max_length=32),
+    instrument_codes: str = Query(default="", max_length=500),
+    end_date: date | None = Query(default=None),
+    start_date: date | None = Query(default=None),
+    store: PostgresMarketDataImportStore = Depends(get_market_store),
+):
+    scheduler_secret = (
+        os.getenv("TEI_MARKET_DATA_SCHEDULER_SECRET", "")
+        or os.getenv("CRON_SECRET", "")
+    )
+    supplied = request.headers.get("authorization", "")
+    if supplied.startswith("Bearer "):
+        supplied = supplied[7:]
+    if not scheduler_secret or not secrets.compare_digest(supplied, scheduler_secret):
+        raise HTTPException(status_code=401, detail="A valid scheduler credential is required.")
+        resolved_end = end_date or date.today()
+        resolved_start = start_date or resolved_end.fromordinal(resolved_end.toordinal() - 1)
+        codes = [
+            code.strip().upper()
+            for code in instrument_codes.split(",")
+            if code.strip()
+        ]
+        if instrument_code.strip():
+            codes.insert(0, instrument_code.strip().upper())
+        if not codes:
+            configured = os.getenv("TEI_DSE_INSTRUMENT_CODES", "")
+            codes = [code.strip().upper() for code in configured.split(",") if code.strip()]
+        if not codes:
+            raise HTTPException(
+                status_code=422,
+                detail="Configure TEI_DSE_INSTRUMENT_CODES or pass instrument_code.",
+            )
+        if len(codes) > 100:
+            raise HTTPException(status_code=422, detail="Scheduled ingestion supports at most 100 instruments.")
+    try:
+            results = [
+                _run_live_ingestion(
+                    store,
+                    code,
+                    resolved_start,
+                    resolved_end,
+                    "scheduled",
+                )
+                for code in codes
+            ]
+            return {"runs": results, "count": len(results)}
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from None

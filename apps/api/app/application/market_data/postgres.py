@@ -3,7 +3,9 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from contextvars import ContextVar
-from datetime import date
+from datetime import date, datetime, UTC
+import hashlib
+import json
 import os
 from uuid import UUID
 
@@ -103,6 +105,20 @@ class PostgresMarketDataImportStore:
             (source_id,instrument_code,trade_date), returning=True,
         )
         return row is not None
+
+    def get_daily_bar(
+        self, source_id: UUID, instrument_code: str, trade_date: date
+    ) -> dict | None:
+        row = self._execute(
+            """select instrument_code,trade_date,open_price,high_price,low_price,
+                      close_price,volume,turnover,deal_count,currency_code,
+                      source_record_reference,captured_at,adjustment_basis,
+                      adjustment_method
+               from public.tei_equity_daily_bars
+               where source_id=%s and instrument_code=%s and trade_date=%s""",
+            (source_id, instrument_code, trade_date), returning=True,
+        )
+        return dict(row) if row is not None else None
 
     def contains_index_level(self, source_id: UUID, index_code: str, trade_date: date) -> bool:
         row = self._execute(
@@ -238,4 +254,227 @@ class PostgresMarketDataImportStore:
                order by d.trade_date asc limit %s""",
             (index_code,start_date,end_date,limit),
         )
+        return [dict(row) for row in rows]
+
+    def begin_ingestion_run(
+        self,
+        *,
+        run_id: UUID,
+        source_id: UUID,
+        mode: str,
+        started_at: datetime,
+        requested_from: date | None = None,
+        requested_to: date | None = None,
+        instrument_code: str | None = None,
+        request_reference: str | None = None,
+    ) -> None:
+        self._execute(
+            """insert into public.tei_market_data_ingestion_runs
+               (id,source_id,mode,status,started_at,requested_from,requested_to,
+                instrument_code,request_reference)
+               values (%s,%s,%s,'running',%s,%s,%s,%s,%s)""",
+            (run_id, source_id, mode, started_at, requested_from, requested_to,
+             instrument_code, request_reference),
+        )
+
+    def complete_ingestion_run(
+        self,
+        *,
+        run_id: UUID,
+        status: str,
+        completed_at: datetime,
+        accepted_count: int = 0,
+        duplicate_count: int = 0,
+        conflict_count: int = 0,
+        quarantined_count: int = 0,
+        retry_count: int = 0,
+        failure_reason: str | None = None,
+    ) -> None:
+        self._execute(
+            """update public.tei_market_data_ingestion_runs
+               set status=%s,completed_at=%s,accepted_count=%s,duplicate_count=%s,
+                   conflict_count=%s,quarantined_count=%s,retry_count=%s,
+                   failure_reason=%s
+               where id=%s""",
+            (status, completed_at, accepted_count, duplicate_count, conflict_count,
+             quarantined_count, retry_count, failure_reason, run_id),
+        )
+
+    def record_raw_response(
+        self,
+        *,
+        run_id: UUID,
+        payload,
+        captured_at: datetime,
+        content_type: str = "application/json",
+    ) -> None:
+        canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str)
+        digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+        self._execute(
+            """insert into public.tei_market_data_raw_responses
+               (id,run_id,content_type,payload,content_sha256,captured_at)
+               values (gen_random_uuid(),%s,%s,%s,%s,%s)
+               on conflict (run_id,content_sha256) do nothing""",
+            (run_id, content_type, Jsonb(payload), digest, captured_at),
+        )
+
+    def record_conflict(
+        self,
+        *,
+        run_id: UUID,
+        source_id: UUID,
+        series_type: str,
+        instrument_code: str | None,
+        trade_date: date,
+        existing_values,
+        incoming_values,
+        detected_at: datetime,
+    ) -> None:
+        existing_json = json.dumps(existing_values, sort_keys=True, separators=(",", ":"), default=str)
+        incoming_json = json.dumps(incoming_values, sort_keys=True, separators=(",", ":"), default=str)
+        self._execute(
+            """insert into public.tei_market_data_conflicts
+               (id,run_id,source_id,series_type,instrument_code,trade_date,
+                existing_sha256,incoming_sha256,existing_values,incoming_values,detected_at)
+               values (gen_random_uuid(),%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+               on conflict (run_id,source_id,series_type,instrument_code,trade_date) do nothing""",
+            (run_id, source_id, series_type, instrument_code, trade_date,
+             hashlib.sha256(existing_json.encode()).hexdigest(),
+             hashlib.sha256(incoming_json.encode()).hexdigest(),
+             Jsonb(existing_values), Jsonb(incoming_values), detected_at),
+        )
+
+    def list_ingestion_runs(self, limit: int = 25):
+        rows = self._fetchall(
+            """select r.id,r.source_id,s.source_code,r.mode,r.status,r.started_at,
+                      r.completed_at,r.requested_from,r.requested_to,r.instrument_code,
+                      r.retry_count,r.accepted_count,r.duplicate_count,r.conflict_count,
+                      r.quarantined_count,r.request_reference,r.failure_reason
+               from public.tei_market_data_ingestion_runs r
+               join public.tei_market_data_sources s on s.id=r.source_id
+               order by r.started_at desc limit %s""",
+            (limit,),
+        )
+        return [dict(row) for row in rows]
+
+    def list_quotes(self, instrument_codes: tuple[str, ...] = ()) -> list[dict]:
+        if instrument_codes:
+            rows = self._fetchall(
+                """select q.instrument_code,q.quoted_at,q.trade_date,q.open_price,
+                          q.high_price,q.low_price,q.close_price,q.previous_close,
+                          q.last_price,q.percentage_change,q.volume,q.turnover,
+                          q.deal_count,q.currency_code,q.source_record_reference,
+                          q.captured_at,q.data_kind,s.source_code
+                   from public.tei_market_data_quotes q
+                   join public.tei_market_data_sources s on s.id=q.source_id
+                   join public.tei_market_data_sources rights
+                     on rights.id=q.source_id
+                   where q.instrument_code=any(%s)
+                     and rights.rights_status='permitted'
+                     and 'analytics'=any(rights.permitted_uses)
+                   order by q.instrument_code""",
+                (list(instrument_codes),),
+            )
+        else:
+            rows = self._fetchall(
+                """select q.instrument_code,q.quoted_at,q.trade_date,q.open_price,
+                          q.high_price,q.low_price,q.close_price,q.previous_close,
+                          q.last_price,q.percentage_change,q.volume,q.turnover,
+                          q.deal_count,q.currency_code,q.source_record_reference,
+                          q.captured_at,q.data_kind,s.source_code
+                   from public.tei_market_data_quotes q
+                   join public.tei_market_data_sources s on s.id=q.source_id
+                   where s.rights_status='permitted'
+                     and 'analytics'=any(s.permitted_uses)
+                   order by q.instrument_code""",
+            )
+        return [dict(row) for row in rows]
+
+    def upsert_quote(self, source_id: UUID, quote: dict) -> None:
+        self._execute(
+            """insert into public.tei_market_data_quotes
+               (id,source_id,instrument_code,quoted_at,trade_date,open_price,
+                high_price,low_price,close_price,previous_close,last_price,
+                percentage_change,volume,turnover,deal_count,currency_code,
+                source_record_reference,captured_at,data_kind)
+               values (gen_random_uuid(),%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+               on conflict (source_id,instrument_code) do update set
+                quoted_at=excluded.quoted_at,trade_date=excluded.trade_date,
+                open_price=excluded.open_price,high_price=excluded.high_price,
+                low_price=excluded.low_price,close_price=excluded.close_price,
+                previous_close=excluded.previous_close,last_price=excluded.last_price,
+                percentage_change=excluded.percentage_change,volume=excluded.volume,
+                turnover=excluded.turnover,deal_count=excluded.deal_count,
+                currency_code=excluded.currency_code,
+                source_record_reference=excluded.source_record_reference,
+                captured_at=excluded.captured_at,data_kind=excluded.data_kind""",
+            (source_id, quote["instrument_code"], quote["quoted_at"], quote.get("trade_date"),
+             quote.get("open_price"), quote.get("high_price"), quote.get("low_price"),
+             quote.get("close_price"), quote.get("previous_close"), quote.get("last_price"),
+             quote.get("percentage_change"), quote.get("volume"), quote.get("turnover"),
+             quote.get("deal_count"), quote["currency_code"],
+             quote["source_record_reference"], quote["captured_at"], quote["data_kind"]),
+        )
+
+    def list_market_overview(self) -> dict:
+        summary_rows = self._fetchall(
+            """select m.trade_date,m.total_market_cap,m.domestic_market_cap,
+                      m.equity_turnover,m.equity_volume,m.equity_deal_count,
+                      m.currency_code,m.source_record_reference,m.captured_at,
+                      s.source_code
+               from public.tei_market_daily_summaries m
+               join public.tei_market_data_sources s on s.id=m.source_id
+               where s.rights_status='permitted' and 'analytics'=any(s.permitted_uses)
+               order by m.trade_date desc limit 1"""
+        )
+        index_rows = self._fetchall(
+            """select d.index_code,d.trade_date,d.close_level,d.currency_code,
+                      d.source_record_reference,d.captured_at,s.source_code
+               from public.tei_index_daily_levels d
+               join public.tei_market_data_sources s on s.id=d.source_id
+               where s.rights_status='permitted' and 'analytics'=any(s.permitted_uses)
+               order by d.trade_date desc,d.index_code"""
+        )
+        breadth_rows = self._fetchall(
+            """select instrument_code,close_price,trade_date,captured_at
+               from public.tei_analytics_equity_daily_bars
+               where trade_date=(select max(trade_date) from public.tei_analytics_equity_daily_bars)
+               order by instrument_code"""
+        )
+        return {
+            "summary": dict(summary_rows[0]) if summary_rows else None,
+            "indices": [dict(row) for row in index_rows],
+            "breadth": [dict(row) for row in breadth_rows],
+        }
+
+    def list_corporate_actions(
+        self, instrument_code: str | None = None, limit: int = 200
+    ) -> list[dict]:
+        if instrument_code:
+            rows = self._fetchall(
+                """select a.instrument_code,a.action_type,a.ex_date,a.effective_date,
+                          a.ratio,a.cash_amount,a.currency_code,
+                          a.source_record_reference,a.captured_at,a.adjustment_lineage,
+                          s.source_code
+                   from public.tei_market_data_corporate_actions a
+                   join public.tei_market_data_sources s on s.id=a.source_id
+                   where a.instrument_code=%s
+                     and s.rights_status='permitted'
+                     and 'analytics'=any(s.permitted_uses)
+                   order by a.ex_date desc limit %s""",
+                (instrument_code, limit),
+            )
+        else:
+            rows = self._fetchall(
+                """select a.instrument_code,a.action_type,a.ex_date,a.effective_date,
+                          a.ratio,a.cash_amount,a.currency_code,
+                          a.source_record_reference,a.captured_at,a.adjustment_lineage,
+                          s.source_code
+                   from public.tei_market_data_corporate_actions a
+                   join public.tei_market_data_sources s on s.id=a.source_id
+                   where s.rights_status='permitted'
+                     and 'analytics'=any(s.permitted_uses)
+                   order by a.ex_date desc limit %s""",
+                (limit,),
+            )
         return [dict(row) for row in rows]

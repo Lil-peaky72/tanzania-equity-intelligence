@@ -83,6 +83,31 @@ def test_readiness_logs_operational_error_text_with_credentials_redacted(monkeyp
     assert "connection timed out" not in response.text
 
 
+def test_readiness_logs_underlying_postgres_connection_error_safely(monkeypatch, caplog):
+    configure_ready(monkeypatch)
+
+    class OfflineStore:
+        def check_connection(self):
+            try:
+                raise OSError(
+                    "connection timed out for postgresql://tei:secret@db.example "
+                    "password=secret"
+                )
+            except OSError as cause:
+                raise RuntimeError("PostgreSQL connection failed") from cause
+
+    monkeypatch.setattr(api_main, "workflow_store", OfflineStore())
+
+    response = TestClient(api_main.app).get("/ready")
+
+    assert response.status_code == 503
+    assert "connection timed out" in caplog.text
+    assert "[REDACTED]@db.example" in caplog.text
+    assert "password=[REDACTED]" in caplog.text
+    assert "secret" not in caplog.text
+    assert "connection timed out" not in response.text
+
+
 def test_readiness_logs_when_database_url_is_not_configured(monkeypatch, caplog):
     configure_ready(monkeypatch)
     monkeypatch.setattr(api_main, "workflow_store", None)

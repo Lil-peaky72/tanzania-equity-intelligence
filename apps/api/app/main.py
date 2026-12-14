@@ -36,6 +36,34 @@ def _safe_postgres_error_message(message: str) -> str:
     return " ".join(message.splitlines())
 
 
+def _postgres_error_details(error: Exception) -> tuple[str, str]:
+    chain = []
+    seen = set()
+    current: BaseException | None = error
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        chain.append(current)
+        current = current.__cause__ or (
+            current.__context__ if not current.__suppress_context__ else None
+        )
+
+    sqlstate = next(
+        (getattr(item, "sqlstate", None) for item in chain if getattr(item, "sqlstate", None)),
+        None,
+    )
+    message = next(
+        (
+            getattr(getattr(item, "diag", None), "message_primary", None)
+            for item in chain
+            if getattr(getattr(item, "diag", None), "message_primary", None)
+        ),
+        None,
+    )
+    if not message:
+        message = next((str(item) for item in reversed(chain) if str(item)), "unavailable")
+    return sqlstate or "unavailable", _safe_postgres_error_message(message)
+
+
 class HealthResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -151,13 +179,12 @@ def readiness():
             workflow_store.check_connection()
             checks["postgres"] = True
         except Exception as error:
-            diagnostic = getattr(getattr(error, "diag", None), "message_primary", None)
-            message = diagnostic or str(error) or "unavailable"
+            sqlstate, message = _postgres_error_details(error)
             logger.error(
                 "PostgreSQL readiness check failed (error_type=%s, sqlstate=%s, message=%s)",
                 type(error).__name__,
-                getattr(error, "sqlstate", None) or "unavailable",
-                _safe_postgres_error_message(message),
+                sqlstate,
+                message,
             )
     if evidence_store is not None:
         try:

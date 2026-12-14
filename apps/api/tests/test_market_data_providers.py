@@ -2,6 +2,7 @@ from datetime import date, datetime, timezone
 from decimal import Decimal
 
 import pytest
+import httpx
 from pydantic import ValidationError
 
 from app.domains.governance.evidence import SourceRightsStatus
@@ -112,6 +113,88 @@ def test_authorized_fetch_preserves_provider_and_request_provenance():
     assert batch.request_reference == "fixture-request-001"
     assert batch.records[0].close_price == Decimal("105")
     assert provider.calls == 1
+
+
+def test_dse_http_adapter_requires_explicit_credentials():
+    from app.application.market_data.dse_provider import (
+        DSEMarketDataProvider,
+        DSEProviderConfigurationError,
+    )
+
+    provider = DSEMarketDataProvider(
+        base_url="",
+        api_key="",
+        source=make_source(),
+    )
+    assert provider.is_configured() is False
+    with pytest.raises(DSEProviderConfigurationError, match="TEI_DSE"):
+        provider.fetch_daily_bars(make_query())
+
+
+def test_dse_http_adapter_normalizes_and_provenance_checks_a_response():
+    from app.application.market_data.dse_provider import DSEMarketDataProvider
+
+    source = make_source()
+
+    def handler(request):
+        assert request.url.params["instrument_code"] == "TEST"
+        assert request.headers["authorization"] == "Bearer test-token"
+        return httpx.Response(
+            200,
+            json={
+                "records": [{
+                    "tradeDate": "2026-12-04",
+                    "symbol": "TEST",
+                    "open": "100",
+                    "high": "110",
+                    "low": "90",
+                    "close": "105",
+                    "volume": "10",
+                    "turnover": "1050",
+                    "deals": 1,
+                    "currency": "TZS",
+                    "id": "dse/row/001",
+                }]
+            },
+        )
+
+    transport = httpx.MockTransport(handler)
+    provider = DSEMarketDataProvider(
+        base_url="https://licensed-dse.example",
+        api_key="test-token",
+        source=source,
+        retries=0,
+        transport=transport,
+    )
+    batch = provider.fetch_daily_bars(make_query())
+
+    assert batch.source_code == "DSE_OFFICIAL"
+    assert batch.records[0].instrument_code == "TEST"
+    assert batch.records[0].close_price == Decimal("105")
+    assert batch.records[0].source_record_reference == "dse/row/001"
+    assert provider.last_raw_payload["records"][0]["id"] == "dse/row/001"
+
+
+def test_dse_http_adapter_rejects_malformed_response():
+    from app.application.market_data.dse_provider import (
+        DSEMarketDataProvider,
+        DSEProviderResponseError,
+    )
+
+    source = make_source()
+
+    def handler(request):
+        return httpx.Response(200, json={"records": [{"symbol": "TEST"}]})
+
+    provider = DSEMarketDataProvider(
+        base_url="https://licensed-dse.example",
+        api_key="test-token",
+        source=source,
+        retries=0,
+        transport=httpx.MockTransport(handler),
+    )
+    with pytest.raises(DSEProviderResponseError, match="normalized validation"):
+        provider.fetch_daily_bars(make_query())
 
 
 def test_unapproved_source_is_blocked_before_provider_is_contacted():

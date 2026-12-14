@@ -2,7 +2,18 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { marketApi, type MarketCoverage, type MarketImportResult, type MarketSeriesType, type MarketUser, type MarketSource, type MarketBar } from "./market-intelligence-api";
+import {
+  marketApi,
+  type IngestionRun,
+  type MarketBar,
+  type MarketCoverage,
+  type MarketImportResult,
+  type MarketOverview,
+  type MarketQuote,
+  type MarketSeriesType,
+  type MarketSource,
+  type MarketUser,
+} from "./market-intelligence-api";
 
 const today = new Date().toISOString().slice(0, 10);
 const yearAgo = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
@@ -16,6 +27,9 @@ export function MarketIntelligenceWorkspace() {
   const [authLoading, setAuthLoading] = useState(true);
   const [sources, setSources] = useState<MarketSource[]>([]);
   const [coverage, setCoverage] = useState<MarketCoverage[]>([]);
+  const [overview, setOverview] = useState<MarketOverview | null>(null);
+  const [quotes, setQuotes] = useState<MarketQuote[]>([]);
+  const [ingestionRuns, setIngestionRuns] = useState<IngestionRun[]>([]);
   const [bars, setBars] = useState<MarketBar[]>([]);
   const [importResult, setImportResult] = useState<MarketImportResult | null>(null);
   const [sourceCode, setSourceCode] = useState("DSE_OFFICIAL");
@@ -30,11 +44,18 @@ export function MarketIntelligenceWorkspace() {
   const [busy, setBusy] = useState(false);
 
   const refresh = useCallback(async () => {
-    const [sourceResult, coverageResult] = await Promise.all([
-      marketApi.sources(), marketApi.coverage(),
+    const [sourceResult, coverageResult, overviewResult, quotesResult, ingestionResult] = await Promise.all([
+      marketApi.sources(),
+      marketApi.coverage(),
+      marketApi.overview(),
+      marketApi.quotes(),
+      marketApi.ingestionStatus(),
     ]);
     setSources(sourceResult.sources);
     setCoverage(coverageResult.coverage);
+    setOverview(overviewResult);
+    setQuotes(quotesResult.quotes);
+    setIngestionRuns(ingestionResult.runs);
   }, []);
 
   useEffect(() => {
@@ -93,6 +114,9 @@ export function MarketIntelligenceWorkspace() {
       setSources([]);
       setCoverage([]);
       setBars([]);
+      setOverview(null);
+      setQuotes([]);
+      setIngestionRuns([]);
       window.dispatchEvent(new CustomEvent("tei-auth-change", { detail: null }));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not sign out.");
@@ -129,8 +153,49 @@ export function MarketIntelligenceWorkspace() {
             <section className="market-metrics">
               <article><span>REGISTERED SOURCES</span><strong>{sources.length}</strong></article>
               <article><span>COVERAGE SERIES</span><strong>{coverage.length}</strong></article>
+              <article><span>LIVE / LATEST QUOTES</span><strong>{quotes.length}</strong></article>
               <article><span>OBSERVATIONS LOADED</span><strong>{bars.length}</strong></article>
-              <article><span>ACCESS</span><strong>Authenticated</strong></article>
+            </section>
+            <section className="market-card">
+              <div className="market-kicker">MARKET OVERVIEW</div>
+              <h2>Rights-cleared live and latest-available observations</h2>
+              {quotes.length ? (
+                <div className="market-table-wrap">
+                  <table>
+                    <thead><tr><th>Instrument</th><th>Kind</th><th>Close / last</th><th>Change</th><th>Volume</th><th>Turnover</th><th>Trade date</th><th>Source</th></tr></thead>
+                    <tbody>
+                      {quotes.map((quote, index) => (
+                        <tr key={`${quote.instrument_code}-${index}`}>
+                          <td><strong>{quote.instrument_code}</strong></td>
+                          <td>{quote.data_kind ?? "latest_available"}</td>
+                          <td>{display(quote.last_price ?? quote.close_price)}</td>
+                          <td>{display(quote.percentage_change)}</td>
+                          <td>{display(quote.volume)}</td>
+                          <td>{display(quote.turnover)}</td>
+                          <td>{display(quote.trade_date)}</td>
+                          <td><strong>{display(quote.source_code)}</strong><small>{display(quote.captured_at)}</small></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="market-empty">No rights-cleared live or latest-available quotes are currently available. Missing quotes are not shown as zero.</p>
+              )}
+              {overview?.indices.length ? (
+                <div className="market-table-wrap">
+                  <table><thead><tr><th>Index</th><th>Level</th><th>Date</th><th>Source</th></tr></thead><tbody>
+                    {overview.indices.map((index, row) => (
+                      <tr key={`${display(index.index_code)}-${row}`}>
+                        <td>{display(index.index_code)}</td>
+                        <td><strong>{display(index.close_level)}</strong></td>
+                        <td>{display(index.trade_date)}</td>
+                        <td>{display(index.source_code)}<small>{display(index.captured_at)}</small></td>
+                      </tr>
+                    ))}
+                  </tbody></table>
+                </div>
+              ) : null}
             </section>
             <section className="market-card">
               <div className="market-section-title"><div><div className="market-kicker">SOURCE REGISTER</div><h2>Data providers and permissions</h2></div>
@@ -144,6 +209,22 @@ export function MarketIntelligenceWorkspace() {
               {coverage.length ? <div className="market-table-wrap"><table><thead><tr><th>Series</th><th>Code</th><th>First date</th><th>Latest date</th><th>Records</th></tr></thead><tbody>
                 {coverage.map((item, index) => <tr key={`${display(item.source_code)}-${display(item.series_type)}-${index}`}><td>{display(item.series_type)}</td><td>{display(item.series_code)}</td><td>{display(item.first_trade_date)}</td><td>{display(item.last_trade_date)}</td><td>{display(item.observation_count)}</td></tr>)}
               </tbody></table></div> : <p className="market-empty">No imported coverage is available yet. This is a data-availability status, not a market value of zero.</p>}
+            </section>
+            <section className="market-card">
+              <div className="market-kicker">INGESTION STATUS</div><h2>Scheduled and manual runs</h2>
+              {ingestionRuns.length ? (
+                <div className="market-table-wrap">
+                  <table><thead><tr><th>Started</th><th>Mode</th><th>Status</th><th>Instrument</th><th>Accepted</th><th>Duplicates</th><th>Conflicts</th><th>Failure</th></tr></thead><tbody>
+                    {ingestionRuns.map(run => (
+                      <tr key={run.id}>
+                        <td>{display(run.started_at)}</td><td>{display(run.mode)}</td><td><strong>{display(run.status)}</strong></td>
+                        <td>{display(run.instrument_code)}</td><td>{display(run.accepted_count)}</td><td>{display(run.duplicate_count)}</td>
+                        <td>{display(run.conflict_count)}</td><td>{display(run.failure_reason)}</td>
+                      </tr>
+                    ))}
+                  </tbody></table>
+                </div>
+              ) : <p className="market-empty">No live ingestion runs have been recorded.</p>}
             </section>
             <section className="market-card">
               <div className="market-kicker">CONTROLLED DATA INTAKE</div><h2>Import a source-registered CSV</h2>

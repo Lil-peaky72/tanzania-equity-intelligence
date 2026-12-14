@@ -7,6 +7,7 @@ END $$;
 \ir ../supabase/migrations/20261208000500_tei_dse_market_data_ingestion.sql
 \ir ../supabase/migrations/20261208000600_tei_dse_market_capitalisation.sql
 \ir ../supabase/migrations/20261208000700_tei_market_data_series_expansion.sql
+\ir ../supabase/migrations/20261214000100_tei_market_data_live_ingestion.sql
 
 DO $$
 DECLARE
@@ -20,6 +21,12 @@ BEGIN
   IF has_table_privilege('anon','public.tei_equity_daily_bars','SELECT')
      OR has_table_privilege('authenticated','public.tei_equity_daily_bars','SELECT') THEN
     RAISE EXCEPTION 'browser roles unexpectedly have direct market-data table access';
+  END IF;
+  IF has_table_privilege('anon','public.tei_market_data_quotes','SELECT')
+     OR has_table_privilege('authenticated','public.tei_market_data_quotes','SELECT')
+     OR has_table_privilege('anon','public.tei_market_data_ingestion_runs','SELECT')
+     OR has_table_privilege('authenticated','public.tei_market_data_ingestion_runs','SELECT') THEN
+    RAISE EXCEPTION 'browser roles unexpectedly have direct live-ingestion table access';
   END IF;
 
   INSERT INTO public.tei_market_data_import_batches

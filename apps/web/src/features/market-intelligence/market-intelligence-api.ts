@@ -52,6 +52,45 @@ export interface MarketImportResult {
   }>;
   duplicates: number;
 }
+export interface MarketQuote {
+  instrument_code: string;
+  quoted_at?: string;
+  trade_date?: string;
+  open_price?: string | number | null;
+  high_price?: string | number | null;
+  low_price?: string | number | null;
+  close_price?: string | number | null;
+  previous_close?: string | number | null;
+  last_price?: string | number | null;
+  percentage_change?: string | number | null;
+  volume?: string | number | null;
+  turnover?: string | number | null;
+  deal_count?: number | null;
+  currency_code?: string;
+  source_code?: string;
+  source_record_reference?: string;
+  captured_at?: string;
+  data_kind?: "delayed" | "latest_available" | "real_time";
+}
+export interface MarketOverview {
+  summary: Record<string, unknown> | null;
+  indices: Array<Record<string, unknown>>;
+  breadth: Array<Record<string, unknown>>;
+}
+export interface IngestionRun {
+  id: string;
+  source_code: string;
+  mode: string;
+  status: string;
+  started_at: string;
+  completed_at?: string | null;
+  instrument_code?: string | null;
+  accepted_count: number;
+  duplicate_count: number;
+  conflict_count: number;
+  failure_reason?: string | null;
+  [key: string]: unknown;
+}
 async function errorMessage(response: Response) {
   try {
     const body = await response.json();
@@ -78,6 +117,14 @@ async function marketPost<T>(path: string, body: BodyInit, contentType: string):
 export const marketApi = {
   sources: () => marketGet<{ sources: MarketSource[] }>("/sources"),
   coverage: () => marketGet<{ coverage: MarketCoverage[]; analytics_rule: string }>("/coverage"),
+  overview: () => marketGet<MarketOverview>("/overview"),
+  quotes: () => marketGet<{ quotes: MarketQuote[]; count: number; data_kind_rule: string }>("/quotes"),
+  indexLevels: (index: string, start: string, end: string) =>
+    marketGet<{ records: MarketBar[]; count: number }>(
+      `/index-daily-levels?index_code=${encodeURIComponent(index)}&start_date=${encodeURIComponent(start)}&end_date=${encodeURIComponent(end)}&limit=500`,
+    ),
+  ingestionStatus: () =>
+    marketGet<{ runs: IngestionRun[] }>("/ingestion/status"),
   bars: (instrument: string, start: string, end: string) =>
     marketGet<{ records: MarketBar[]; count: number; rights_filter: string }>(
       `/equity-daily-bars?instrument_code=${encodeURIComponent(instrument)}&start_date=${encodeURIComponent(start)}&end_date=${encodeURIComponent(end)}&limit=500`,
