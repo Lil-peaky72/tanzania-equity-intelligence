@@ -12,7 +12,7 @@ from app.domains.governance.evidence import EvidenceArtifact, ExtractionRun
 from app.domains.governance.issuer_report import IssuerReport
 from app.domains.governance.models import ObservationCandidate
 
-from .models import AuditEvent
+from .models import AuditEvent, ValuationRunSnapshot
 
 
 class InMemoryWorkflowStore:
@@ -25,6 +25,7 @@ class InMemoryWorkflowStore:
         self._validations: dict[UUID, object] = {}
         self._revisions: dict[UUID, object] = {}
         self._audit: list[AuditEvent] = []
+        self._valuation_runs: dict[UUID, ValuationRunSnapshot] = {}
 
     # -- transaction -----------------------------------------------------
     @contextmanager
@@ -38,6 +39,7 @@ class InMemoryWorkflowStore:
             dict(self._validations),
             dict(self._revisions),
             list(self._audit),
+            dict(self._valuation_runs),
         )
         try:
             yield
@@ -51,6 +53,7 @@ class InMemoryWorkflowStore:
                 self._validations,
                 self._revisions,
                 self._audit,
+                self._valuation_runs,
             ) = snapshot
             raise
 
@@ -65,6 +68,20 @@ class InMemoryWorkflowStore:
 
     def list_reports(self) -> tuple[IssuerReport, ...]:
         return tuple(sorted(self._reports.values(), key=lambda item: (item.registered_at, str(item.id)), reverse=True))
+
+    def add_valuation_run(self, snapshot: ValuationRunSnapshot) -> None:
+        if snapshot.id in self._valuation_runs:
+            raise ValueError("valuation run already exists")
+        self._valuation_runs[snapshot.id] = snapshot
+
+    def list_valuation_runs(self, report_id: UUID) -> tuple[ValuationRunSnapshot, ...]:
+        return tuple(
+            sorted(
+                (run for run in self._valuation_runs.values() if run.report_id == report_id),
+                key=lambda run: (run.calculated_at, str(run.id)),
+                reverse=True,
+            )
+        )
 
     # -- evidence --------------------------------------------------------
     def add_evidence(self, report_id: UUID, artifact: EvidenceArtifact) -> None:

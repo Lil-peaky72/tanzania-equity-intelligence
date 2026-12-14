@@ -260,14 +260,27 @@ for (const viewport of viewports) {
       await page.route("**/api/company-research", route => route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify([{
-          id: "report-1", issuer_code: "CRDB", title: "FY2025 Annual Report",
-          period_type: "annual", period_start: "2025-01-01", period_end: "2025-12-31",
-          consolidation_scope: "consolidated", reporting_currency: "TZS",
-          registered_by: "analyst-1", registered_at: "2026-01-01T00:00:00Z",
-        }]),
+        body: JSON.stringify([
+          {
+            id: "report-1", issuer_code: "CRDB", title: "FY2025 Annual Report",
+            period_type: "annual", period_start: "2025-01-01", period_end: "2025-12-31",
+            consolidation_scope: "consolidated", reporting_currency: "TZS",
+            registered_by: "analyst-1", registered_at: "2026-01-01T00:00:00Z",
+          },
+          {
+            id: "report-2", issuer_code: "TBL", title: "FY2025 Annual Report",
+            period_type: "annual", period_start: "2025-01-01", period_end: "2025-12-31",
+            consolidation_scope: "consolidated", reporting_currency: "TZS",
+            registered_by: "analyst-1", registered_at: "2026-01-02T00:00:00Z",
+          },
+        ]),
       }));
       await page.route("**/api/company-research/report-1/approved-observations", route => route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: JSON.stringify({ detail: "Temporary database failure." }),
+      }));
+      await page.route("**/api/company-research/report-2/approved-observations", route => route.fulfill({
         status: 200,
         contentType: "application/json",
         body: JSON.stringify([{
@@ -275,7 +288,7 @@ for (const viewport of viewports) {
           period_end: "2025-12-31", value: "1200000", currency_code: "TZS", unit: "currency",
           scale: "unit", revision_id: "revision-1", validation_report_id: "validation-1",
           approved_by: "reviewer-1", approved_at: "2026-01-02T00:00:00Z",
-          source_name: "Annual report", source_title: "CRDB Annual Report FY2025",
+          source_name: "Annual report", source_title: "TBL Annual Report FY2025",
           source_url: null, source_sha256: "f".repeat(64), source_locator: "Page 18",
           rights_status: "unassessed",
         }]),
@@ -283,7 +296,9 @@ for (const viewport of viewports) {
       await page.goto("/equity-screener");
       await page.getByLabel("Financial concept").selectOption("Revenue");
       await expect(page.getByText("1 matches")).toBeVisible();
-      await expect(page.getByText("CRDB Annual Report FY2025")).toBeVisible();
+      await expect(page.getByText("TBL Annual Report FY2025")).toBeVisible();
+      await expect(page.locator(".research-error")).toContainText("CRDB");
+      await expect(page.getByRole("status")).toContainText("reports that loaded successfully");
     });
 
     test("market and issuer research proxies reject requests without a session", async ({ request }) => {
@@ -328,10 +343,32 @@ for (const viewport of viewports) {
           counts: { evidence: 0, extraction_runs: 0, candidates: 0 },
         }),
       }));
+      await page.route("**/api/issuer-reports/report-1/valuations", route => route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify([{
+          id: "valuation-run-1",
+          report_id: "report-1",
+          calculated_by: "analyst-1",
+          calculated_at: "2026-01-02T03:04:05Z",
+          calculation: "approved_observation_fcff_dcf",
+          method_version: "1.0.0",
+          valuation_date: "2026-01-01",
+          currency_code: "TZS",
+          input_snapshot: "{\"inputs\":{}}",
+          result_snapshot: "{\"result\":{\"value_per_share\":\"42\"}}",
+          source_observations: [],
+          input_sha256: "a".repeat(64),
+          result_sha256: "b".repeat(64),
+        }]),
+      }));
       await page.goto("/issuer-reports");
       await expect(page.getByRole("heading", { name: "Issuer report workflow" })).toBeVisible();
       await expect(page.getByRole("heading", { name: "FY2025 Annual Report" })).toBeVisible();
       await expect(page.getByRole("button", { name: "Upload, scan and preserve" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Saved valuation history" })).toBeVisible();
+      await page.getByText("2026-01-01 · 1.0.0 · TZS").click();
+      await expect(page.getByText("valuation-run-1")).toBeVisible();
     });
   });
 }

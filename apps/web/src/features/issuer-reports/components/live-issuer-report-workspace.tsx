@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { issuerReportApi, type ApprovedObservationDcfResponse, type ApprovedObservationRecord, type CandidateRecord, type ReportWorkspace } from "../issuer-report-api";
+import { issuerReportApi, type ApprovedObservationDcfResponse, type ApprovedObservationRecord, type CandidateRecord, type ReportWorkspace, type ValuationRunSnapshotRecord } from "../issuer-report-api";
 
 const fieldClass = "live-issuer-field";
 type ResearchUser = { id: string; email: string | null };
@@ -20,6 +20,7 @@ export function LiveIssuerReportWorkspace() {
   const [revisions, setRevisions] = useState<Record<string, string>>({});
   const [approved, setApproved] = useState<ApprovedObservationRecord[]>([]);
   const [valuationResult, setValuationResult] = useState<ApprovedObservationDcfResponse | null>(null);
+  const [valuationRuns, setValuationRuns] = useState<ValuationRunSnapshotRecord[]>([]);
 
   const withSession = useCallback(async <T,>(action: () => Promise<T>) => {
     if (!session) throw new Error("Sign in again to continue.");
@@ -35,13 +36,14 @@ export function LiveIssuerReportWorkspace() {
   const loadWorkspace = useCallback(async (id: string) => {
     if (!id) return;
     const result = await issuerReportApi.getWorkspace(id);
-    const histories = await Promise.all(
-      result.candidates.map(async candidate => ({
+    const [histories, runs] = await Promise.all([
+      Promise.all(result.candidates.map(async candidate => ({
         candidateId: candidate.id,
         validations: await issuerReportApi.listValidations(candidate.id),
         revisions: await issuerReportApi.listRevisions(candidate.id),
-      })),
-    );
+      }))),
+      issuerReportApi.listValuationRuns(id),
+    ]);
     const nextValidations: Record<string, { id: string; result: string }> = {};
     const nextRevisions: Record<string, string> = {};
     for (const history of histories) {
@@ -60,6 +62,7 @@ export function LiveIssuerReportWorkspace() {
     setRevisions(nextRevisions);
     setApproved([]);
     setValuationResult(null);
+    setValuationRuns(runs);
   }, []);
 
   useEffect(() => {
@@ -100,6 +103,7 @@ export function LiveIssuerReportWorkspace() {
         setReports([]);
         setWorkspace(null);
         setReportId("");
+        setValuationRuns([]);
       }
     };
     void restoreSession();
@@ -118,6 +122,7 @@ export function LiveIssuerReportWorkspace() {
       setWorkspace(null);
       setReports([]);
       setReportId("");
+      setValuationRuns([]);
       window.dispatchEvent(new CustomEvent("tei-auth-change", { detail: null }));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not sign out.");
@@ -309,6 +314,11 @@ export function LiveIssuerReportWorkspace() {
         terminal_growth_rate: terminalGrowthRate,
       }));
       setValuationResult(result);
+      try {
+        setValuationRuns(await withSession(() => issuerReportApi.listValuationRuns(workspace.report.id)));
+      } catch {
+        setError("The valuation was saved, but its history could not be refreshed.");
+      }
       setNotice("DCF calculated from currently approved observations. Source lineage and calculation fingerprints are attached.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Approved-observation DCF calculation failed.");
@@ -461,6 +471,18 @@ export function LiveIssuerReportWorkspace() {
               </div> : null}
               <pre className="live-issuer-json">{JSON.stringify(approved, null, 2)}</pre>
             </> : null}
+            {valuationRuns.length ? <div className="live-issuer-list">
+              <h3>Saved valuation history</h3>
+              {valuationRuns.map(run => <details key={run.id}>
+                <summary>{run.valuation_date} · {run.method_version} · {run.currency_code}</summary>
+                <p className="live-issuer-muted">Run ID: <code>{run.id}</code></p>
+                <p className="live-issuer-muted">Calculated: {new Date(run.calculated_at).toLocaleString()}</p>
+                <p className="live-issuer-muted">Input SHA-256: <code>{run.input_sha256}</code></p>
+                <p className="live-issuer-muted">Result SHA-256: <code>{run.result_sha256}</code></p>
+                <pre className="live-issuer-json">{run.result_snapshot}</pre>
+                <pre className="live-issuer-json">{JSON.stringify(run.source_observations, null, 2)}</pre>
+              </details>)}
+            </div> : null}
           </section>
         </> : <section className="live-issuer-card"><p>Select an existing report or register a new one to begin.</p></section>}
         <p className="live-issuer-muted">All decisions are enforced by the API. The submitter cannot validate or approve their own candidate; a separate validator and reviewer are required.</p>

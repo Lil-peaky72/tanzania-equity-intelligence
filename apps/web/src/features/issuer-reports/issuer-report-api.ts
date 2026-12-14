@@ -88,6 +88,21 @@ export interface ApprovedObservationDcfResponse {
   source_observations: ApprovedObservationRecord[];
   publication_note: string;
 }
+export interface ValuationRunSnapshotRecord {
+  id: string;
+  report_id: string;
+  calculated_by: string;
+  calculated_at: string;
+  calculation: string;
+  method_version: string;
+  valuation_date: string;
+  currency_code: string;
+  input_snapshot: string;
+  result_snapshot: string;
+  source_observations: ApprovedObservationRecord[];
+  input_sha256: string;
+  result_sha256: string;
+}
 async function readError(response: Response): Promise<string> {
   try {
     const payload = await response.json();
@@ -167,6 +182,8 @@ export const issuerReportApi = {
     }),
   approvedObservations: (reportId: string) =>
     apiRequest<ApprovedObservationRecord[]>(`/${encodeURIComponent(reportId)}/approved-observations`),
+  listValuationRuns: (reportId: string) =>
+    apiRequest<ValuationRunSnapshotRecord[]>(`/${encodeURIComponent(reportId)}/valuations`),
   calculateApprovedDcf: (reportId: string, payload: ApprovedObservationDcfRequest) =>
     apiRequest<ApprovedObservationDcfResponse>(`/${encodeURIComponent(reportId)}/valuations/dcf`, {
       method: "POST", body: JSON.stringify(payload),

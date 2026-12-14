@@ -18,7 +18,7 @@ from psycopg.types.json import Jsonb
 from app.domains.governance.evidence import EvidenceArtifact, ExtractionRun
 from app.domains.governance.issuer_report import IssuerReport
 from app.domains.governance.models import ObservationCandidate, SourceReference
-from .models import AuditEvent
+from .models import AuditEvent, ValuationRunSnapshot
 
 
 class PostgresWorkflowStore:
@@ -361,6 +361,56 @@ class PostgresWorkflowStore:
             values (%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
             (event.id,event.entity_type,event.entity_id,event.event_type,event.actor_id,
              list(event.actor_roles),event.occurred_at,event.correlation_id,Jsonb(event.references)),
+        )
+
+    def add_valuation_run(self, snapshot: ValuationRunSnapshot) -> None:
+        self._execute(
+            """insert into public.tei_valuation_runs
+            (id,report_id,calculated_by,calculated_at,calculation,method_version,
+             valuation_date,currency_code,input_snapshot,result_snapshot,
+             source_observations,input_sha256,result_sha256)
+            values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+            (
+               snapshot.id, snapshot.report_id, snapshot.calculated_by,
+               snapshot.calculated_at, snapshot.calculation,
+               snapshot.method_version, snapshot.valuation_date,
+               snapshot.currency_code, snapshot.input_snapshot,
+               snapshot.result_snapshot,
+               Jsonb(list(snapshot.source_observations)), snapshot.input_sha256,
+               snapshot.result_sha256,
+            ),
+        )
+
+    def list_valuation_runs(self, report_id: UUID) -> tuple[ValuationRunSnapshot, ...]:
+        sql = """select id,report_id,calculated_by,calculated_at,calculation,
+                method_version,valuation_date,currency_code,input_snapshot,
+                result_snapshot,source_observations,input_sha256,result_sha256
+                from public.tei_valuation_runs
+                where report_id=%s
+                order by calculated_at desc,id desc"""
+        active = self._connection.get()
+        if active is not None:
+            rows = active.execute(sql, (report_id,)).fetchall()
+        else:
+            with psycopg.connect(self._database_url, row_factory=dict_row) as conn:
+               rows = conn.execute(sql, (report_id,)).fetchall()
+        return tuple(
+            ValuationRunSnapshot(
+               id=row["id"],
+               report_id=row["report_id"],
+               calculated_by=row["calculated_by"],
+               calculated_at=row["calculated_at"],
+               calculation=row["calculation"],
+               method_version=row["method_version"],
+               valuation_date=row["valuation_date"],
+               currency_code=row["currency_code"],
+               input_snapshot=row["input_snapshot"],
+               result_snapshot=row["result_snapshot"],
+               source_observations=tuple(row["source_observations"]),
+               input_sha256=row["input_sha256"],
+               result_sha256=row["result_sha256"],
+            )
+            for row in rows
         )
 
     def list_audit_events(self, entity_id: UUID) -> tuple[AuditEvent,...]:

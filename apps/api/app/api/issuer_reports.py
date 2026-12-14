@@ -19,7 +19,7 @@ from app.application.issuer_reports.context import (
 )
 from app.application.issuer_reports.models import (
     CandidateInput, RecordExtractionRunCommand, RegisterEvidenceCommand,
-    RegisterReportCommand,
+    RegisterReportCommand, ValuationRunSnapshot,
 )
 from app.application.issuer_reports.services import IssuerReportService
 from app.application.issuer_reports.models import AuditEvent
@@ -262,6 +262,23 @@ def approved_observations(
         _raise_http(exc)
 
 
+@router.get("/{report_id}/valuations")
+def list_valuation_runs(
+    report_id: UUID,
+    actor: ActorContext = Depends(authenticated_issuer_actor),
+    service: IssuerReportService = Depends(get_workflow_service),
+):
+    report = service.workflow_store.get_report(report_id)
+    if report is None:
+        raise HTTPException(status_code=404, detail="Issuer report not found.")
+    if not actor.has_any_role_for_issuer(
+        {Role.ANALYST, Role.VALIDATOR, Role.REVIEWER, Role.DATA_ADMIN, Role.READER},
+        report.issuer_code,
+    ):
+        raise HTTPException(status_code=403, detail="Not permitted to read valuation history.")
+    return service.workflow_store.list_valuation_runs(report_id)
+
+
 
 @router.post("/{report_id}/valuations/dcf")
 def value_report_from_approved_observations(
@@ -304,6 +321,21 @@ def value_report_from_approved_observations(
         except (ApprovedObservationValuationError, CalculationInputError) as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from None
 
+        store.add_valuation_run(ValuationRunSnapshot(
+            id=run_id,
+            report_id=report.id,
+            calculated_by=UUID(actor.actor_id),
+            calculated_at=now,
+            calculation=valuation.calculation,
+            method_version=valuation.methodology_version,
+            valuation_date=command.valuation_date,
+            currency_code=command.currency_code,
+            input_snapshot=valuation.provenance.input_snapshot,
+            result_snapshot=valuation.provenance.result_snapshot,
+            source_observations=valuation.source_observations,
+            input_sha256=valuation.provenance.input_sha256,
+            result_sha256=valuation.provenance.result_sha256,
+        ))
         store.append_audit_event(AuditEvent(
             entity_type="valuation_run",
             entity_id=run_id,

@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from app.api.issuer_auth import authenticated_issuer_actor
 from app.api.issuer_reports import get_workflow_service, router
 from app.application.issuer_reports.context import ActorContext, Role
+from app.application.issuer_reports.models import ValuationRunSnapshot
 from app.application.issuer_reports.valuation import (
     ApprovedObservationDCFRequest,
     ApprovedObservationValuationError,
@@ -191,6 +192,7 @@ class _Store:
         self.report = report
         self.observations = observations
         self.audit_events = []
+        self.valuation_runs = []
 
     def get_report(self, report_id):
         return self.report if report_id == self.report.id else None
@@ -208,6 +210,12 @@ class _Store:
     def append_audit_event(self, event):
         self.audit_events.append(event)
 
+    def add_valuation_run(self, snapshot):
+        self.valuation_runs.append(snapshot)
+
+    def list_valuation_runs(self, report_id):
+        return tuple(run for run in self.valuation_runs if run.report_id == report_id)
+
 
 class _Service:
     def __init__(self, store):
@@ -219,7 +227,7 @@ def test_authenticated_api_calculates_and_audits_approved_observation_dcf():
     store = _Store(report, _observations())
     service = _Service(store)
     actor = ActorContext(
-        actor_id="analyst-1",
+        actor_id=str(uuid4()),
         roles=frozenset({Role.ANALYST}),
         correlation_id="dcf-bridge-test",
     )
@@ -244,6 +252,13 @@ def test_authenticated_api_calculates_and_audits_approved_observation_dcf():
     assert len(store.audit_events) == 1
     assert store.audit_events[0].event_type == "valuation.calculated"
     assert store.audit_events[0].references["report_id"] == str(report.id)
+    assert len(store.valuation_runs) == 1
+    assert str(store.valuation_runs[0].id) == body["valuation_run_id"]
+    assert store.valuation_runs[0].input_snapshot
+    assert store.valuation_runs[0].result_snapshot
+    assert store.valuation_runs[0].source_observations
+    assert store.valuation_runs[0].input_sha256 == body["provenance"]["input_sha256"]
+
 
 
 def test_authenticated_api_rejects_reader_from_running_valuation():
@@ -265,6 +280,41 @@ def test_authenticated_api_rejects_reader_from_running_valuation():
 
     assert response.status_code == 403
     assert not store.audit_events
+
+
+def test_authenticated_api_lists_issuer_scoped_valuation_run_history():
+    report = _report()
+    store = _Store(report, _observations())
+    store.valuation_runs.append(ValuationRunSnapshot(
+        id=uuid4(),
+        report_id=report.id,
+        calculated_by=uuid4(),
+        calculated_at=datetime(2026, 12, 8, tzinfo=UTC),
+        calculation="approved_observation_fcff_dcf",
+        method_version="1.0.0",
+        valuation_date=date(2026, 12, 8),
+        currency_code="TZS",
+        input_snapshot='{"inputs":{"wacc":"0.12"}}',
+        result_snapshot='{"result":{"value_per_share":"42"}}',
+        source_observations=(),
+        input_sha256="a" * 64,
+        result_sha256="b" * 64,
+    ))
+    actor = ActorContext(
+        actor_id=str(uuid4()),
+        roles=frozenset({Role.READER}),
+        correlation_id="valuation-history-test",
+    )
+    app = FastAPI()
+    app.include_router(router)
+    app.dependency_overrides[authenticated_issuer_actor] = lambda: actor
+    app.dependency_overrides[get_workflow_service] = lambda: _Service(store)
+
+    response = TestClient(app).get(f"/api/v1/issuer-reports/{report.id}/valuations")
+
+    assert response.status_code == 200
+    assert response.json()[0]["id"] == str(store.valuation_runs[0].id)
+    assert response.json()[0]["input_snapshot"] == store.valuation_runs[0].input_snapshot
 
 
 def test_postgres_approved_observation_query_excludes_approvals_for_stale_revisions():
@@ -295,3 +345,56 @@ def test_postgres_approved_observation_query_excludes_approvals_for_stale_revisi
     assert "d.revision_id is null and not exists" in connection.sql
     assert "d.revision_id is not null and d.revision_id =" in connection.sql
     assert "e.sha256 as source_sha256" in connection.sql
+
+
+def test_postgres_valuation_run_insert_persists_snapshot_and_lineage():
+    from app.application.issuer_reports.postgres import PostgresWorkflowStore
+
+    class Connection:
+        def __init__(self):
+            self.sql = ""
+            self.params = ()
+
+        def execute(self, sql, params):
+            self.sql = sql
+            self.params = params
+
+    store = PostgresWorkflowStore(database_url="postgresql://test:test@localhost/test")
+    connection = Connection()
+    token = store._connection.set(connection)
+    run_id = uuid4()
+    report_id = uuid4()
+    actor_id = uuid4()
+    observations = [{"candidate_id": str(uuid4()), "value": "12.5"}]
+    try:
+        store.add_valuation_run(ValuationRunSnapshot(
+            id=run_id,
+            report_id=report_id,
+            calculated_by=actor_id,
+            calculated_at=datetime(2026, 12, 8, tzinfo=UTC),
+            calculation="approved_observation_fcff_dcf",
+            method_version="1.0.0",
+            valuation_date=date(2026, 12, 8),
+            currency_code="TZS",
+            input_snapshot='{"inputs":{"wacc":"0.12"}}',
+            result_snapshot='{"result":{"value_per_share":"42"}}',
+            source_observations=tuple(observations),
+            input_sha256="a" * 64,
+            result_sha256="b" * 64,
+        ))
+    finally:
+        store._connection.reset(token)
+
+    assert "insert into public.tei_valuation_runs" in connection.sql
+    assert connection.params[:4] == (
+        run_id,
+        report_id,
+        actor_id,
+        datetime(2026, 12, 8, tzinfo=UTC),
+    )
+    assert connection.params[8:10] == (
+        '{"inputs":{"wacc":"0.12"}}',
+        '{"result":{"value_per_share":"42"}}',
+    )
+    assert connection.params[10].obj == observations
+    assert connection.params[11:] == ("a" * 64, "b" * 64)

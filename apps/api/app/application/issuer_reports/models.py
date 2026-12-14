@@ -3,6 +3,7 @@
 Commands never carry actor identity, roles, timestamps, hashes, storage keys,
 rights status or approval state; the service derives those server-side.
 """
+from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated
@@ -89,6 +90,23 @@ class AuditEvent(EvidenceModel):
     references: dict[str, str] = Field(default_factory=dict)
 
 
+@dataclass(frozen=True, slots=True)
+class ValuationRunSnapshot:
+    id: UUID
+    report_id: UUID
+    calculated_by: UUID
+    calculated_at: datetime
+    calculation: str
+    method_version: str
+    valuation_date: date
+    currency_code: str
+    input_snapshot: str
+    result_snapshot: str
+    source_observations: tuple[dict[str, object], ...]
+    input_sha256: str
+    result_sha256: str
+
+
 class EvidenceArtifactSummary(EvidenceModel):
     """Evidence metadata safe to return to clients: no private storage key."""
 
@@ -125,4 +143,5 @@ __all__ = [
     "RegisterEvidenceCommand",
     "RegisterReportCommand",
     "ReportWorkspace",
+    "ValuationRunSnapshot",
 ]

@@ -46,11 +46,13 @@ Concept codes above are illustrative only. They are not a canonical TEI taxonomy
 - Net debt must be a directly approved concept. The bridge does not silently derive net debt from separate debt and cash values.
 - Optional other claims and non-operating assets are zero only when their concept mappings are omitted; mapped values must themselves be approved.
 - The response includes the DCF result, canonical input/result snapshots, SHA-256 fingerprints, and source/review lineage for every selected observation.
-- A valuation-calculated audit event records the report, model version, fingerprints, and selected candidate IDs. This release does not create a durable valuation-run table or store full snapshots in the database.
+- A valuation-calculated audit event records the report, model version, fingerprints, and selected candidate IDs. The full canonical input/result snapshots and selected source-observation lineage are also persisted in the append-only `tei_valuation_runs` table.
 
 ## Revision safety
 
-An earlier approval must not remain analytically eligible after a newer correction revision is created. The PostgreSQL approved-observation query therefore returns an approval only when it applies to the candidate's current latest revision (or when no revision exists and the approval applies to the original candidate). A new revision must pass validation and a separate review decision before it can feed the DCF bridge. The valuation request opens a transaction, reads the eligible candidate IDs, locks those candidate rows, re-reads the approved set, calculates, and appends the audit event before committing. This prevents a concurrent revision from making an old approval feed the calculation.
+An earlier approval must not remain analytically eligible after a newer correction revision is created. The PostgreSQL approved-observation query therefore returns an approval only when it applies to the candidate's current latest revision (or when no revision exists and the approval applies to the original candidate). A new revision must pass validation and a separate review decision before it can feed the DCF bridge. The valuation request opens a transaction, reads the eligible candidate IDs, locks those candidate rows, re-reads the approved set, calculates, persists the immutable run snapshot, and appends the audit event before committing. This prevents a concurrent revision from making an old approval feed the calculation and ensures a failed persistence write also rolls back the audit event.
+
+The new `20261214000100_tei_valuation_run_snapshots.sql` migration must be applied to the target database before deploying this API version. `GET /api/v1/issuer-reports/{report_id}/valuations` returns issuer-scoped immutable run history to actors with a workspace role; reads are restricted by RLS to the same roles. Writes go through the authenticated API's transaction-scoped PostgreSQL adapter. The live issuer workspace shows saved runs with hashes and selected source lineage.
 
 ## Financial model
 

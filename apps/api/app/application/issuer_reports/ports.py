@@ -11,7 +11,7 @@ from app.domains.governance.evidence import EvidenceArtifact, ExtractionRun
 from app.domains.governance.issuer_report import IssuerReport
 from app.domains.governance.models import ObservationCandidate
 
-from .models import AuditEvent
+from .models import AuditEvent, ValuationRunSnapshot
 
 
 class WorkflowStore(Protocol):
@@ -49,6 +49,8 @@ class WorkflowStore(Protocol):
 
     def append_audit_event(self, event: AuditEvent) -> None: ...
     def list_audit_events(self, entity_id: UUID) -> tuple[AuditEvent, ...]: ...
+    def add_valuation_run(self, snapshot: ValuationRunSnapshot) -> None: ...
+    def list_valuation_runs(self, report_id: UUID) -> tuple[ValuationRunSnapshot, ...]: ...
 
 
 class EvidenceObjectStore(Protocol):

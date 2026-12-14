@@ -29,7 +29,7 @@ The API exposes stateless, versioned calculation endpoints. The web server proxi
 
 See [System Architecture](docs/architecture/overview.md), [Development Roadmap](docs/roadmap.md), and the [API guide](apps/api/README.md).
 
-## Development status — 8 December 2026
+## Development status — 14 December 2026
 
 ### Implemented in the repository
 
@@ -37,25 +37,25 @@ See [System Architecture](docs/architecture/overview.md), [Development Roadmap](
 - Deterministic calculation domains covering equity valuation, fixed income, portfolio/risk, financial-statement analysis, capital budgeting, statistical research, and related methods.
 - Versioned calculation API routes with request validation, decimal-safe responses, service authentication, and API tests.
 - Authenticated issuer-report API workflow: report registration/listing, private evidence intake, manual extraction-run and candidate recording, immutable revisions, revision-bound validation, maker-checker review, approved-observation retrieval, and append-only audit events.
-- Approved-observation FCFF DCF bridge: explicit concept-code mapping, report-period/currency/unit/scale checks, analyst-supplied forecast assumptions, source/reviewer lineage, SHA-256 input/result fingerprints, transactional candidate locking, and valuation audit events. The authenticated issuer workspace exposes the DCF controls.
-- Independent formula benchmarks across valuation, fixed income, capital budgeting, portfolio risk and Markowitz efficient-frontier optimisation, benchmark performance, trading comparables, FX, liquidity, financial statements, earnings quality, and academic statistics; the API suite currently passes **640 tests**.
+- Approved-observation FCFF DCF bridge: explicit concept-code mapping, report-period/currency/unit/scale checks, analyst-supplied forecast assumptions, source/reviewer lineage, SHA-256 input/result fingerprints, transactional candidate locking, valuation audit events, and immutable run-snapshot persistence in the API code.
+- Independent formula benchmarks across valuation, fixed income, capital budgeting, portfolio risk and Markowitz efficient-frontier optimisation, benchmark performance, trading comparables, FX, liquidity, financial statements, earnings quality, and academic statistics; the API suite currently passes **673 tests**.
 - Durable PostgreSQL workflow adapter and private Supabase evidence-storage adapter, with fail-closed configuration and a `/ready` dependency probe. The dedicated TEI Supabase project is active; its 13 recorded migrations are applied, relevant public tables have RLS enabled, and the private evidence bucket exists. Vercel's public Supabase/API connection settings are configured for production.
 - Frontend workspaces for authenticated issuer-report intake/review, portfolio-risk analysis, and investment-thesis tracking.
 - Audited issuer financial facts for FY2020–FY2025 covering **9 listed issuers, 54 issuer-year records, and 408 selected facts**: CRDB, NMB, TCC, TBL, DCB, TOL, SWIS, TPCC, and DSE.
 
 ### Important limitations
 
-- The issuer-report workflow and approved-observation DCF bridge are implemented and deployed, but the API is not operational: `TEI_DATABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `TEI_CLAMD_HOST` are still missing, while `TEI_API_SHARED_SECRET` is an empty placeholder in both Vercel projects. Live `/ready` remains HTTP 503. The Supabase Auth project has no user/issuer role assignments or issuer workflow records yet. The DCF bridge records fingerprints and candidate IDs in the audit log; it does not yet persist a full valuation-run record.
+- The last documented production check (8 December 2026) found the hosted Supabase schema/RLS/private bucket and public frontend/API settings configured, but the API remained not ready: `TEI_DATABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `TEI_CLAMD_HOST`, and a non-empty `TEI_API_SHARED_SECRET` were still required. That check also found no issuer role assignments or workflow records. This branch adds a DCF snapshot migration, which must be reviewed and applied before deploying the matching API code.
 - The captured FY2020–FY2025 issuer datasets remain `research_capture_not_approved_for_publication`. They must not be represented as automatically approved public data or used to bypass the review and publication gates.
 - Historical DSE prices, volumes, turnover, indices, market capitalisation, and valuation multiples are not included in the issuer-fact coverage. DSE market-data access and usage rights must be cleared before ingestion or redistribution.
 - Automated document extraction is not implemented; extraction runs are currently recorded from manual/import workflows.
 - Identity/role mapping, statement-concept taxonomy, retention, security review, and production operations still require formal review.
-- Production deployment readiness, local-device smoke testing, end-to-end workflow testing, and security/operational reviews remain outstanding.
+- Automated extraction, full production deployment verification, local-device smoke testing, end-to-end workflow testing, and security/operational reviews remain outstanding.
 
 ## Next release gates
 
 1. Approve the issuer, reporting-period, statement-concept, identity/role, audit, and correction model.
-2. Review the already-applied migrations, RLS, and transaction-level maker-checker enforcement before using governed production records.
+2. Review the applied migrations, RLS, transaction-level maker-checker enforcement, and the new valuation-run snapshot migration before using governed production records.
 3. Configure the missing server-only database/service credentials and malware scanner, then verify the authenticated evidence-to-approved-observation workflow in staging.
 4. Confirm source-specific rights, publication timestamps, retention, and redistribution rules before automated ingestion or public display.
 5. Complete security, accessibility, performance, backup/recovery, monitoring, and end-to-end release checks.

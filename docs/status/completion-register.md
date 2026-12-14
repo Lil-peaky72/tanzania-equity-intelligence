@@ -303,3 +303,25 @@ The TEI Supabase project now has an additive `public.research_calculation_runs` 
   method across six viewport sizes.
 - The browser uses mocked API responses; live Supabase auth, roles, hosted
   persistence and deployment were not exercised in this check.
+
+## 14. Company research loading and durable valuation snapshots — 14 December 2026
+
+- Removed the fixed 250-report cap from the PostgreSQL issuer listing query.
+- The company screener now limits concurrent approved-observation requests,
+  keeps results from reports that succeed if another report fails, and shows
+  the affected issuer and API error details.
+- Approved-observation DCF runs now persist canonical input/result snapshots,
+  model version, selected source lineage, actor and timestamps in the
+  append-only `tei_valuation_runs` table, atomically with the audit event.
+- Added issuer-scoped `GET /{report_id}/valuations` history and a workspace
+  view for saved runs, fingerprints and source lineage.
+- Added migration `20261214000100_tei_valuation_run_snapshots.sql` with
+  issuer-scoped RLS reads and immutable history.
+- Verification: **673 API tests passed**; web lint, typecheck, 31 Vitest
+  cases, production build, and all **150 Playwright checks** passed across six
+  viewport sizes, including the partial-failure screener and saved-history
+  workspace flows.
+- The new migration has not been applied to the hosted database, and the API
+  code has not been deployed. Live readiness, role assignments, automated
+  extraction, data rights, staging E2E, recovery and operational release gates
+  remain subject to operator configuration and review.
