@@ -66,7 +66,6 @@ export function CostOfCapitalCalculator(){
  const [error,setError]=useState("");
  const [showAdvanced,setShowAdvanced]=useState(false);
  const [company,setCompany]=useState("Issuer / project");
- const [currency,setCurrency]=useState("TZS");
  const set=(key:keyof Inputs,value:string)=>setV(old=>({...old,[key]:value}));
  const validation=useMemo(()=>({weights:Number(v.debtWeight)+Number(v.equityWeight),target:Number(v.targetDebt)+Number(v.targetEquity)}),[v]);
  const validationChecks: ValidationCheck[] = result ? [
@@ -81,7 +80,7 @@ export function CostOfCapitalCalculator(){
  function example(){setV({...initial});setCompany("Illustrative Tanzania issuer");setResult(null);setError("");}
  function exportCsv(){
   if(!result)return;
-  const rows=[["Company",company],["Currency",currency],["Risk-free rate",v.riskFree+"%"],["Levered beta",v.beta],["Equity risk premium",v.erp+"%"],["Country risk premium",v.countryPremium+"%"],["Pre-tax cost of debt",v.preTaxDebt+"%"],["Tax rate",v.taxRate+"%"],["Debt weight",v.debtWeight+"%"],["Equity weight",v.equityWeight+"%"],["CAPM cost of equity",pct(result.capm)],["Country-adjusted cost of equity",pct(result.costEquity)],["After-tax cost of debt",pct(result.costDebtAfterTax)],["WACC",pct(result.wacc)],["Unlevered beta",fmt(result.unleveredBeta)],["Target relevered beta",fmt(result.releveredBeta)]];
+  const rows=[["Company",company],["Currency","TZS"],["Risk-free rate",v.riskFree+"%"],["Levered beta",v.beta],["Equity risk premium",v.erp+"%"],["Country risk premium",v.countryPremium+"%"],["Pre-tax cost of debt",v.preTaxDebt+"%"],["Tax rate",v.taxRate+"%"],["Debt weight",v.debtWeight+"%"],["Equity weight",v.equityWeight+"%"],["CAPM cost of equity",pct(result.capm)],["Country-adjusted cost of equity",pct(result.costEquity)],["After-tax cost of debt",pct(result.costDebtAfterTax)],["WACC",pct(result.wacc)],["Unlevered beta",fmt(result.unleveredBeta)],["Target relevered beta",fmt(result.releveredBeta)]];
   const csv=rows.map(row=>row.map(cell=>'"'+cell.replaceAll('"','""')+'"').join(",")).join("\n");
   const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="tei-cost-of-capital.csv";a.click();URL.revokeObjectURL(url);
  }
@@ -126,7 +125,7 @@ export function CostOfCapitalCalculator(){
    </aside>
   </div>
   <section className="cc-results">
-   <div className="cc-result-heading"><div><span>02 / MODEL OUTPUTS</span><h2>Cost of capital dashboard</h2><p>{result?company+" · "+currency+" · based on current input assumptions":"Calculate to populate the results dashboard."}</p></div>{result?<button className="cc-quiet" onClick={exportCsv} type="button"><Download size={15}/> Export CSV</button>:null}</div>
+   <div className="cc-result-heading"><div><span>02 / MODEL OUTPUTS</span><h2>Cost of capital dashboard</h2><p>{result?company+" · TZS · based on current input assumptions":"Calculate to populate the results dashboard."}</p></div>{result?<button className="cc-quiet" onClick={exportCsv} type="button"><Download size={15}/> Export CSV</button>:null}</div>
    {result?<><section className="cc-validation" aria-label="Model validation results"><div className="cc-validation-head"><strong>Model validation</strong><span>{validationChecks.filter(check=>check.status==="passed").length} passed · {validationChecks.filter(check=>check.status==="warning").length} warnings · {validationChecks.filter(check=>check.status==="failed").length} failed</span></div>{validationChecks.map(check=><div className="cc-validation-row" key={check.label}><b className={`cc-validation-status ${check.status}`}>{check.status}</b><div><strong>{check.label}</strong><p>{check.detail}</p></div></div>)}</section><div className="cc-highlight"><div><span>WEIGHTED AVERAGE COST OF CAPITAL</span><strong>{pct(result.wacc)}</strong><small>Primary discount rate output for enterprise DCF, subject to model consistency.</small></div><div className="cc-wacc-equation"><span>Weighted components</span><b>{pct(result.equityWeight)} × {pct(result.costEquity)}</b><b>+ {pct(result.debtWeight)} × {pct(result.costDebtAfterTax)}</b></div></div>
     <div className="cc-output-grid">
      <Output label="CAPM cost of equity" value={pct(result.capm)} help="Rf + levered beta × ERP"/>

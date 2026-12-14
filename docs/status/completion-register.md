@@ -230,7 +230,15 @@ The TEI Supabase project now has an additive `public.research_calculation_runs` 
 
 ### Limitations / next work
 
-- PR #138 is open; application code is not merged into `main`.
-- CI execution has not yet been confirmed. Vercel status checks continue to report the known build-rate limit; no deployment was attempted.
+- PR #138 is merged into `main` at `837e9f7`; application code is present.
+- CI and Vercel status may vary independently of repository build status.
 - Full historical replay is not implemented. Snapshots preserve method/engine labels and exact payloads, but replay requires a retained implementation version and source dataset.
 - Add a version registry and deterministic replay verifier; report unavailable versions or source data as non-replayable rather than silently substituting current logic.
+- PR #139 remains open and provides the initial version-pinned replay implementation for limited academic calculations.
+
+## 11. Shared application navigation and dashboard — 14 December 2026
+
+- Added a route-aware shared TEI application shell with active navigation, mobile drawer, search panel and an authenticated-workspace entry.
+- Removed the dashboard's duplicate shell and replaced placeholder dashboard metric values with repository-verified captured issuer/data/migration counts.
+- Suppressed route-local duplicate sidebar/topbar shells for the equity and financial workspaces while preserving their working model panels.
+- Verified Next.js lint, typecheck, 31 Vitest tests, production build and 666 API tests.

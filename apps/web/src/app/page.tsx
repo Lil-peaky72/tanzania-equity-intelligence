@@ -1,8 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useState } from "react";
 import {
   Activity,
   ArrowUpRight,
@@ -15,32 +13,11 @@ import {
   FileText,
   FlaskConical,
   Landmark,
-  Layers3,
   LockKeyhole,
-  Menu,
-  Search,
-  X,
   ShieldCheck,
   Wallet,
   BookOpenText,
 } from "lucide-react";
-
-const navigation = [
-  { label: "Overview", href: "#overview", icon: Activity, active: true },
-  { label: "Market intelligence", href: "/market-intelligence", icon: ChartNoAxesCombined },
-  { label: "Company intelligence", href: "/issuer-reports", icon: Building2 },
-  { label: "Equity valuation", href: "/equity-valuation", icon: Calculator },
-  { label: "Research report generator", href: "/research-report", icon: FileText },
-  { label: "Cost of capital", href: "/cost-of-capital", icon: Calculator },
-  { label: "Equity liquidity", href: "/equity-liquidity", icon: BarChart3 },
-  { label: "Fixed income", href: "/fixed-income", icon: Landmark },
-  { label: "Portfolio studio", href: "/portfolio-studio", icon: Wallet },
-  { label: "Portfolio & risk", href: "/portfolio-risk", icon: Wallet },
-  { label: "Money-weighted returns", href: "/portfolio-returns", icon: Activity },
-  { label: "Financial metrics", href: "/financial-metrics", icon: Calculator },
-  { label: "Academic research", href: "/academic-research", icon: FlaskConical },
-  { label: "Investment thesis ledger", href: "/thesis-ledger", icon: BookOpenText },
-];
 
 const modules = [
   {
@@ -63,6 +40,13 @@ const modules = [
     icon: Calculator,
     href: "/equity-valuation",
     tag: "VALUATION",
+  },
+  {
+    title: "Research report generator",
+    description: "Compile methodology, assumptions, risks and calculations into an institutional research report.",
+    icon: FileText,
+    href: "/research-report",
+    tag: "REPORT",
   },
   {
     title: "Cost of capital laboratory",
@@ -122,93 +106,9 @@ const modules = [
   },
 ];
 
-function BrandMark() {
-  return (
-    <div className="brand-mark" aria-hidden="true">
-      <span />
-      <span />
-      <span />
-    </div>
-  );
-}
-
 export default function HomePage() {
-  const pathname = usePathname();
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);
-
   return (
-    <main className="app-shell" id="overview">
-      {mobileNavOpen ? <button className="mobile-nav-backdrop" aria-label="Close navigation" onClick={() => setMobileNavOpen(false)} /> : null}
-      <aside className={mobileNavOpen ? "sidebar mobile-open" : "sidebar"}>
-        <Link className="brand" href="#overview" aria-label="TEI home">
-          <BrandMark />
-          <span className="brand-copy">
-            <strong>TEI</strong>
-            <small>TANZANIA EQUITY INTELLIGENCE</small>
-          </span>
-        </Link>
-
-        <div className="workspace-switcher">
-          <div className="workspace-icon"><Landmark size={17} /></div>
-          <div>
-            <strong>Research workspace</strong>
-            <span>Academic edition</span>
-          </div>
-          <Layers3 size={15} className="muted-icon" />
-        </div>
-
-        <div className="nav-label">WORKSPACE</div>
-        <nav className="main-nav" aria-label="Main navigation">
-          {navigation.map((item) => {
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.label}
-                href={item.href}
-                className={(item.href.startsWith("/") ? pathname === item.href : pathname === "/" && item.href === "#overview") ? "nav-item active" : "nav-item"}
-                aria-current={(item.href.startsWith("/") ? pathname === item.href : pathname === "/" && item.href === "#overview") ? "page" : undefined}
-                onClick={() => setMobileNavOpen(false)}
-              >
-                <Icon size={17} strokeWidth={1.8} />
-                <span>{item.label}</span>
-                {item.active ? <span className="active-dot" /> : null}
-              </Link>
-            );
-          })}
-        </nav>
-
-        <div className="sidebar-bottom">
-          <div className="integrity-mini">
-            <div className="integrity-icon"><ShieldCheck size={17} /></div>
-            <div>
-              <strong>Evidence first</strong>
-              <span>Traceable research data</span>
-            </div>
-          </div>
-          <div className="sidebar-foot">
-            <span>TEI FOUNDATION</span>
-            <span>v0.1.0 · DEVELOPMENT</span>
-          </div>
-        </div>
-      </aside>
-
-      <section className="main-area">
-        <header className="topbar">
-          <button className="mobile-nav-toggle" aria-label={mobileNavOpen ? "Close navigation" : "Open navigation"} aria-expanded={mobileNavOpen} onClick={() => setMobileNavOpen(!mobileNavOpen)}>{mobileNavOpen ? <X size={19} /> : <Menu size={19} />}</button>
-          <div className="breadcrumb">
-            <span>Workspace</span>
-            <span className="crumb-separator">/</span>
-            <strong>Overview</strong>
-          </div>
-          <div className="topbar-actions">
-            <div className="environment-pill"><span /> DEVELOPMENT</div>
-            <span className="icon-button" aria-label="Search is planned" title="Search is planned">
-              <Search size={18} />
-            </span>
-            <div className="avatar" aria-label="Guest workspace">G</div>
-          </div>
-        </header>
-
+    <main className="tei-home" id="overview">
         <div className="content">
           <section className="welcome-row">
             <div>
@@ -237,23 +137,23 @@ export default function HomePage() {
           <section className="metrics-grid" aria-label="Platform data status">
             <article className="metric-card">
               <div className="metric-top"><span>VERIFIED SECURITIES</span><Building2 size={17} /></div>
-              <div className="metric-value">—</div>
-              <div className="metric-foot"><span className="neutral-dot" /> Awaiting reference data</div>
+              <div className="metric-value">9</div>
+              <div className="metric-foot"><span className="neutral-dot" /> Captured issuer identities</div>
             </article>
             <article className="metric-card">
               <div className="metric-top"><span>MARKET OBSERVATIONS</span><BarChart3 size={17} /></div>
-              <div className="metric-value">—</div>
-              <div className="metric-foot"><span className="neutral-dot" /> No verified feed connected</div>
+              <div className="metric-value">54</div>
+              <div className="metric-foot"><span className="neutral-dot" /> FY2020-FY2025 capture records</div>
             </article>
             <article className="metric-card">
               <div className="metric-top"><span>ISSUER DOCUMENTS</span><FileText size={17} /></div>
-              <div className="metric-value">—</div>
-              <div className="metric-foot"><span className="neutral-dot" /> Source registry pending</div>
+              <div className="metric-value">408</div>
+              <div className="metric-foot"><span className="neutral-dot" /> Selected facts, rights-gated</div>
             </article>
             <article className="metric-card">
               <div className="metric-top"><span>RESEARCH DATASETS</span><Database size={17} /></div>
-              <div className="metric-value">—</div>
-              <div className="metric-foot"><span className="neutral-dot" /> No datasets published</div>
+              <div className="metric-value">13</div>
+              <div className="metric-foot"><span className="neutral-dot" /> Applied migration records</div>
             </article>
           </section>
 
@@ -263,7 +163,7 @@ export default function HomePage() {
               <h2>Explore the laboratories</h2>
               <p>Purpose-built tools for Tanzanian financial research.</p>
             </div>
-            <span className="section-count">10 MODULES</span>
+            <span className="section-count">12 MODULES</span>
           </section>
 
           <section className="module-grid">
@@ -361,7 +261,6 @@ export default function HomePage() {
             <Link href="#overview">Back to top <ArrowUpRight size={13} /></Link>
           </footer>
         </div>
-      </section>
     </main>
   );
 }

@@ -9,7 +9,6 @@ const initial:Report={company:"",ticker:"",sector:"",asOf:new Date().toISOString
 const KEY="tei.institutional-research-report.v1";
 const fields:Array<{key:keyof Report;label:string;hint?:string;rows?:number}>=[
 {key:"summary",label:"Investment summary",rows:4},{key:"thesis",label:"Investment thesis",rows:5},{key:"business",label:"Business and industry overview",rows:5},{key:"financials",label:"Financial performance and quality",rows:5},{key:"valuation",label:"Valuation methodology and interpretation",rows:5},{key:"drivers",label:"Key operating and financial drivers",rows:4},{key:"risks",label:"Principal risks",rows:4},{key:"catalysts",label:"Catalysts and monitoring points",rows:4},{key:"governance",label:"Corporate governance and capital allocation",rows:4},{key:"conclusion",label:"Conclusion and investment view",rows:4},{key:"sources",label:"Sources, citations and evidence locators",hint:"One source per line. Include document title, issuer, reporting period, publication date, page/table and URL or internal locator.",rows:6}];
-function escapeHtml(s:string){return s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]??c));}
 function pct(price:string,target:string){const p=Number(price),t=Number(target);return p>0&&Number.isFinite(t)?((t/p-1)*100).toFixed(2)+"%":"Not calculated";}
 export function ResearchReportWorkspace(){
  const [report,setReport]=useState<Report>(initial);const [loaded,setLoaded]=useState(false);const [notice,setNotice]=useState("");

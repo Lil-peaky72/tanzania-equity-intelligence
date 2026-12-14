@@ -1,0 +1,79 @@
+## TEI master completion plan
+
+**Audit date:** 2026-12-14
+**Baseline:** `main` at `837e9f7`
+**Working branch:** `feat/master-recovery-and-nav`
+**Evidence boundary:** Repository inspection, open-PR inspection, completion/roadmap documents, CI scripts, application modules and migration inventory. No production database, secrets, deployment or production data were changed.
+
+## 1. Repository and Git state
+
+- The authoritative repository is public and has a clean `main` baseline.
+- A feature branch was created locally for this work: `feat/master-recovery-and-nav`.
+- PR #138 is merged and implemented immutable academic calculation snapshots.
+- PR #139 is open and implements version-pinned deterministic replay for the three registered academic calculations.
+- Open work also includes issuer report extraction PRs (#121-125), academic publication/governance, company research, and market-data integration. These remain separate until reviewed and merged.
+
+## 2. Architecture observed
+
+- `apps/web`: Next.js 16, React 19, TypeScript.
+- `apps/api`: FastAPI and framework-independent financial/governance domains.
+- `packages/contracts`: shared TypeScript contracts.
+- `supabase/migrations`: identity, issuer governance, market-data and evidence migrations.
+- `apps/api/tests`: calculation, governance, HTTP, market-data and workflow tests.
+- `apps/web/src/features`: route-specific workspaces with partially duplicated navigation and page shells.
+
+## 3. Completion matrix
+
+| Feature | Existing implementation | Missing / blocked work | Acceptance criteria | Test evidence | Dependencies | Status |
+|---|---|---|---|---|---|---|
+| Shared layout | Homepage and several route workspaces have local shells/sidebar implementations | Shared route shell, consistent active navigation and mobile behavior | Every route has the same sidebar/topbar, active path, responsive drawer and no dead controls | Web lint/typecheck/build and UI tests | Route inventory; shared component | **Incomplete** |
+| Dashboard | Homepage cards and module cards exist | Cards backed by live/verified status; some planned/blank copy and decorative controls | Cards show real platform status or explicit unavailable states; every action routes to a working route | Web build; route smoke tests | API readiness; source registry | **Partially complete** |
+| Search/filter/sort | Some feature workspaces have local controls | Not consistent across routes or datasets | Working search/filter/sort with empty states and accessible controls | Feature tests; browser smoke tests | Typed API/domain contracts | **Not consistently complete** |
+| Authentication | Supabase password sign-in exists in issuer and market workspaces | Shared sign-in/session controls and sign-out consistency; hosted Auth accounts/role grants pending | Sign-in, session expiry, sign-out and role-denied states work without exposing secrets | Web tests; API auth tests | Public Supabase config; approved accounts/roles | **Code exists / infrastructure blocked** |
+| Issuer reports | Domain, application, PostgreSQL, private storage, HTTP, frontend and DCF bridge | Configured staging dependencies, automated extraction, staged E2E and formal concept taxonomy | Upload to approved observation succeeds in isolated staging with audit/provenance; unapproved rows never appear as approved | 32+ workflow tests plus API suite; migrations/RLS checks | Database URL, service role key, ClamAV, shared secret, approved operators | **Partially complete / blocked for production** |
+| Extraction jobs | Manual/import/extraction-run recording exists | Running job lifecycle, automated PDF/CSV extraction, OCR, confidence review | Submission, status transitions, source-page/revision lineage and failure states all work | Open PRs #121-125 | Storage, scanner, approved extraction model | **Open implementation / not main baseline** |
+| Revisions/review | Immutable candidate revisions, validation, maker-checker, approved selection and audit events | Full valuation-run persistence, formal role/taxonomy approval and live staging | Exact revision decisions, independent actor enforcement and approved-only reads | API governance/workflow tests | Approved schema/roles | **Code complete / production gate open** |
+| Equity calculations | DCF, DDM, CAPM, WACC, comparables, statements, earnings quality and scenarios exist | Remaining independent audits and persistent authenticated workspace/snapshots | Deterministic outputs, validated inputs and independent benchmarks | 640 API tests reported in completion register; formula suites | API health/configuration | **Implemented / verification ongoing** |
+| Fixed income | Bond price/YTM/risk/credit-spread/day-count modules and API workspaces exist | Broader independent edge-case audit and live API readiness | Multi-cash-flow, convention and invalid-input behavior covered | Fixed-income and independent benchmark suites | Calculation API | **Implemented / edge audits ongoing** |
+| Portfolio | Returns, covariance, risk, stress, XIRR and Markowitz engines/workspaces exist | Broader constraints, persisted workspaces and E2E browser checks | Rejected invalid covariance/constraints; independent frontier/reference tests pass | Portfolio, Markowitz and stress suites | Calculation API | **Implemented / verification ongoing** |
+| Liquidity | Turnover, Amihud, zero-trading and liquidity diagnostics exist | Live DSE data and end-to-end workspace validation | Uses source observations and explicit unavailable states | Liquidity and independent benchmark tests | DSE rights/data | **Implemented / market data blocked** |
+| DSE market intelligence | Rights-filtered provider/import/read API, migrations and authenticated frontend exist | DSE access/rights, historical ingestion, corporate actions, freshness and reconciliation | Source rights gate, import quarantine and point-in-time coverage enforced | Market-data tests and migration/RLS smoke checks | External DSE permissions and credentials | **Architecture complete / external data blocked** |
+| Academic research | Workspaces, statistics, projects and immutable calculation snapshots exist | Deterministic replay UI is open PR #139; export and revision-diff completeness need audit | Save/load, owner isolation, replay pinned versions, export and source notes | Snapshot validation tests and replay route in PR #139 | Supabase staging; approved project schema | **Partially complete** |
+| Investment thesis | Ledger domain, demo workspace and thesis ledger UI exist | Durable governance, revisions, scenarios and reproducible report export | Created revisions remain immutable; scenarios and assumptions carry provenance | Thesis ledger/API tests | Approved Supabase/application contract | **Partially complete** |
+| Infra/security | RLS migrations, private bucket and readiness gates exist | Live database/service credentials, malware host, shared secret, staging, backup and monitoring | `/ready` 200 in staging; private evidence and role tests pass | Migration smoke scripts; issuer/market security tests | Owner-approved infrastructure | **Blocked by server-only dependencies** |
+
+## 4. Highest-priority verified defect
+
+The primary verified UX defect is route-specific shell duplication: the homepage has a complete sidebar but other workspaces create their own shells or headers. Navigation is therefore inconsistent, and several top-level controls are decorative or route-specific. The first implementation step is a shared application shell and route-aware navigation.
+
+## 5. Immediate implementation sequence
+
+1. Add a shared client application shell with consistent sidebar, mobile drawer, breadcrumb, sign-in/account control and active route state.
+2. Update the dashboard to show real repository/status values and remove decorative controls/dead links.
+3. Replace route-local sidebar duplication by wrapping existing workspaces in the shared shell, preserving their working panels.
+4. Add focused route/navigation tests.
+5. Re-run web quality gates and API tests.
+6. Audit remaining open PRs before integrating them; do not merge or alter production.
+
+## 6. Explicit blockers
+
+- `TEI_DATABASE_URL`
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `TEI_CLAMD_HOST`
+- `TEI_API_SHARED_SECRET`
+
+These names are recorded only. Values were not retrieved, printed or changed. No production secrets or configuration were modified.
+
+## 7. Verification completed for this milestone
+
+- Web lint: passed, with no warnings after removing the two identified unused declarations.
+- Web TypeScript typecheck: passed.
+- Web Vitest suite: 5 files, 31 tests passed.
+- Next.js production build: passed; all 23 routes generated/static or server-rendered as expected.
+- API suite: 666 tests passed in an isolated local virtual environment.
+- Browser smoke check: dashboard and `/equity-valuation` render; the shared sidebar and active route state are visible, route-local topbars are suppressed, and the mobile navigation drawer is responsive.
+- Local dev server and dashboard route HTTP checks: passed.
+
+## 8. Remaining milestone
+
+The next verified priority is issuer-report extraction and workspace integration. Continue with open PRs #121-125 only after comparing their diffs to `main`, and do not merge or merge into main without owner approval. Live staging remains blocked until the four server-only dependencies are configured by the owner/operator.

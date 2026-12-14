@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { TeiAppShell } from "@/components/tei-app-shell";
 import "./globals.css";
 import "../features/issuer-reports/issuer-reports.css";
 import "../features/portfolio-risk/portfolio-risk.css";
@@ -22,7 +23,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <TeiAppShell>{children}</TeiAppShell>
+      </body>
     </html>
   );
 }
