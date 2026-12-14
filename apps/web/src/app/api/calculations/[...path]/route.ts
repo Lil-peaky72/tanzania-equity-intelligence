@@ -33,6 +33,7 @@ const ALLOWED_CALCULATIONS = new Set([
   "portfolio/xirr",
   "portfolio/covariance",
   "portfolio/risk",
+  "portfolio/efficient-frontier",
   "portfolio/annualize",
   "benchmark/performance",
 ]);

@@ -268,3 +268,22 @@ The TEI Supabase project now has an additive `public.research_calculation_runs` 
 - Removed the dashboard's duplicate shell and replaced placeholder dashboard metric values with repository-verified captured issuer/data/migration counts.
 - Suppressed route-local duplicate sidebar/topbar shells for the equity and financial workspaces while preserving their working model panels.
 - Verified Next.js lint, typecheck, 31 Vitest tests, production build and 666 API tests.
+
+## 12. Portfolio efficient-frontier API and workspace — 14 December 2026
+
+- Added `POST /api/v1/calculations/portfolio/efficient-frontier`, reusing the
+  existing aligned-return covariance analysis and Markowitz optimizer.
+  Arithmetic sample means are used as explicit period-return expectations;
+  unsupported or infeasible targets and invalid covariance systems fail
+  through the existing calculation validation.
+- Added a typed same-origin proxy allowlist entry and a portfolio workspace
+  form for aligned returns, asset identifiers, and target returns. The
+  responsive result table shows target/achieved return, volatility, and
+  allocations; unconstrained short-selling/leverage and the no-market-data
+  assumption are disclosed.
+- Tests: API suite **669 passed**; web lint, typecheck, and **31 Vitest tests**
+  passed; production build passed; Playwright **150/150 passed** across the
+  six supported viewports, including the mocked frontier submission/render.
+- Limitation: no live staging API, persistent portfolio workspace, or saved
+  frontier snapshot was exercised. The browser test mocks the API; no market
+  data or production configuration was changed.

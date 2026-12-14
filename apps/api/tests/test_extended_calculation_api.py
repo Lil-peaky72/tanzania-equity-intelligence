@@ -114,6 +114,53 @@ def test_portfolio_risk_endpoint_rejects_unaligned_or_invalid_weights():
     assert validation["status"] in {"passed", "warning", "failed"}
 
 
+def test_portfolio_efficient_frontier_endpoint_uses_aligned_returns_and_targets():
+    response = client.post(
+        "/api/v1/calculations/portfolio/efficient-frontier",
+        json={
+            "asset_ids": ["CRDB", "NMB"],
+            "asset_returns": [
+                ["0.01", "0.02", "0.03", "0.04"],
+                ["-0.01", "0.03", "0.04", "0.10"],
+            ],
+            "target_returns": ["0.03", "0.04"],
+        },
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["calculation"] == "portfolio_efficient_frontier"
+    points = payload["result"]["points"]
+    assert len(points) == 2
+    assert [point["target_return"] for point in points] == ["0.03", "0.04"]
+    assert all(point["asset_ids"] == ["CRDB", "NMB"] for point in points)
+    assert all(point["standard_deviation"] is not None for point in points)
+
+
+def test_portfolio_efficient_frontier_rejects_misaligned_returns():
+    response = client.post(
+        "/api/v1/calculations/portfolio/efficient-frontier",
+        json={
+            "asset_ids": ["CRDB", "NMB"],
+            "asset_returns": [["0.01", "0.02"], ["0.03"]],
+            "target_returns": ["0.02"],
+        },
+    )
+    assert response.status_code == 422
+
+
+def test_portfolio_efficient_frontier_rejects_unknown_request_fields():
+    response = client.post(
+        "/api/v1/calculations/portfolio/efficient-frontier",
+        json={
+            "asset_ids": ["CRDB", "NMB"],
+            "asset_returns": [["0.01", "0.02"], ["0.02", "0.03"]],
+            "target_returns": ["0.02"],
+            "approve_data": True,
+        },
+    )
+    assert response.status_code == 422
+
+
 def test_earnings_quality_endpoint_returns_transparent_indicators():
     response = client.post(
         "/api/v1/calculations/earnings-quality/analyze",

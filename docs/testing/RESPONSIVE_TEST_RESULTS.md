@@ -2,7 +2,7 @@
 
 ## Automated suite
 
-Playwright 1-worker smoke suite: 144/144 route and workflow checks passed.
+Playwright 1-worker smoke suite: 150/150 route and workflow checks passed.
 
 ## Screen sizes
 
@@ -37,7 +37,9 @@ screener filtering were exercised with mocked API responses at all six
 viewport sizes. These browser tests do not represent live Supabase or staging
 authorization. Unauthenticated market and issuer API proxy requests were also
 verified to return HTTP 401, and the issuer-report workspace restored its
-session and loaded a mocked report through the protected proxy.
+session and loaded a mocked report through the protected proxy. The portfolio
+efficient-frontier form submitted aligned returns and displayed a mocked
+frontier result at each viewport.
 The suite is in `tests/e2e/responsive-smoke.spec.ts`.
 
 ## Implementation
@@ -48,6 +50,8 @@ The suite is in `tests/e2e/responsive-smoke.spec.ts`.
 - Route-local duplicate shells suppressed.
 - Portfolio-risk allocation card wraps correctly at 1024 px.
 - Search disclosure and issuer-workspace entry remain visible.
+- Efficient-frontier result table remains horizontally scrollable on narrow
+  screens without hiding asset allocations.
 
 ## Remaining limitations
 

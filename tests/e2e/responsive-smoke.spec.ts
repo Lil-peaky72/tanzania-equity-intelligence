@@ -116,6 +116,53 @@ for (const viewport of viewports) {
       await expect(page.getByRole("status")).toContainText("Profile saved");
     });
 
+    test("portfolio efficient frontier submits aligned returns and renders allocations", async ({ page }) => {
+      await page.route("**/api/calculations/portfolio/efficient-frontier", async route => {
+        expect(route.request().postDataJSON()).toEqual({
+          asset_ids: ["CRDB", "NMB"],
+          asset_returns: [
+            ["0.01", "0.02", "0.03", "0.04"],
+            ["-0.01", "0.03", "0.04", "0.10"],
+          ],
+          target_returns: ["0.03", "0.04"],
+        });
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            calculation: "portfolio_efficient_frontier",
+            methodology_version: "1.0.0",
+            result: {
+              method_version: "1.0.0",
+              points: [{
+                asset_ids: ["CRDB", "NMB"],
+                weights: [["CRDB", "0.6"], ["NMB", "0.4"]],
+                expected_return: "0.03",
+                target_return: "0.03",
+                standard_deviation: "0.12",
+              }, {
+                asset_ids: ["CRDB", "NMB"],
+                weights: [["CRDB", "0.4"], ["NMB", "0.6"]],
+                expected_return: "0.04",
+                target_return: "0.04",
+                standard_deviation: "0.14",
+              }],
+            },
+          }),
+        });
+      });
+      await page.goto("/portfolio-risk");
+      await page.getByLabel("Asset returns (decimal fractions)").fill(
+        "0.01, 0.02, 0.03, 0.04\n-0.01, 0.03, 0.04, 0.10",
+      );
+      await page.getByLabel("Asset identifiers, in return-row order").fill("CRDB\nNMB");
+      await page.getByLabel("Target period returns (decimal fractions)").fill("0.03, 0.04");
+      await page.getByRole("button", { name: "Calculate efficient frontier" }).click();
+      await expect(page.getByRole("table", { name: "Minimum-variance portfolios for the supplied target returns" })).toBeVisible();
+      await expect(page.getByRole("cell", { name: "12%" })).toBeVisible();
+      await expect(page.getByRole("columnheader", { name: "CRDB weight" })).toBeVisible();
+    });
+
     test("market CSV import reports accepted and quarantined rows", async ({ page }) => {
       await page.route("**/api/research-auth/session", route => route.fulfill({
         status: 200,

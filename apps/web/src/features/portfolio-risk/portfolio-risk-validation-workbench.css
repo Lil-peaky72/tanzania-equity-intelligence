@@ -39,7 +39,43 @@
 .pvw-metrics article { display: grid; gap: .3rem; padding: .75rem; border-radius: 10px; background: var(--muted, #f5f6f7); }
 .pvw-metrics span { color: var(--muted-foreground, #63717c); font-size: .72rem; }
 .pvw-metrics strong { font-size: 1rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.pvw-frontier { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--border, #dce3e8); }
+.pvw-frontier h3 { margin: 0; font-size: .95rem; }
+.pvw-frontier > p { margin: .35rem 0 0; color: var(--muted-foreground, #63717c); font-size: .8rem; line-height: 1.5; }
+.pvw-frontier-form {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .85rem; margin-top: .9rem; align-items: end;
+}
+.pvw-frontier-form label { display: grid; gap: .4rem; min-width: 0; }
+.pvw-frontier-form label > span { font-size: .8rem; font-weight: 650; }
+.pvw-frontier-form textarea, .pvw-frontier-form input {
+  width: 100%; border: 1px solid var(--border, #dce3e8); border-radius: 9px;
+  background: var(--background, #fff); color: inherit; padding: .7rem;
+  font: inherit; font-size: .82rem; resize: vertical;
+}
+.pvw-frontier-form small, .pvw-frontier-results > small {
+  color: var(--muted-foreground, #63717c); font-size: .72rem; line-height: 1.4;
+}
+.pvw-frontier-form button {
+  display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+  grid-column: 1 / -1; justify-self: start; border: 0; border-radius: 9px;
+  padding: .65rem .9rem; background: #173f36; color: white; font: inherit;
+  font-size: .82rem; font-weight: 650; cursor: pointer;
+}
+.pvw-frontier-form button:disabled { opacity: .6; cursor: wait; }
+.pvw-frontier-results { margin-top: .9rem; }
+.pvw-table-scroll { width: 100%; overflow-x: auto; }
+.pvw-table-scroll table { width: 100%; border-collapse: collapse; font-size: .78rem; }
+.pvw-table-scroll caption { padding: .5rem; text-align: left; color: var(--muted-foreground, #63717c); }
+.pvw-table-scroll th, .pvw-table-scroll td {
+  padding: .55rem .65rem; border-bottom: 1px solid var(--border, #dce3e8);
+  text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.pvw-table-scroll th:first-child, .pvw-table-scroll td:first-child { text-align: left; }
+.pvw-table-scroll th { color: var(--muted-foreground, #63717c); font-weight: 650; }
+.pvw-frontier-results > small { display: block; margin-top: .55rem; }
 @media (max-width: 700px) {
   .pvw-form { grid-template-columns: 1fr; }
   .pvw-metrics { grid-template-columns: 1fr; }
+  .pvw-frontier-form { grid-template-columns: 1fr; }
 }

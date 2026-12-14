@@ -168,3 +168,25 @@ dependencies and approved staging Auth users/issuer roles listed in this plan.
 - Remaining end-to-end report approval, academic persistence/export, portfolio
   saved-workspace and DSE rights-filter workflows still require configured
   isolated staging dependencies. Production was not changed.
+
+## 12. Portfolio efficient-frontier integration — 14 December 2026
+
+- Exposed the existing Markowitz efficient-frontier engine through the
+  service-protected calculation API. The endpoint derives sample covariance
+  and arithmetic expected returns from caller-supplied aligned periodic
+  returns, then calculates only the explicitly requested target returns.
+- Connected the portfolio-risk workspace to the same-origin calculation
+  proxy. Users can enter identifiers, aligned returns, and target returns;
+  results show achieved return, volatility, and asset weights. The interface
+  discloses the arithmetic-mean assumption and unconstrained short selling/
+  leverage. It does not retrieve or fabricate market data.
+- Added API contract tests for valid outputs, unaligned-return rejection and
+  strict unknown-field rejection, plus a mocked browser workflow at each
+  required viewport.
+- Verification: 669 API tests, web lint/typecheck and 31 Vitest tests passed;
+  production build passed; Playwright passed 150/150 across
+  1920×1080, 1366×768, 1024×768, 768×1024, 390×844 and 360×800.
+- Boundaries: the browser calculation workflow uses mocked responses.
+  Portfolio input persistence, saved calculation snapshots, and live
+  authenticated staging API behavior remain unverified; no market data or
+  production configuration was changed.

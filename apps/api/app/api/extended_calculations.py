@@ -50,6 +50,12 @@ from app.domains.quantitative_finance.portfolio_analytics import (
     calculate_portfolio_risk,
     calculate_return_statistics,
 )
+from app.domains.quantitative_finance.portfolio_covariance import (
+    covariance_matrix_from_values,
+)
+from app.domains.quantitative_finance.portfolio_optimization import (
+    calculate_efficient_frontier,
+)
 from app.domains.quantitative_finance.trading_comparables import (
     calculate_implied_share_price,
     calculate_peer_median_multiple,
@@ -192,6 +198,12 @@ class PortfolioReturnStatisticsRequest(StrictRequest):
 class PortfolioCovarianceRequest(StrictRequest):
     asset_returns: list[list[Decimal]] = Field(min_length=1, max_length=100)
     
+
+class PortfolioEfficientFrontierRequest(StrictRequest):
+    asset_ids: list[str] = Field(min_length=2, max_length=100)
+    asset_returns: list[list[Decimal]] = Field(min_length=2, max_length=100)
+    target_returns: list[Decimal] = Field(min_length=1, max_length=100)
+
 
 class PortfolioRiskRequest(PortfolioCovarianceRequest):
     weights: list[Decimal] = Field(min_length=1, max_length=100)
@@ -391,6 +403,25 @@ def portfolio_covariance(payload: PortfolioCovarianceRequest):
     return _calculate("portfolio_covariance", lambda: calculate_covariance_analysis(
         payload.asset_returns
     ))
+
+
+@router.post("/portfolio/efficient-frontier")
+def portfolio_efficient_frontier(payload: PortfolioEfficientFrontierRequest):
+    def operation():
+        covariance = calculate_covariance_analysis(payload.asset_returns)
+        covariance_matrix = covariance_matrix_from_values(
+            payload.asset_ids, covariance.covariance_matrix
+        )
+        expected_returns = dict(
+            zip(payload.asset_ids, covariance.asset_means, strict=True)
+        )
+        return calculate_efficient_frontier(
+            expected_returns=expected_returns,
+            covariance_matrix=covariance_matrix,
+            target_returns=payload.target_returns,
+        )
+
+    return _calculate("portfolio_efficient_frontier", operation)
 
 
 @router.post("/portfolio/risk")

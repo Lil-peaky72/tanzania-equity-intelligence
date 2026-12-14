@@ -5,9 +5,9 @@
 | Test area | Result |
 |---|---|
 | Web lint/typecheck/Vitest | Passed |
-| API pytest suite | 666 passed |
+| API pytest suite | 669 passed |
 | Next.js production build | Passed |
-| Playwright responsive/auth/issuer-report/market-import/company-research suite | 144/144 passed |
+| Playwright responsive/auth/issuer-report/market-import/company-research/portfolio suite | 150/150 passed |
 | Market CSV import parser tests | 8 passed |
 | Identity RLS staging smoke | Passed |
 | Issuer workflow RLS staging smoke | Passed |
@@ -22,7 +22,7 @@
 | 1 Dashboard → issuer search/profile/statements/ratios | Blocked for live staging | No hosted staging issuer records or public issuer search contract |
 | 2 Issuer upload → evidence → entry → validation → approval | Blocked | Database URL, service role, malware scanner and shared secret remain unavailable |
 | 3 DSE CSV → quarantine → rights-filtered dashboard | Parser and mocked browser workflow passed; live staging blocked | DSE rights remain unassessed; staging auth/hosted API not configured |
-| 4 Portfolio → assets → returns → risk → frontier | Calculation tests pass; browser E2E partial | Calculation suite passed; live saved-workspace persistence is not configured |
+| 4 Portfolio → assets → returns → risk → frontier | API and mocked browser workflow passed | Efficient-frontier endpoint validates aligned input and renders allocations; live saved-workspace persistence is not configured |
 | 5 Academic → dataset → analysis → snapshot → export | Unit/routes present; browser E2E blocked | Staging Supabase auth and owner-scoped snapshot endpoint unavailable |
 | 6 Mobile sign-in → dashboard → analysis → issuer review | Blocked | Approved staging accounts and issuer roles unavailable |
 
@@ -60,6 +60,14 @@ performed.
 - The CSV browser test uses a mocked API response; the eight importer tests
   exercise parser/quarantine/duplicate behavior. No staging import was
   executed and no DSE market data was loaded.
+- Portfolio risk and efficient-frontier browser workflows use mocked
+  calculation responses. The efficient-frontier API is independently covered
+  for valid calculation output, unaligned series rejection, and strict request
+  fields; no live market observations or saved portfolio workspace were used.
+- The efficient-frontier calculation derives sample covariance and arithmetic
+  expected returns from aligned user-supplied periodic returns and displays
+  unconstrained short/leveraged allocations. It does not fetch or assume
+  DSE observations.
 - No migration or production configuration was changed. Hosted Supabase Auth,
   live role authorization, backend connectivity and actual issuer/report
   workflows remain unverified without approved staging credentials and

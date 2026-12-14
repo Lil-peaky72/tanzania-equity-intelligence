@@ -5,7 +5,6 @@ import { Activity, Calculator } from "lucide-react";
 import { postCalculation } from "@/lib/calculation-api";
 import { ModelValidationPanel, type ModelValidationReport } from "@/components/model-validation-panel";
 import "./portfolio-risk-validation-workbench.css";
-import "./portfolio-risk-validation-workbench.css";
 
 type PortfolioRiskResult = {
   expected_period_return: string;
@@ -17,6 +16,19 @@ type PortfolioRiskResult = {
   component_risk_contributions: string[];
   percentage_risk_contributions: string[];
   covariance_matrix: string[][];
+  method_version: string;
+};
+
+type EfficientFrontierPoint = {
+  asset_ids: string[];
+  weights: [string, string][];
+  expected_return: string;
+  target_return: string | null;
+  standard_deviation: string;
+};
+
+type EfficientFrontierResult = {
+  points: EfficientFrontierPoint[];
   method_version: string;
 };
 
@@ -35,13 +47,24 @@ function format(value: string): string {
   return Number.isFinite(n) ? n.toLocaleString("en-TZ", { maximumFractionDigits: 6 }) : value;
 }
 
+function formatPercent(value: string | null): string {
+  if (value === null) return "—";
+  const n = Number(value);
+  return Number.isFinite(n) ? `${(n * 100).toLocaleString("en-TZ", { maximumFractionDigits: 4 })}%` : value;
+}
+
 export function PortfolioRiskValidationWorkbench() {
   const [returnsText, setReturnsText] = useState("");
   const [weightsText, setWeightsText] = useState("");
+  const [assetIdsText, setAssetIdsText] = useState("");
+  const [targetReturnsText, setTargetReturnsText] = useState("");
   const [result, setResult] = useState<PortfolioRiskResult | null>(null);
   const [report, setReport] = useState<ModelValidationReport | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [frontier, setFrontier] = useState<EfficientFrontierResult | null>(null);
+  const [frontierError, setFrontierError] = useState("");
+  const [frontierLoading, setFrontierLoading] = useState(false);
 
   async function calculate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -65,6 +88,43 @@ export function PortfolioRiskValidationWorkbench() {
       setError(cause instanceof Error ? cause.message : "Portfolio risk calculation failed.");
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function calculateFrontier(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFrontierError("");
+    setFrontier(null);
+    try {
+      const assetReturns = parseSeries(returnsText);
+      const enteredIds = assetIdsText.split(/[\n,;]+/).map((value) => value.trim()).filter(Boolean);
+      const assetIds = enteredIds.length
+        ? enteredIds
+        : assetReturns.map((_, index) => `asset_${index + 1}`);
+      if (assetIds.length !== assetReturns.length || new Set(assetIds).size !== assetIds.length) {
+        throw new Error("Enter one unique asset identifier for each return row.");
+      }
+      const targetReturns = targetReturnsText
+        .split(/[\s,;]+/)
+        .map((value) => value.trim())
+        .filter(Boolean);
+      if (targetReturns.length < 2 || targetReturns.some((value) => !Number.isFinite(Number(value)))) {
+        throw new Error("Enter at least two valid target returns as decimal fractions.");
+      }
+      setFrontierLoading(true);
+      const response = await postCalculation<
+        { asset_ids: string[]; asset_returns: string[][]; target_returns: string[] },
+        EfficientFrontierResult
+      >("portfolio/efficient-frontier", {
+        asset_ids: assetIds,
+        asset_returns: assetReturns,
+        target_returns: targetReturns,
+      });
+      setFrontier(response.result);
+    } catch (cause) {
+      setFrontierError(cause instanceof Error ? cause.message : "Efficient frontier calculation failed.");
+    } finally {
+      setFrontierLoading(false);
     }
   }
 
@@ -104,6 +164,54 @@ export function PortfolioRiskValidationWorkbench() {
           <ModelValidationPanel report={report} />
         </div>
       )}
+      <section className="pvw-frontier" aria-labelledby="pvw-frontier-title">
+        <h3 id="pvw-frontier-title">Markowitz efficient frontier</h3>
+        <p>Uses arithmetic means and sample covariance from the aligned returns above. Short selling and unrestricted leverage are permitted; no market data is fetched.</p>
+        <form className="pvw-frontier-form" onSubmit={calculateFrontier}>
+          <label>
+            <span>Asset identifiers, in return-row order</span>
+            <textarea value={assetIdsText} onChange={(event) => setAssetIdsText(event.target.value)} rows={2} placeholder={"CRDB\nNMB"} />
+            <small>Leave blank to use asset_1, asset_2, and so on.</small>
+          </label>
+          <label>
+            <span>Target period returns (decimal fractions)</span>
+            <input value={targetReturnsText} onChange={(event) => setTargetReturnsText(event.target.value)} placeholder="0.02, 0.03, 0.04" required />
+            <small>Enter at least two distinct feasible targets.</small>
+          </label>
+          <button type="submit" disabled={frontierLoading}>
+            <Activity size={16} /> {frontierLoading ? "Calculating…" : "Calculate efficient frontier"}
+          </button>
+        </form>
+        {frontierError && <p className="pvw-error" role="alert">{frontierError}</p>}
+        {frontier && (
+          <div className="pvw-frontier-results" aria-live="polite">
+            <div className="pvw-table-scroll">
+              <table>
+                <caption>Minimum-variance portfolios for the supplied target returns</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Target return</th>
+                    <th scope="col">Achieved return</th>
+                    <th scope="col">Period volatility</th>
+                    {frontier.points[0]?.asset_ids.map((assetId) => <th scope="col" key={assetId}>{assetId} weight</th>)}
+                  </tr>
+                </thead>
+                <tbody>
+                  {frontier.points.map((point) => (
+                    <tr key={`${point.target_return}-${point.expected_return}`}>
+                      <td>{formatPercent(point.target_return)}</td>
+                      <td>{formatPercent(point.expected_return)}</td>
+                      <td>{formatPercent(point.standard_deviation)}</td>
+                      {point.weights.map(([assetId, weight]) => <td key={assetId}>{formatPercent(weight)}</td>)}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <small>Methodology version {frontier.method_version}. Weight percentages may be negative or exceed 100% because short selling and leverage are unconstrained.</small>
+          </div>
+        )}
+      </section>
     </section>
   );
 }
