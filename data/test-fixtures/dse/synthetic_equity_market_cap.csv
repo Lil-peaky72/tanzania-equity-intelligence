@@ -1,0 +1,2 @@
+instrument_code,trade_date,market_cap,currency_code,source_record_reference
+SYNTH_TEST,2026-12-01,1000000000.00,TZS,synthetic-interface-fixture-cap-001

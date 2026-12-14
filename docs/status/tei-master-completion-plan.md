@@ -77,3 +77,44 @@ These names are recorded only. Values were not retrieved, printed or changed. No
 ## 8. Remaining milestone
 
 The next verified priority is issuer-report extraction and workspace integration. Continue with open PRs #121-125 only after comparing their diffs to `main`, and do not merge or merge into main without owner approval. Live staging remains blocked until the four server-only dependencies are configured by the owner/operator.
+
+## 9. Additional completion audit — 14 December 2026
+
+### Frontend responsiveness
+
+- Added a root-level Playwright suite covering 6 critical routes at 6 required
+  viewport sizes: 36/36 route checks passed.
+- Fixed `/portfolio-risk` horizontal overflow at 1024 × 768 by changing the
+  at-a-glance value card to a wrapping 1250 px breakpoint grid.
+- Verified shared sidebar, top navigation and mobile drawer behavior.
+
+### Database staging
+
+- PostgreSQL 16 isolated staging container: passed clean application of all 11
+  repository migrations.
+- Final clean staging schema: 24 public tables, 24 RLS-enabled tables,
+  25 policies and 61 indexes.
+- Identity RLS smoke: passed.
+- Issuer workflow RLS/issuer-scope smoke: passed.
+- Market-data migration/rights gate smoke: passed.
+- No production database or configuration was changed.
+
+### Research-capture staging validation
+
+- 32 existing reference JSON files parsed and validated.
+- 408 pending candidates created in memory for staging validation.
+- 0 approved candidates, 0 duplicate observations and 0 conflicts.
+- Classification remained `research_capture_not_approved_for_publication`.
+- Import summary: `docs/data/issuer-research-capture-import-summary.json`.
+
+### Synthetic DSE fixtures
+
+- Added synthetic equity bar, index level, market-cap and market-summary CSV
+  fixtures under `data/test-fixtures/dse/`.
+- DSE official source remains `unassessed`.
+- No real, licensed or official DSE market observation was created or claimed.
+
+### External blockers
+
+Live browser E2E workflows remain blocked by the missing server-only
+dependencies and approved staging Auth users/issuer roles listed in this plan.

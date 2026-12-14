@@ -14,6 +14,10 @@
     "build": "npm run build --workspace @tei/web",
     "lint": "npm run lint --workspace @tei/web",
     "test": "npm run test --workspace @tei/web",
-    "typecheck": "npm run typecheck --workspace @tei/web"
+    "typecheck": "npm run typecheck --workspace @tei/web",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0"
   }
 }

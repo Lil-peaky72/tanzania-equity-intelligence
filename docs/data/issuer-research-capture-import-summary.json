@@ -1,0 +1,238 @@
+{
+  "accepted_candidates": 408,
+  "accepted_files": 32,
+  "approved_rows": 0,
+  "classification": "research_capture_not_approved_for_publication",
+  "conflicting_rows": 0,
+  "conflicts": [],
+  "duplicate_rows": 0,
+  "files": [
+    {
+      "candidate_count": 5,
+      "error": null,
+      "path": "data/reference/issuer-financial-facts-fy2020-dse-addendum.json",
+      "sha256": "b37efbfa96ef5f98bc209c69c4b0ca15ee9001d4d50b29d8cabec94950ebe296",
+      "status": "accepted"
+    },
+    {
+      "candidate_count": 7,
+      "error": null,
+      "path": "data/reference/issuer-financial-facts-fy2020-swis-addendum.json",
+      "sha256": "05229d8ab19b3b1db0bf5dc4e900546175b2474f308b147b800877ebeb16e026",
+      "status": "accepted"
+    },
+    {
+      "candidate_count": 5,
+      "error": null,
+      "path": "data/reference/issuer-financial-facts-fy2020-tol-gases-addendum.json",
+      "sha256": "6e332a9bb6d74b85b50e9d4c338ff5f70eedfa67060ad484620998ff9f70db04",
+      "status": "accepted"
+    },
+    {
+      "candidate_count": 8,
+      "error": null,
+      "path": "data/reference/issuer-financial-facts-fy2020-tpcc-addendum.json",
+      "sha256": "eaa04baa65153e54baab8b3a2c679c088ac0f66e63abdb072e5032c742b9dcfc",
+      "status": "accepted"
+    },
+    {
+      "candidate_count": 43,
+      "error": null,
+      "path": "data/reference/issuer-financial-facts-fy2020.json",
+      "sha256": "13ffec370b576d98927309fb7cb757b73a26360dc7c3387d2016abac465e2410",
+      "status": "accepted"
+    },
+    {
+      "candidate_count": 5,
+      "error": null,
+      "path": "data/reference/issuer-financial-facts-fy2021-dse-addendum.json",
+      "sha256": "9b604d198f32441aad491b212163a6cc09685cdfd0b6593c325fb5cb1fcf5bad",
+      "status": "accepted"
+    },
+    {
+      "candidate_count": 7,
+      "error": null,
+      "path": "data/reference/issuer-financial-facts-fy2021-swis-addendum.json",
+      "sha256": "7349236d3297bf10c4d85738c785d54868ed5ca9f686200ccfa8e284103e90fd",
+      "status": "accepted"
+    },
+    {
+      "candidate_count": 7,
+      "error": null,
+      "path": "data/reference/issuer-financial-facts-fy2021-tol-gases-addendum.json",
+      "sha256": "2dca67a7fada79d28d171b5f8a9f8666a505d7c9205aaf656d26b33bb858ce38",
+      "status": "accepted"
+    },
+    {
+      "candidate_count": 8,
+      "error": null,
+      "path": "data/reference/issuer-financial-facts-fy2021-tpcc-addendum.json",
+      "sha256": "22a2aebc29fdd1a1450037142cec6f98e0d83063b454fbc00c9857c57e242708",
+      "status": "accepted"
+    },
+    {
+      "candidate_count": 42,
+      "error": null,
+      "path": "data/reference/issuer-financial-facts-fy2021.json",
+      "sha256": "3392a478a71240069bc5df8d702143affb4ee1eda2e8c85eb260b725e260fa46",
+      "status": "accepted"
+    },
+    {
+      "candidate_count": 5,
+      "error": null,
+      "path": "data/reference/issuer-financial-facts-fy2022-dse-addendum.json",
+      "sha256": "d1a4a3ed9f61323b051719c4dbb1890781980c2eb58368aa792eac61ed6f1903",
+      "status": "accepted"
+    },
+    {
+      "candidate_count": 9,
+      "error": null,
+      "path": "data/reference/issuer-financial-facts-fy2022-swis-addendum.json",
+      "sha256": "5654d43e73526f72940a6070685a39fe896c292d152574d6b5184e7fef70ec64",
+      "status": "accepted"
+    },
+    {
+      "candidate_count": 7,
+      "error": null,
+      "path": "data/reference/issuer-financial-facts-fy2022-tol-gases-addendum.json",
+      "sha256": "d9b8c4c463879a367a7ab14413bcaff8f52c857f63829bd67d6e68528df32849",
+      "status": "accepted"
+    },
+    {
+      "candidate_count": 8,
+      "error": null,
+      "path": "data/reference/issuer-financial-facts-fy2022-tpcc-addendum.json",
+      "sha256": "7e4a2984e8ca59efae51f2766d492a7474258c9861ae7f01816e3743b35448ec",
+      "status": "accepted"
+    },
+    {
+      "candidate_count": 46,
+      "error": null,
+      "path": "data/reference/issuer-financial-facts-fy2022.json",
+      "sha256": "0ec1964439be8738d4341e0fc5c3e809d8e289c626a1a84b3a913b46db73169f",
+      "status": "accepted"
+    },
+    {
+      "candidate_count": 5,
+      "error": null,
+      "path": "data/reference/issuer-financial-facts-fy2023-dse-addendum.json",
+      "sha256": "b5a747d7a61d9d20114a746bd339d083eda84498a04b2346e223897e7eaa5355",
+      "status": "accepted"
+    },
+    {
+      "candidate_count": 9,
+      "error": null,
+      "path": "data/reference/issuer-financial-facts-fy2023-swis-addendum.json",
+      "sha256": "32b516d11c9d086b7408763d36af2b554f500e5c9a794cc8d09fe4f3766a518d",
+      "status": "accepted"
+    },
+    {
+      "candidate_count": 7,
+      "error": null,
+      "path": "data/reference/issuer-financial-facts-fy2023-tol-gases-addendum.json",
+      "sha256": "fddde8cee33d34bb3ada0d57eeb35da07a8272b46ab98433570904d2527ae448",
+      "status": "accepted"
+    },
+    {
+      "candidate_count": 8,
+      "error": null,
+      "path": "data/reference/issuer-financial-facts-fy2023-tpcc-addendum.json",
+      "sha256": "4dc7fc59cb0b9cce17b42c1b8566056c2ca59ee01f0c4827b3b2ecbeed34aed0",
+      "status": "accepted"
+    },
+    {
+      "candidate_count": 41,
+      "error": null,
+      "path": "data/reference/issuer-financial-facts-fy2023.json",
+      "sha256": "684908aa18583315f9766c38fc15ef42b420f8255f3b4cb9895743790d4da32b",
+      "status": "accepted"
+    },
+    {
+      "candidate_count": 14,
+      "error": null,
+      "path": "data/reference/issuer-financial-facts-fy2024-addendum-tcc-dcb.json",
+      "sha256": "1ebfa6ba162efe5375cb7321c775a1c69d0e112b27ee7fb30aafc07cd462f169",
+      "status": "accepted"
+    },
+    {
+      "candidate_count": 5,
+      "error": null,
+      "path": "data/reference/issuer-financial-facts-fy2024-dse-addendum.json",
+      "sha256": "7526712b768b4369d0d70676b2223cb5f5b70dc58be3dea4d6c9ca2cdd488a0e",
+      "status": "accepted"
+    },
+    {
+      "candidate_count": 8,
+      "error": null,
+      "path": "data/reference/issuer-financial-facts-fy2024-swis-addendum.json",
+      "sha256": "58f508ba3dbe2ae3ae08ed5abfa282cbb92230eb9f60e222ed90ba22d49e0137",
+      "status": "accepted"
+    },
+    {
+      "candidate_count": 7,
+      "error": null,
+      "path": "data/reference/issuer-financial-facts-fy2024-tol-gases-addendum.json",
+      "sha256": "02cdc1c8514952be99f35efb2704aa635b117f5149ce19620bca7c08e52e9bf0",
+      "status": "accepted"
+    },
+    {
+      "candidate_count": 8,
+      "error": null,
+      "path": "data/reference/issuer-financial-facts-fy2024-tpcc-addendum.json",
+      "sha256": "2bf4972fbd45f3e1162609eec430c2000d64deb67275fdc0c13dd694e0f7b562",
+      "status": "accepted"
+    },
+    {
+      "candidate_count": 14,
+      "error": null,
+      "path": "data/reference/issuer-financial-facts-fy2024.json",
+      "sha256": "78c82c109f728a6722b18cf837c10b4bd9feed6e0fc5085945bbf8b7525b0477",
+      "status": "accepted"
+    },
+    {
+      "candidate_count": 15,
+      "error": null,
+      "path": "data/reference/issuer-financial-facts-fy2025-addendum-tcc-dcb.json",
+      "sha256": "0c75f3afeb5ca2ed200adb0d1cd00af044ffe4021d85d605fa96559d6695f37c",
+      "status": "accepted"
+    },
+    {
+      "candidate_count": 5,
+      "error": null,
+      "path": "data/reference/issuer-financial-facts-fy2025-dse-addendum.json",
+      "sha256": "bb8801c9ff536877cf51b77ffcdac9cd3068a717a7ea988c318cc150faf3f2d2",
+      "status": "accepted"
+    },
+    {
+      "candidate_count": 8,
+      "error": null,
+      "path": "data/reference/issuer-financial-facts-fy2025-swis-addendum.json",
+      "sha256": "f677af6b0c535402939504e5ef7ea984955dbe6e8b7f40200d778dffd8ca922e",
+      "status": "accepted"
+    },
+    {
+      "candidate_count": 7,
+      "error": null,
+      "path": "data/reference/issuer-financial-facts-fy2025-tol-gases-addendum.json",
+      "sha256": "7c64c428a221000f7d85200ad0e5a2ed72f7727df1aa434d173ee692c026139b",
+      "status": "accepted"
+    },
+    {
+      "candidate_count": 8,
+      "error": null,
+      "path": "data/reference/issuer-financial-facts-fy2025-tpcc-addendum.json",
+      "sha256": "2174ab4b4ee119ee04bead80ca8b963cb003f02aa2c030bfcb577bad82a500a8",
+      "status": "accepted"
+    },
+    {
+      "candidate_count": 27,
+      "error": null,
+      "path": "data/reference/issuer-financial-facts-fy2025.json",
+      "sha256": "9659bbb58b89555d5b1cf88824ce985688a04e16444e737c1194df1e2b592397",
+      "status": "accepted"
+    }
+  ],
+  "import_mode": "staging_validation_only",
+  "quarantined_rows": 0,
+  "rejected_files": 0
+}

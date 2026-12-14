@@ -1241,12 +1241,20 @@
   }
 
   .risk-value-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(140px, .35fr);
     gap: 17px;
   }
 
   .risk-value-return,
   .risk-value-composition {
     padding-left: 17px;
+  }
+
+  .risk-value-composition {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-width: 0;
   }
 }
 

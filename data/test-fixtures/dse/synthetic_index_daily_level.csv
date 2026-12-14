@@ -1,0 +1,3 @@
+index_code,trade_date,close_level,currency_code,source_record_reference
+SYNTH_INDEX,2026-12-01,1250.25,TZS,synthetic-interface-fixture-index-001
+SYNTH_INDEX,2026-12-02,1261.50,TZS,synthetic-interface-fixture-index-002
