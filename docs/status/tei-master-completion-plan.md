@@ -136,6 +136,9 @@ dependencies and approved staging Auth users/issuer roles listed in this plan.
   access tokens. The existing CSV endpoint is connected to the UI with source
   code, four series schemas, batch hash/counts, quarantine rows, and clear
   rights warnings.
+- Routed the issuer-report workflow through the same HttpOnly session and
+  same-origin API proxy. The workspace restores session/report state without
+  keeping access tokens in browser component state.
 - Corrected frontend market-source, coverage and price field mappings to the
   API's actual response contracts.
 
@@ -144,8 +147,8 @@ dependencies and approved staging Auth users/issuer roles listed in this plan.
 - `npm run lint`, `npm run typecheck`, `npm test` (31 tests), and production
   build passed.
 - API suite: 666 passed; focused market CSV parser suite: 8 passed.
-- Playwright: 138/138 responsive, mocked Auth/profile, approved company
-  research/screener, and mocked market CSV
+- Playwright: 144/144 responsive, mocked Auth/profile, issuer-report session
+  restoration, approved company research/screener, and mocked market CSV
   import checks passed, including unauthenticated proxy rejection, across
   1920×1080, 1366×768, 1024×768, 768×1024, 390×844, and 360×800.
 - Browser authentication and market-import workflows use mocked API responses.

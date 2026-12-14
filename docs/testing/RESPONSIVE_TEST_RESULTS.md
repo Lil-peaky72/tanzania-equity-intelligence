@@ -2,7 +2,7 @@
 
 ## Automated suite
 
-Playwright 1-worker smoke suite: 138/138 route and workflow checks passed.
+Playwright 1-worker smoke suite: 144/144 route and workflow checks passed.
 
 ## Screen sizes
 
@@ -36,7 +36,8 @@ accepted/quarantined-row presentation, approved company research, and concept
 screener filtering were exercised with mocked API responses at all six
 viewport sizes. These browser tests do not represent live Supabase or staging
 authorization. Unauthenticated market and issuer API proxy requests were also
-verified to return HTTP 401.
+verified to return HTTP 401, and the issuer-report workspace restored its
+session and loaded a mocked report through the protected proxy.
 The suite is in `tests/e2e/responsive-smoke.spec.ts`.
 
 ## Implementation

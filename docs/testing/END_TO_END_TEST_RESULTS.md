@@ -7,7 +7,7 @@
 | Web lint/typecheck/Vitest | Passed |
 | API pytest suite | 666 passed |
 | Next.js production build | Passed |
-| Playwright responsive/auth/market-import/company-research suite | 138/138 passed |
+| Playwright responsive/auth/issuer-report/market-import/company-research suite | 144/144 passed |
 | Market CSV import parser tests | 8 passed |
 | Identity RLS staging smoke | Passed |
 | Issuer workflow RLS staging smoke | Passed |
@@ -48,6 +48,9 @@ performed.
   and are reachable from shared navigation.
 - Market and issuer-research data proxies reject requests without an active
   shared session (HTTP 401 in the browser integration check).
+- Issuer-report workspace restores the shared cookie session and loads its
+  report through the authenticated issuer-report proxy in mocked browser
+  coverage.
 - Market intelligence now uses the shared HttpOnly-cookie session through a
   server-side API proxy. It shows source/coverage records, uses the API's
   actual field names, supports rights-filtered price queries and exposes the

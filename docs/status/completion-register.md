@@ -104,10 +104,13 @@ Implemented on the recovery branch:
 - Same-origin cookie-authenticated market-data API proxy, rights-filtered
   history reads, and browser CSV intake with import summary and quarantine
   display.
+- Same-origin cookie-authenticated issuer-report API proxy; the report
+  workspace restores the shared session rather than managing access tokens
+  in component state.
 - Shared sidebar and dashboard links for company research and screening.
 
 Verification: web lint, typecheck, 31 Vitest cases, production build, all 666
-API tests, 8 focused market CSV tests, and 138/138 responsive/browser-mocked
+API tests, 8 focused market CSV tests, and 144/144 responsive/browser-mocked
 workflow checks passed. The six required viewport sizes were covered.
 
 This is not a claim of live-service readiness: Supabase email flows, staging

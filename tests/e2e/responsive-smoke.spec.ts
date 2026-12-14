@@ -227,8 +227,46 @@ for (const viewport of viewports) {
     test("market and issuer research proxies reject requests without a session", async ({ request }) => {
       const marketResponse = await request.get("/api/market-data/sources");
       const issuerResponse = await request.get("/api/company-research");
+      const reportResponse = await request.get("/api/issuer-reports");
       expect(marketResponse.status()).toBe(401);
       expect(issuerResponse.status()).toBe(401);
+      expect(reportResponse.status()).toBe(401);
+    });
+
+    test("issuer report workspace restores the shared authenticated session", async ({ page }) => {
+      await page.route("**/api/research-auth/session", route => route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ user: { id: "analyst-1", email: "analyst@example.test" } }),
+      }));
+      await page.route("**/api/issuer-reports", route => route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify([{
+          id: "report-1", issuer_code: "CRDB", title: "FY2025 Annual Report",
+          period_type: "annual", period_start: "2025-01-01", period_end: "2025-12-31",
+          consolidation_scope: "consolidated", reporting_currency: "TZS",
+          registered_by: "analyst-1", registered_at: "2026-01-01T00:00:00Z",
+        }]),
+      }));
+      await page.route("**/api/issuer-reports/report-1", route => route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          report: {
+            id: "report-1", issuer_code: "CRDB", title: "FY2025 Annual Report",
+            period_type: "annual", period_start: "2025-01-01", period_end: "2025-12-31",
+            consolidation_scope: "consolidated", reporting_currency: "TZS",
+            registered_by: "analyst-1", registered_at: "2026-01-01T00:00:00Z",
+          },
+          evidence: [], extraction_runs: [], candidates: [], derived_status: "registered",
+          counts: { evidence: 0, extraction_runs: 0, candidates: 0 },
+        }),
+      }));
+      await page.goto("/issuer-reports");
+      await expect(page.getByRole("heading", { name: "Issuer report workflow" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "FY2025 Annual Report" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Upload, scan and preserve" })).toBeVisible();
     });
   });
 }

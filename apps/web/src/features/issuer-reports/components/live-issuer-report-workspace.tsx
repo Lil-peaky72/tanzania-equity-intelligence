@@ -1,15 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useMemo, useState, type FormEvent } from "react";
-import { issuerReportApi, signInWithPassword, type ApprovedObservationDcfResponse, type ApprovedObservationRecord, type AuthSession, type CandidateRecord, type ReportWorkspace } from "../issuer-report-api";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { issuerReportApi, type ApprovedObservationDcfResponse, type ApprovedObservationRecord, type CandidateRecord, type ReportWorkspace } from "../issuer-report-api";
 
 const fieldClass = "live-issuer-field";
+type ResearchUser = { id: string; email: string | null };
 
 export function LiveIssuerReportWorkspace() {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [session, setSession] = useState<AuthSession | null>(null);
+  const [session, setSession] = useState<ResearchUser | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
   const [reports, setReports] = useState<Awaited<ReturnType<typeof issuerReportApi.listReports>>>([]);
   const [reportId, setReportId] = useState("");
   const [workspace, setWorkspace] = useState<ReportWorkspace | null>(null);
@@ -21,25 +21,25 @@ export function LiveIssuerReportWorkspace() {
   const [approved, setApproved] = useState<ApprovedObservationRecord[]>([]);
   const [valuationResult, setValuationResult] = useState<ApprovedObservationDcfResponse | null>(null);
 
-  const withSession = useCallback(async <T,>(action: (token: string) => Promise<T>) => {
+  const withSession = useCallback(async <T,>(action: () => Promise<T>) => {
     if (!session) throw new Error("Sign in again to continue.");
-    return action(session.access_token);
+    return action();
   }, [session]);
 
-  const refreshReports = useCallback(async (token: string) => {
-    const rows = await issuerReportApi.listReports(token);
+  const refreshReports = useCallback(async () => {
+    const rows = await issuerReportApi.listReports();
     setReports(rows);
     return rows;
   }, []);
 
-  const loadWorkspace = useCallback(async (id: string, token = session?.access_token) => {
-    if (!token || !id) return;
-    const result = await issuerReportApi.getWorkspace(token, id);
+  const loadWorkspace = useCallback(async (id: string) => {
+    if (!id) return;
+    const result = await issuerReportApi.getWorkspace(id);
     const histories = await Promise.all(
       result.candidates.map(async candidate => ({
         candidateId: candidate.id,
-        validations: await issuerReportApi.listValidations(token, candidate.id),
-        revisions: await issuerReportApi.listRevisions(token, candidate.id),
+        validations: await issuerReportApi.listValidations(candidate.id),
+        revisions: await issuerReportApi.listRevisions(candidate.id),
       })),
     );
     const nextValidations: Record<string, { id: string; result: string }> = {};
@@ -60,21 +60,68 @@ export function LiveIssuerReportWorkspace() {
     setRevisions(nextRevisions);
     setApproved([]);
     setValuationResult(null);
-  }, [session]);
+  }, []);
 
-  async function handleSignIn(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setBusy(true); setError(""); setNotice("");
+  useEffect(() => {
+    let active = true;
+    async function restoreSession() {
+      setBusy(true);
+      setError("");
+      try {
+        const response = await fetch("/api/research-auth/session", { cache: "no-store" });
+        if (!response.ok) {
+          if (active) setSession(null);
+          return;
+        }
+        const payload = await response.json() as { user?: ResearchUser | null };
+        if (!payload.user) {
+          if (active) setSession(null);
+          return;
+        }
+        if (active) setSession(payload.user);
+        const rows = await refreshReports();
+        if (!active) return;
+        if (rows.length) await loadWorkspace(rows[0].id);
+        if (active) setNotice("Signed in. Issuer reports are loaded from the authenticated API.");
+      } catch (cause) {
+        if (active) setError(cause instanceof Error ? cause.message : "Could not load issuer reports.");
+      } finally {
+        if (active) {
+          setBusy(false);
+          setAuthLoading(false);
+        }
+      }
+    }
+    const onAuthChange = (event: Event) => {
+      const user = (event as CustomEvent<ResearchUser | null>).detail;
+      if (user) void restoreSession();
+      else {
+        setSession(null);
+        setReports([]);
+        setWorkspace(null);
+        setReportId("");
+      }
+    };
+    void restoreSession();
+    window.addEventListener("tei-auth-change", onAuthChange);
+    return () => {
+      active = false;
+      window.removeEventListener("tei-auth-change", onAuthChange);
+    };
+  }, [loadWorkspace, refreshReports]);
+
+  async function signOut() {
     try {
-      const next = await signInWithPassword(email.trim(), password);
-      setSession(next);
-      const rows = await refreshReports(next.access_token);
-      if (rows.length) await loadWorkspace(rows[0].id, next.access_token);
-      setNotice("Signed in. Issuer reports are loaded from the authenticated API.");
-      setPassword("");
+      const response = await fetch("/api/research-auth/logout", { method: "POST" });
+      if (!response.ok) throw new Error("Could not sign out. Try again.");
+      setSession(null);
+      setWorkspace(null);
+      setReports([]);
+      setReportId("");
+      window.dispatchEvent(new CustomEvent("tei-auth-change", { detail: null }));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Sign-in failed.");
-    } finally { setBusy(false); }
+      setError(cause instanceof Error ? cause.message : "Could not sign out.");
+    }
   }
 
   async function handleCreateReport(event: FormEvent<HTMLFormElement>) {
@@ -82,7 +129,7 @@ export function LiveIssuerReportWorkspace() {
     const data = new FormData(event.currentTarget);
     setBusy(true); setError(""); setNotice("");
     try {
-      const report = await withSession(token => issuerReportApi.createReport(token, {
+      const report = await withSession(() => issuerReportApi.createReport({
         issuer_code: String(data.get("issuer_code")).trim().toUpperCase(),
         title: String(data.get("title")).trim(),
         period_type: String(data.get("period_type")) as "annual" | "interim" | "quarter",
@@ -91,9 +138,9 @@ export function LiveIssuerReportWorkspace() {
         consolidation_scope: String(data.get("consolidation_scope")) as "consolidated" | "separate" | "unknown",
         reporting_currency: String(data.get("reporting_currency")).trim().toUpperCase(),
       }));
-      const rows = await withSession(token => refreshReports(token));
+      const rows = await withSession(refreshReports);
       setReports(rows);
-      await withSession(token => loadWorkspace(report.id, token));
+      await withSession(() => loadWorkspace(report.id));
       setNotice("Issuer report registered in durable workflow storage.");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not register report."); }
     finally { setBusy(false); }
@@ -112,14 +159,14 @@ export function LiveIssuerReportWorkspace() {
     if (!mediaType) { setError("Only PDF and UTF-8 CSV evidence is accepted."); return; }
     setBusy(true); setError(""); setNotice("");
     try {
-      await withSession(token => issuerReportApi.uploadEvidence(token, workspace.report.id, file, {
+      await withSession(() => issuerReportApi.uploadEvidence(workspace.report.id, file, {
         source_name: String(data.get("source_name")).trim(),
         title: String(data.get("title")).trim(),
         retrieved_at: new Date().toISOString(),
         published_at: data.get("published_at") ? new Date(String(data.get("published_at"))).toISOString() : undefined,
         source_url: String(data.get("source_url") || "") || undefined,
       }));
-      await withSession(token => loadWorkspace(workspace.report.id, token));
+      await withSession(() => loadWorkspace(workspace.report.id));
       setNotice("Evidence uploaded, malware-scanned and registered with a server-computed SHA-256.");
 
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Evidence upload failed."); }
@@ -133,12 +180,12 @@ export function LiveIssuerReportWorkspace() {
     const now = new Date().toISOString();
     setBusy(true); setError(""); setNotice("");
     try {
-      await withSession(token => issuerReportApi.recordExtractionRun(token, workspace.report.id, {
+      await withSession(() => issuerReportApi.recordExtractionRun(workspace.report.id, {
         evidence_artifact_id: String(data.get("evidence_artifact_id")),
         method: "manual", extractor_name: "manual-entry", extractor_version: "1",
         status: "completed", started_at: now, completed_at: now,
       }));
-      await withSession(token => loadWorkspace(workspace.report.id, token));
+      await withSession(() => loadWorkspace(workspace.report.id));
       setNotice("Manual extraction run recorded. Add statement candidates next.");
 
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not record extraction run."); }
@@ -154,7 +201,7 @@ export function LiveIssuerReportWorkspace() {
     if (!rawValue && !missingReason) { setError("Enter a value, including 0, or explain why the value is missing."); return; }
     setBusy(true); setError(""); setNotice("");
     try {
-      await withSession(token => issuerReportApi.recordCandidates(token, String(data.get("run_id")), [{
+      await withSession(() => issuerReportApi.recordCandidates(String(data.get("run_id")), [{
         concept_code: String(data.get("concept_code")).trim().toUpperCase(),
         period_start: String(data.get("period_start")),
         period_end: String(data.get("period_end")),
@@ -166,7 +213,7 @@ export function LiveIssuerReportWorkspace() {
         reported_label: String(data.get("reported_label")).trim(),
         locator: String(data.get("locator")).trim(),
       }]));
-      await withSession(token => loadWorkspace(workspace.report.id, token));
+      await withSession(() => loadWorkspace(workspace.report.id));
       setNotice("Unreviewed candidate recorded with its source evidence lineage.");
 
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Candidate submission failed."); }
@@ -177,7 +224,7 @@ export function LiveIssuerReportWorkspace() {
     if (!workspace) return;
     setBusy(true); setError(""); setNotice("");
     try {
-      const result = await withSession(token => issuerReportApi.validateCandidate(token, candidateId, revisionId));
+      const result = await withSession(() => issuerReportApi.validateCandidate(candidateId, revisionId));
       setValidations(current => ({ ...current, [candidateId]: result }));
       setNotice(`Validation saved: ${result.result}. Validation does not approve the value.`);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Validation failed."); }
@@ -189,7 +236,7 @@ export function LiveIssuerReportWorkspace() {
     const data = new FormData(event.currentTarget);
     setBusy(true); setError(""); setNotice("");
     try {
-      const result = await withSession(token => issuerReportApi.reviseCandidate(token, candidate.id, {
+      const result = await withSession(() => issuerReportApi.reviseCandidate(candidate.id, {
         value: String(data.get("value")).trim() || null,
         missing_reason: String(data.get("missing_reason") || "") || undefined,
         reported_label: String(data.get("reported_label")).trim(),
@@ -211,8 +258,8 @@ export function LiveIssuerReportWorkspace() {
     if (decision === "rejected" && !(reason ?? "").trim()) return;
     setBusy(true); setError(""); setNotice("");
     try {
-      await withSession(token => issuerReportApi.reviewCandidate(token, candidateId, validation.id, decision, reason));
-      await withSession(token => loadWorkspace(workspace!.report.id, token));
+      await withSession(() => issuerReportApi.reviewCandidate(candidateId, validation.id, decision, reason));
+      await withSession(() => loadWorkspace(workspace!.report.id));
       setNotice(`Final review decision recorded: ${decision}.`);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Review decision failed."); }
     finally { setBusy(false); }
@@ -222,7 +269,7 @@ export function LiveIssuerReportWorkspace() {
     if (!workspace) return;
     setBusy(true); setError(""); setValuationResult(null);
     try {
-      const rows = await withSession(token => issuerReportApi.approvedObservations(token, workspace.report.id));
+      const rows = await withSession(() => issuerReportApi.approvedObservations(workspace.report.id));
       setApproved(rows);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not load approved observations."); }
     finally { setBusy(false); }
@@ -247,7 +294,7 @@ export function LiveIssuerReportWorkspace() {
     }
     setBusy(true); setError(""); setNotice(""); setValuationResult(null);
     try {
-      const result = await withSession(token => issuerReportApi.calculateApprovedDcf(token, workspace.report.id, {
+      const result = await withSession(() => issuerReportApi.calculateApprovedDcf(workspace.report.id, {
         period_start: workspace.report.period_start,
         period_end: workspace.report.period_end,
         valuation_date: String(data.get("valuation_date")),
@@ -278,13 +325,8 @@ export function LiveIssuerReportWorkspace() {
         <section className="live-issuer-card live-issuer-auth">
           <span className="live-issuer-kicker">AUTHENTICATED RESEARCH</span>
           <h1>Issuer report workspace</h1>
-          <p>Sign in with your Supabase account. Your assigned issuer roles determine which reports and workflow actions you can access.</p>
-          <form onSubmit={handleSignIn}>
-            <label className={fieldClass}>Email<input type="email" autoComplete="username" required value={email} onChange={event => setEmail(event.target.value)} /></label>
-            <label className={fieldClass}>Password<input type="password" autoComplete="current-password" required value={password} onChange={event => setPassword(event.target.value)} /></label>
-            <button className="live-issuer-primary" disabled={busy}>{busy ? "Signing in…" : "Sign in securely"}</button>
-          </form>
-          <p className="live-issuer-muted">The access token stays in memory in this browser tab. Refreshing the page requires signing in again.</p>
+          <p>{authLoading ? "Checking your TEI sign-in session…" : "Sign in with your TEI account. Your assigned issuer roles determine which reports and workflow actions you can access."}</p>
+          {!authLoading ? <Link className="live-issuer-primary" href="/login">Continue to TEI sign in</Link> : null}
           <ConfigNotice />
           <Feedback error={error} notice={notice} />
         </section>
@@ -294,7 +336,7 @@ export function LiveIssuerReportWorkspace() {
 
   return (
     <main className="live-issuer-shell">
-      <header className="live-issuer-header"><Link href="/">TEI</Link><span>ISSUER WORKFLOW</span><span className="live-issuer-user">{session.user.email ?? session.user.id} · <button onClick={() => { setSession(null); setWorkspace(null); setReports([]); }}>Sign out</button></span></header>
+      <header className="live-issuer-header"><Link href="/">TEI</Link><span>ISSUER WORKFLOW</span><span className="live-issuer-user">{session.email ?? session.id} · <button onClick={() => void signOut()}>Sign out</button></span></header>
       <div className="live-issuer-content">
         <header className="live-issuer-title"><div><span className="live-issuer-kicker">EVIDENCE-FIRST RESEARCH</span><h1>Issuer report workflow</h1><p>Report intake → evidence → extraction → candidates → validation → independent approval.</p></div><span className="live-issuer-live">LIVE API</span></header>
         <Feedback error={error} notice={notice} />
