@@ -59,6 +59,74 @@ def test_issuer_report_routes_fail_closed_without_durable_service():
     response = client.get(f"/api/v1/issuer-reports/{uuid4()}")
     assert response.status_code == 503
 
+
+def test_report_index_get_lists_only_actor_visible_reports_and_post_still_registers():
+    from datetime import UTC, date, datetime
+
+    from app.api.issuer_reports import get_workflow_service, router
+    from app.application.issuer_reports.context import ActorContext, Role
+    from app.application.issuer_reports.in_memory import (
+        InMemoryEvidenceObjectStore,
+        InMemoryWorkflowStore,
+    )
+    from app.application.issuer_reports.models import RegisterReportCommand
+    from app.application.issuer_reports.services import IssuerReportService
+    from app.domains.governance.issuer_report import ReportPeriodType
+
+    store = InMemoryWorkflowStore()
+    service = IssuerReportService(
+        store,
+        InMemoryEvidenceObjectStore(),
+        clock=lambda: datetime(2026, 12, 14, tzinfo=UTC),
+    )
+    global_analyst = ActorContext(
+        actor_id=str(uuid4()),
+        roles=frozenset({Role.ANALYST}),
+        correlation_id="seed",
+    )
+    service.register_report(
+        global_analyst,
+        RegisterReportCommand(
+            issuer_code="NMB",
+            title="NMB report",
+            period_type=ReportPeriodType.ANNUAL,
+            period_start=date(2025, 1, 1),
+            period_end=date(2025, 12, 31),
+            reporting_currency="TZS",
+        ),
+    )
+
+    actor = ActorContext(
+        actor_id=str(uuid4()),
+        roles=frozenset(),
+        correlation_id="scoped",
+        issuer_roles=(("TBL", Role.ANALYST),),
+    )
+    app = FastAPI()
+    app.include_router(router)
+    app.dependency_overrides[authenticated_issuer_actor] = lambda: actor
+    app.dependency_overrides[get_workflow_service] = lambda: service
+    client = TestClient(app)
+
+    created = client.post(
+        "/api/v1/issuer-reports",
+        json={
+            "issuer_code": "TBL",
+            "title": "TBL report",
+            "period_type": "annual",
+            "period_start": "2025-01-01",
+            "period_end": "2025-12-31",
+            "reporting_currency": "TZS",
+        },
+    )
+    assert created.status_code == 201
+
+    listed = client.get("/api/v1/issuer-reports")
+    assert listed.status_code == 200
+    assert [report["issuer_code"] for report in listed.json()] == ["TBL"]
+    assert client.put("/api/v1/issuer-reports").status_code == 405
+
+
 def test_evidence_upload_endpoint_decodes_base64_before_service_call():
     from app.api.issuer_reports import get_workflow_service
     from app.application.issuer_reports.context import ActorContext, Role

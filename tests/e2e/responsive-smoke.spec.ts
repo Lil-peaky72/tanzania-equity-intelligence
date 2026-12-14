@@ -301,7 +301,9 @@ for (const viewport of viewports) {
         contentType: "application/json",
         body: JSON.stringify({ user: { id: "analyst-1", email: "analyst@example.test" } }),
       }));
-      await page.route("**/api/issuer-reports", route => route.fulfill({
+      await page.route("**/api/issuer-reports", route => {
+        expect(route.request().method()).toBe("GET");
+        return route.fulfill({
         status: 200,
         contentType: "application/json",
         body: JSON.stringify([{
@@ -310,7 +312,8 @@ for (const viewport of viewports) {
           consolidation_scope: "consolidated", reporting_currency: "TZS",
           registered_by: "analyst-1", registered_at: "2026-01-01T00:00:00Z",
         }]),
-      }));
+        });
+      });
       await page.route("**/api/issuer-reports/report-1", route => route.fulfill({
         status: 200,
         contentType: "application/json",

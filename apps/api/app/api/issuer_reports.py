@@ -81,6 +81,18 @@ def _raise_http(exc: WorkflowError) -> None:
     raise HTTPException(status_code=code, detail={"code": exc.code, "message": exc.message})
 
 
+@router.get("")
+def list_reports(
+    actor: ActorContext = Depends(authenticated_issuer_actor),
+    service: IssuerReportService = Depends(get_workflow_service),
+):
+    """List reports visible to the authenticated actor's workspace grants."""
+    try:
+        return service.list_reports(actor)
+    except WorkflowError as exc:
+        _raise_http(exc)
+
+
 @router.post("", status_code=201)
 def register_report(
     command: RegisterReportCommand,

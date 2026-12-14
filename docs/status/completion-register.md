@@ -287,3 +287,19 @@ The TEI Supabase project now has an additive `public.research_calculation_runs` 
 - Limitation: no live staging API, persistent portfolio workspace, or saved
   frontier snapshot was exercised. The browser test mocks the API; no market
   data or production configuration was changed.
+
+## 13. Issuer report index method mismatch — 14 December 2026
+
+- Traced the issuer-report workspace's `405 Method Not Allowed` to its index
+  request: the frontend loads reports using `GET /api/v1/issuer-reports`,
+  while the API previously registered only the report-creation `POST` route.
+- Added the authenticated GET endpoint, reusing the existing service and its
+  global/issuer-role visibility filter. Added the list operation to the
+  workflow-store protocol and retained POST registration unchanged.
+- Verification: the API regression verifies POST creation and GET listing
+  returns only the actor-visible issuer; all **670 API tests** pass. Web
+  lint/typecheck and 31 Vitest tests pass, production build passes, and
+  Playwright passes **150/150**, including a browser assertion for the GET
+  method across six viewport sizes.
+- The browser uses mocked API responses; live Supabase auth, roles, hosted
+  persistence and deployment were not exercised in this check.

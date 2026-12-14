@@ -10,6 +10,11 @@ All endpoints require a Supabase-verified bearer token and database-backed
 workflow roles. Actor IDs, timestamps, revision numbers, validation identity,
 and reviewer identity are server-derived.
 
+- `GET /api/v1/issuer-reports`
+  - Lists only reports visible to the authenticated actor's global or
+    issuer-scoped workspace grants.
+- `POST /api/v1/issuer-reports`
+  - Registers report intake metadata for an authorized analyst.
 - `POST /api/v1/issuer-reports/candidates/{candidate_id}/revisions`
   - Analyst creates an immutable correction revision.
   - Requires either a numeric value or a missing reason.

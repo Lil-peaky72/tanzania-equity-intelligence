@@ -40,6 +40,8 @@ verified to return HTTP 401, and the issuer-report workspace restored its
 session and loaded a mocked report through the protected proxy. The portfolio
 efficient-frontier form submitted aligned returns and displayed a mocked
 frontier result at each viewport.
+The issuer-report list test also asserts that the frontend requests the
+report index with `GET`, matching the API's new authenticated listing route.
 The suite is in `tests/e2e/responsive-smoke.spec.ts`.
 
 ## Implementation

@@ -190,3 +190,22 @@ dependencies and approved staging Auth users/issuer roles listed in this plan.
   Portfolio input persistence, saved calculation snapshots, and live
   authenticated staging API behavior remain unverified; no market data or
   production configuration was changed.
+
+## 13. Issuer report index 405 repair — 14 December 2026
+
+- Reproduced a frontend/API method mismatch: issuer-report session restore
+  calls `GET /api/issuer-reports`, but FastAPI exposed only `POST
+  /api/v1/issuer-reports`. The existing listing service and both persistence
+  adapters already supported listing; the route was missing.
+- Added authenticated `GET /api/v1/issuer-reports`, which delegates to the
+  existing role-filtered service. Added `list_reports` to the persistence
+  protocol so both adapters satisfy the contract. Kept report creation on
+  `POST`.
+- API regression creates a report with `POST`, verifies `GET` returns only an
+  issuer-scoped actor's allowed report, and preserves the existing 405
+  behavior for unsupported resource/method combinations.
+- Verification: 670 API tests passed; web lint, typecheck and 31 Vitest tests
+  passed; production build passed; Playwright passed 150/150 across all six
+  supported viewport sizes. The report-list browser assertion confirms a GET
+  request. Browser workflow API responses remain mocked; no production
+  configuration or data was changed.

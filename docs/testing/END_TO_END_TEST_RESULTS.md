@@ -5,7 +5,7 @@
 | Test area | Result |
 |---|---|
 | Web lint/typecheck/Vitest | Passed |
-| API pytest suite | 669 passed |
+| API pytest suite | 670 passed |
 | Next.js production build | Passed |
 | Playwright responsive/auth/issuer-report/market-import/company-research/portfolio suite | 150/150 passed |
 | Market CSV import parser tests | 8 passed |
@@ -50,7 +50,11 @@ performed.
   shared session (HTTP 401 in the browser integration check).
 - Issuer-report workspace restores the shared cookie session and loads its
   report through the authenticated issuer-report proxy in mocked browser
-  coverage.
+  coverage. The browser test asserts that report-index loading uses `GET`.
+- Fixed the issuer-report index `405 Method Not Allowed`: the frontend used
+  `GET /api/v1/issuer-reports`, while the API previously exposed only `POST`
+  at that path. The API now lists only reports permitted by the existing
+  role-filtering service; `POST` report registration remains supported.
 - Market intelligence now uses the shared HttpOnly-cookie session through a
   server-side API proxy. It shows source/coverage records, uses the API's
   actual field names, supports rights-filtered price queries and exposes the
