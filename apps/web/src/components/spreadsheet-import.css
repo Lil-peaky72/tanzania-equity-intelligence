@@ -6,6 +6,9 @@
 .tei-numbered-input-preview thead th{color:#758781;font-size:9px;text-transform:uppercase}
 .tei-numbered-input-preview tbody th{color:#28766e;font-variant-numeric:tabular-nums}
 .tei-numbered-input-preview>small{display:block;padding:0 10px 8px;color:#758781;font-size:10px}
+.tei-numbered-input-table td{min-width:120px;padding:4px 7px}
+.tei-numbered-input-table td input{width:100%;box-sizing:border-box;border:1px solid #dfe8e4;border-radius:5px;background:#fbfdfc;padding:7px 8px;color:#314b4c;font:11px ui-monospace,SFMono-Regular,Consolas,monospace}
+.tei-numbered-input-table td input:focus{border-color:#75b4a7;outline:2px solid rgba(45,133,116,.15)}
 .tei-spreadsheet-import-heading,.tei-spreadsheet-import-footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .tei-spreadsheet-import-heading>div{display:grid;gap:4px}
 .tei-spreadsheet-import-heading small,.tei-spreadsheet-import-footer small,.tei-spreadsheet-local-note{color:#748582;font-size:10px;line-height:1.45}

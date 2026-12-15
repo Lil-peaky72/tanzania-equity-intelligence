@@ -4,6 +4,19 @@ const RETURNS_XLSX = "UEsDBBQAAAAIALA9j11uYbgN/gAAAC0CAAATAAAAW0NvbnRlbnRfVHlwZX
 
 test("financial metrics imports a CSV with numbered preview rows", async ({ page }) => {
   await page.goto("/financial-metrics");
+  const inputTable = page.getByLabel("Aligned return input rows");
+  await expect(inputTable.getByRole("columnheader", { name: "S/N" })).toBeVisible();
+  await expect(inputTable.getByRole("rowheader", { name: "1" })).toBeVisible();
+  await inputTable.getByLabel("Asset / portfolio return (%) row 1").fill("2.1");
+  await inputTable.getByLabel("Benchmark return (%) row 1").fill("1.5");
+  await expect(inputTable.getByRole("rowheader", { name: "2" })).toBeVisible();
+  await inputTable.getByLabel("Asset / portfolio return (%) row 2").fill("-1.4");
+  await inputTable.getByLabel("Benchmark return (%) row 2").fill("-0.9");
+  await inputTable.getByLabel("Asset / portfolio return (%) row 3").fill("3.2");
+  await inputTable.getByLabel("Benchmark return (%) row 3").fill("2.1");
+  await page.getByRole("button", { name: "Calculate metrics" }).click();
+  await expect(page.locator(".fm-summary strong").first()).toHaveText("3");
+
   await page.locator('input[type="file"]').setInputFiles({
     name: "returns.csv",
     mimeType: "text/csv",
@@ -18,10 +31,9 @@ test("financial metrics imports a CSV with numbered preview rows", async ({ page
   await expect(preview.getByRole("cell", { name: "3", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Use 3 rows" }).click();
 
-  await expect(page.getByLabel(/Asset \/ portfolio returns/)).toHaveValue("2.1\n-1.4\n3.2");
-  await expect(page.getByLabel(/Benchmark returns/)).toHaveValue("1.5\n-0.9\n2.1");
-  await expect(page.getByLabel("Aligned return input rows").getByRole("columnheader", { name: "S/N" })).toBeVisible();
-  await expect(page.getByLabel("Aligned return input rows").getByRole("cell", { name: "3.2", exact: true })).toBeVisible();
+  await expect(inputTable.getByRole("columnheader", { name: "S/N" })).toBeVisible();
+  await expect(inputTable.getByLabel("Asset / portfolio return (%) row 3")).toHaveValue("3.2");
+  await expect(inputTable.getByLabel("Benchmark return (%) row 3")).toHaveValue("2.1");
 });
 
 test("financial metrics reads an XLSX workbook in the browser", async ({ page }) => {
@@ -59,14 +71,18 @@ test("cost of capital imports named assumptions", async ({ page }) => {
 
 test("equity valuation imports forecast cash flows", async ({ page }) => {
   await page.goto("/equity-valuation");
+  const inputTable = page.getByLabel("Forecast cash-flow input rows");
+  await expect(inputTable.getByRole("columnheader", { name: "S/N" })).toBeVisible();
+  await expect(inputTable.getByRole("rowheader", { name: "1" })).toBeVisible();
+
   await page.locator('input[type="file"]').setInputFiles({
     name: "forecast.csv",
     mimeType: "text/csv",
     buffer: Buffer.from("fcff\n1200\n1300"),
   });
   await page.getByRole("button", { name: "Use 2 rows" }).click();
-  await expect(page.getByLabel(/Forecast free cash flows/)).toHaveValue("1200\n1300");
-  await expect(page.getByLabel("Forecast cash-flow input rows").getByRole("rowheader", { name: "2" })).toBeVisible();
+  await expect(inputTable.getByLabel("FCFF row 2")).toHaveValue("1300");
+  await expect(inputTable.getByRole("rowheader", { name: "2" })).toBeVisible();
 });
 
 test("equity liquidity imports exchange observations", async ({ page }) => {

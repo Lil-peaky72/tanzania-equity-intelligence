@@ -20,6 +20,59 @@ interface SerialNumberedInputPreviewProps {
   label: string;
 }
 
+interface SerialNumberedInputTableProps {
+  headers: string[];
+  rows: string[][];
+  label: string;
+  onCellChange: (rowIndex: number, columnIndex: number, value: string) => void;
+}
+
+export function SerialNumberedInputTable({
+  headers,
+  rows,
+  label,
+  onCellChange,
+}: SerialNumberedInputTableProps) {
+  const maxVisibleRows = 100;
+  const visibleRows = rows.slice(0, maxVisibleRows);
+  if (rows.length < maxVisibleRows) visibleRows.push(headers.map(() => ""));
+  if (!visibleRows.length) visibleRows.push(headers.map(() => ""));
+
+  return (
+    <div className="tei-numbered-input-preview tei-numbered-input-table" aria-label={label}>
+      <table>
+        <caption>{label}</caption>
+        <thead>
+          <tr>
+            <th scope="col">S/N</th>
+            {headers.map((header) => <th key={header} scope="col">{header}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {visibleRows.map((row, rowIndex) => (
+            <tr key={rowIndex}>
+              <th scope="row">{rowIndex + 1}</th>
+              {headers.map((header, columnIndex) => (
+                <td key={header}>
+                  <input
+                    aria-label={`${header} row ${rowIndex + 1}`}
+                    inputMode="decimal"
+                    value={row[columnIndex] ?? ""}
+                    onChange={(event) => onCellChange(rowIndex, columnIndex, event.target.value)}
+                  />
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {rows.length > maxVisibleRows
+        ? <small>Showing the first {maxVisibleRows} of {rows.length} input rows.</small>
+        : null}
+    </div>
+  );
+}
+
 export function SerialNumberedInputPreview({
   headers,
   rows,

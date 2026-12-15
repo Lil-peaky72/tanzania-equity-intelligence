@@ -25,6 +25,7 @@
 .valuation-field input:focus,.valuation-field select:focus,.valuation-field textarea:focus { border-color:#75b4a7; box-shadow:0 0 0 3px rgba(45,133,116,.1); }
 .valuation-field textarea { resize:vertical; line-height:1.6; }
 .valuation-field small { color:#9aa6a3; font-size:8px; font-weight:400; line-height:1.45; }
+.valuation-input-hint { display:block; margin-top:6px; color:#9aa6a3; font-size:8px; line-height:1.45; }
 .valuation-form-footer { grid-column:1/-1; align-items:center; margin-top:4px; padding-top:14px; border-top:1px solid #edf1ef; }
 .valuation-form-footer p { margin:0; color:#91a09d; font-size:9px; line-height:1.5; }
 .valuation-form-footer button { border:0; border-radius:7px; background:#147d75; padding:10px 15px; color:#fff; font-size:10px; font-weight:650; cursor:pointer; }

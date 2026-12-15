@@ -9,7 +9,7 @@ import {
   type SpreadsheetRecord,
 } from "@/components/spreadsheet-import";
 import {
-  SerialNumberedInputPreview,
+  SerialNumberedInputTable,
   SpreadsheetImport,
 } from "@/components/spreadsheet-import-component";
 
@@ -88,8 +88,7 @@ function Metric({ label, value, note }: { label: string; value: string; note: st
 }
 
 export function FinancialMetricsCalculator() {
-  const [assetText, setAssetText] = useState("");
-  const [benchmarkText, setBenchmarkText] = useState("");
+  const [returnRows, setReturnRows] = useState<string[][]>([]);
   const [riskFree, setRiskFree] = useState("8");
   const [frequency, setFrequency] = useState<Frequency>("monthly");
   const [error, setError] = useState("");
@@ -97,17 +96,9 @@ export function FinancialMetricsCalculator() {
   const [inputLabel, setInputLabel] = useState("Asset / portfolio");
   const [benchmarkLabel, setBenchmarkLabel] = useState("Benchmark");
   const parsedCounts = useMemo(() => ({
-    asset: assetText.split(/[\s,;]+/).filter(Boolean).length,
-    benchmark: benchmarkText.split(/[\s,;]+/).filter(Boolean).length,
-  }), [assetText, benchmarkText]);
-  const returnRows = useMemo(() => {
-    const asset = assetText.split(/[\s,;]+/).filter(Boolean);
-    const benchmark = benchmarkText.split(/[\s,;]+/).filter(Boolean);
-    return Array.from({ length: Math.max(asset.length, benchmark.length) }, (_, index) => [
-      asset[index] ?? "",
-      benchmark[index] ?? "",
-    ]);
-  }, [assetText, benchmarkText]);
+    asset: returnRows.filter(([asset]) => Boolean(asset?.trim())).length,
+    benchmark: returnRows.filter(([, benchmark]) => Boolean(benchmark?.trim())).length,
+  }), [returnRows]);
 
   const validationChecks: ValidationCheck[] = result ? [
     { label: "Paired observations", status: result.observations >= 12 ? "passed" : "warning", detail: result.observations >= 12 ? `${result.observations} aligned observations supplied.` : `${result.observations} observations are usable, but a longer sample is preferable for stable estimates.` },
@@ -119,7 +110,12 @@ export function FinancialMetricsCalculator() {
   function run() {
     setError(""); setResult(null);
     try {
-      const asset = parseReturns(assetText), benchmark = parseReturns(benchmarkText);
+      const observations = returnRows.filter((row) => row.some((value) => value.trim()));
+      if (observations.some((row) => !row[0]?.trim() || !row[1]?.trim())) {
+        throw new Error("Every observation row must include both an asset and a benchmark return.");
+      }
+      const asset = parseReturns(observations.map(([value]) => value).join("\n"));
+      const benchmark = parseReturns(observations.map(([, value]) => value).join("\n"));
       const rfPercent = Number(riskFree);
       if (!Number.isFinite(rfPercent) || rfPercent < -99 || rfPercent > 100) throw new Error("Enter a valid annual risk-free rate between -99% and 100%.");
       if (asset.length !== benchmark.length || asset.length < 3) throw new Error("Enter at least 3 paired observations. Asset and benchmark series must have exactly the same number of observations in matching chronological order.");
@@ -127,7 +123,9 @@ export function FinancialMetricsCalculator() {
     } catch (e) { setError(e instanceof Error ? e.message : "Calculation failed."); }
   }
   function loadExample() {
-    setAssetText(SAMPLE_ASSET); setBenchmarkText(SAMPLE_BENCHMARK);
+    const asset = SAMPLE_ASSET.split("\n");
+    const benchmark = SAMPLE_BENCHMARK.split("\n");
+    setReturnRows(asset.map((value, index) => [value, benchmark[index]]));
     setInputLabel("Illustrative asset"); setBenchmarkLabel("Illustrative benchmark");
     setResult(null); setError("");
   }
@@ -146,13 +144,23 @@ export function FinancialMetricsCalculator() {
       }
       return { asset, benchmark };
     });
-    setAssetText(pairs.map((pair) => pair.asset).join("\n"));
-    setBenchmarkText(pairs.map((pair) => pair.benchmark).join("\n"));
+    setReturnRows(pairs.map((pair) => [pair.asset, pair.benchmark]));
+    setResult(null);
+    setError("");
+  }
+  function updateReturnCell(rowIndex: number, columnIndex: number, value: string) {
+    setReturnRows((current) => {
+      const next = current.map((row) => [...row]);
+      while (next.length <= rowIndex) next.push(["", ""]);
+      next[rowIndex][columnIndex] = value;
+      while (next.length && next[next.length - 1].every((cell) => !cell.trim())) next.pop();
+      return next;
+    });
     setResult(null);
     setError("");
   }
   function reset() {
-    setAssetText(""); setBenchmarkText(""); setRiskFree("8");
+    setReturnRows([]); setRiskFree("8");
     setInputLabel("Asset / portfolio"); setBenchmarkLabel("Benchmark");
     setResult(null); setError("");
   }
@@ -190,13 +198,14 @@ export function FinancialMetricsCalculator() {
           <label className="fm-field"><span>Annual risk-free rate (%)</span><input type="number" step="0.01" value={riskFree} onChange={e=>setRiskFree(e.target.value)}/></label>
         </div>
         <div className="fm-series-grid">
-          <label className="fm-field"><span>{inputLabel || "Asset"} returns (%) <small>{parsedCounts.asset} observations</small></span><textarea rows={11} spellCheck={false} placeholder={"2.1\n-1.4\n3.2\n..."} value={assetText} onChange={e=>setAssetText(e.target.value)}/><small>Paste one return per line, or separate values with commas. Use simple periodic returns in percent.</small></label>
-          <label className="fm-field"><span>{benchmarkLabel || "Benchmark"} returns (%) <small>{parsedCounts.benchmark} observations</small></span><textarea rows={11} spellCheck={false} placeholder={"1.5\n-0.9\n2.1\n..."} value={benchmarkText} onChange={e=>setBenchmarkText(e.target.value)}/><small>Align each row to the same date as the corresponding asset return.</small></label>
+          <div className="fm-field"><span>{inputLabel || "Asset"} returns (%) <small>{parsedCounts.asset} observations</small></span><small>Enter simple periodic returns in percent; align each row to the same date.</small></div>
+          <div className="fm-field"><span>{benchmarkLabel || "Benchmark"} returns (%) <small>{parsedCounts.benchmark} observations</small></span></div>
         </div>
-        <SerialNumberedInputPreview
+        <SerialNumberedInputTable
           label="Aligned return input rows"
-          headers={[inputLabel || "Asset return (%)", benchmarkLabel || "Benchmark return (%)"]}
+          headers={[`${inputLabel || "Asset"} return (%)`, `${benchmarkLabel || "Benchmark"} return (%)`]}
           rows={returnRows}
+          onCellChange={updateReturnCell}
         />
         <SpreadsheetImport
           title="Import aligned return observations"

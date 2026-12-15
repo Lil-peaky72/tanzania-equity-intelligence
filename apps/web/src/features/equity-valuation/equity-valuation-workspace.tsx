@@ -21,7 +21,7 @@ import {
   type SpreadsheetRecord,
 } from "@/components/spreadsheet-import";
 import {
-  SerialNumberedInputPreview,
+  SerialNumberedInputTable,
   SpreadsheetImport,
 } from "@/components/spreadsheet-import-component";
 
@@ -68,7 +68,7 @@ function formatFingerprint(value: string): string {
 }
 
 export function EquityValuationWorkspace() {
-  const [forecastText, setForecastText] = useState("");
+  const [forecastRows, setForecastRows] = useState<string[]>([]);
   const [wacc, setWacc] = useState("");
   const [growth, setGrowth] = useState("");
   const [netDebt, setNetDebt] = useState("0");
@@ -80,8 +80,6 @@ export function EquityValuationWorkspace() {
   const [result, setResult] = useState<ReproducibleDcfEnvelope<DcfResult> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const forecastRows = forecastText.split(/[\n,]+/).map((value) => value.trim()).filter(Boolean);
-
   function importForecasts(records: SpreadsheetRecord[]) {
     const values = records.map((record, index) => {
       const value = getSpreadsheetValue(record, [
@@ -92,7 +90,7 @@ export function EquityValuationWorkspace() {
       }
       return value;
     });
-    setForecastText(values.join("\n"));
+    setForecastRows(values);
     setResult(null);
     setError(null);
   }
@@ -102,13 +100,14 @@ export function EquityValuationWorkspace() {
     setError(null);
     setResult(null);
 
-    const forecastFreeCashFlows = forecastText
-      .split(/[\n,]+/)
-      .map((value) => value.trim())
-      .filter(Boolean);
+    const forecastFreeCashFlows = forecastRows.map((value) => value.trim());
 
     if (forecastFreeCashFlows.length === 0) {
       setError("Enter at least one forecast free cash flow.");
+      return;
+    }
+    if (forecastFreeCashFlows.some((value) => !value)) {
+      setError("Complete or remove every forecast cash-flow row before calculating.");
       return;
     }
 
@@ -135,6 +134,18 @@ export function EquityValuationWorkspace() {
     } finally {
       setIsLoading(false);
     }
+  }
+
+  function updateForecastCell(rowIndex: number, _columnIndex: number, value: string) {
+    setForecastRows((current) => {
+      const next = [...current];
+      while (next.length <= rowIndex) next.push("");
+      next[rowIndex] = value;
+      while (next.length && !next[next.length - 1].trim()) next.pop();
+      return next;
+    });
+    setResult(null);
+    setError(null);
   }
 
   return (
@@ -196,23 +207,14 @@ export function EquityValuationWorkspace() {
               </div>
 
               <form className="valuation-form" onSubmit={handleSubmit}>
-                <label className="valuation-field valuation-field-wide">
-                  <span>Forecast free cash flows (FCFF)</span>
-                  <textarea
-                    value={forecastText}
-                    onChange={(event) => setForecastText(event.target.value)}
-                    placeholder={"Enter one end-year FCFF per period, separated by commas or new lines\nExample: 1200000000, 1350000000, 1500000000"}
-                    rows={4}
-                    required
-                  />
-                  <small>At least one forecast is required. The final forecast FCFF must be positive.</small>
-                </label>
                 <div className="valuation-field-wide">
-                  <SerialNumberedInputPreview
+                  <SerialNumberedInputTable
                     label="Forecast cash-flow input rows"
                     headers={["FCFF"]}
                     rows={forecastRows.map((value) => [value])}
+                    onCellChange={updateForecastCell}
                   />
+                  <small className="valuation-input-hint">Enter one end-year forecast cash flow per row. The final forecast FCFF must be positive.</small>
                 </div>
                 <div className="valuation-field-wide">
                   <SpreadsheetImport
