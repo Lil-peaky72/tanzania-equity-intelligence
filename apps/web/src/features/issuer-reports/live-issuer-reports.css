@@ -6,6 +6,7 @@
 .live-issuer-user button{border:0;background:none;color:#fff;text-decoration:underline;cursor:pointer}
 .live-issuer-content{max-width:1180px;margin:0 auto;padding:38px 24px 64px;display:grid;gap:18px}
 .live-issuer-title,.live-issuer-section-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:18px}
+.live-issuer-title-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
 .live-issuer-title h1{font-size:32px;letter-spacing:-.04em;margin:8px 0}
 .live-issuer-title p,.live-issuer-section-heading p{color:#617083;margin:0}
 .live-issuer-kicker{font-size:10px;letter-spacing:.16em;font-weight:800;color:#62758a}

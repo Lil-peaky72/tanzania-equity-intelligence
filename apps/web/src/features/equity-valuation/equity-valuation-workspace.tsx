@@ -16,6 +16,11 @@ import {
 } from "@/lib/calculation-api";
 import "./equity-valuation.css";
 import { ModelValidationPanel } from "@/components/model-validation-panel";
+import {
+  getSpreadsheetValue,
+  type SpreadsheetRecord,
+} from "@/components/spreadsheet-import";
+import { SpreadsheetImport } from "@/components/spreadsheet-import-component";
 
 interface DcfPeriodResult {
   period: number;
@@ -72,6 +77,21 @@ export function EquityValuationWorkspace() {
   const [result, setResult] = useState<ReproducibleDcfEnvelope<DcfResult> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+
+  function importForecasts(records: SpreadsheetRecord[]) {
+    const values = records.map((record, index) => {
+      const value = getSpreadsheetValue(record, [
+        "forecast_free_cash_flow", "free_cash_flow", "fcff", "cash_flow",
+      ]);
+      if (!value) {
+        throw new Error(`Row ${index + 1} needs a forecast_free_cash_flow column.`);
+      }
+      return value;
+    });
+    setForecastText(values.join("\n"));
+    setResult(null);
+    setError(null);
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -183,6 +203,13 @@ export function EquityValuationWorkspace() {
                   />
                   <small>At least one forecast is required. The final forecast FCFF must be positive.</small>
                 </label>
+                <div className="valuation-field-wide">
+                  <SpreadsheetImport
+                    title="Import forecast free cash flows"
+                    instructions="CSV or XLSX column: forecast_free_cash_flow (aliases: free_cash_flow, fcff)."
+                    onImport={importForecasts}
+                  />
+                </div>
 
                 <label className="valuation-field">
                   <span>WACC</span>

@@ -4,6 +4,11 @@ import { useState, type FormEvent } from "react";
 import { Activity, Calculator } from "lucide-react";
 import { postCalculation } from "@/lib/calculation-api";
 import { ModelValidationPanel, type ModelValidationReport } from "@/components/model-validation-panel";
+import {
+  getSpreadsheetValue,
+  type SpreadsheetRecord,
+} from "@/components/spreadsheet-import";
+import { SpreadsheetImport } from "@/components/spreadsheet-import-component";
 import "./portfolio-risk-validation-workbench.css";
 
 type PortfolioRiskResult = {
@@ -65,6 +70,43 @@ export function PortfolioRiskValidationWorkbench() {
   const [frontier, setFrontier] = useState<EfficientFrontierResult | null>(null);
   const [frontierError, setFrontierError] = useState("");
   const [frontierLoading, setFrontierLoading] = useState(false);
+
+  function importPortfolioReturns(records: SpreadsheetRecord[]) {
+    const returnColumns = Object.keys(records[0] ?? {})
+      .filter((key) => /^(return|period)_?\d+$/.test(key))
+      .sort((left, right) => {
+        const leftIndex = Number(left.match(/\d+$/)?.[0] ?? 0);
+        const rightIndex = Number(right.match(/\d+$/)?.[0] ?? 0);
+        return leftIndex - rightIndex;
+      });
+    if (returnColumns.length < 2) {
+      throw new Error("Include at least two return columns, named return_1, return_2, and so on.");
+    }
+    const parsed = records.map((record, index) => {
+      const assetId = getSpreadsheetValue(record, ["asset_id", "asset", "symbol"]);
+      const weight = getSpreadsheetValue(record, ["weight", "portfolio_weight"]);
+      const returns = returnColumns.map((column) => record[column] ?? "");
+      if (!assetId || !weight || returns.some((value) => !value || !Number.isFinite(Number(value)))) {
+        throw new Error(`Row ${index + 1} needs an asset_id, weight, and valid return values.`);
+      }
+      if (!Number.isFinite(Number(weight))) {
+        throw new Error(`Row ${index + 1} has an invalid decimal portfolio weight.`);
+      }
+      return { assetId, weight, returns };
+    });
+    if (new Set(parsed.map((row) => row.assetId)).size !== parsed.length) {
+      throw new Error("Asset identifiers must be unique.");
+    }
+    if (new Set(parsed.map((row) => row.returns.length)).size !== 1) {
+      throw new Error("Each asset must have the same number of return observations.");
+    }
+    setAssetIdsText(parsed.map((row) => row.assetId).join("\n"));
+    setWeightsText(parsed.map((row) => row.weight).join(", "));
+    setReturnsText(parsed.map((row) => row.returns.join(", ")).join("\n"));
+    setResult(null);
+    setReport(null);
+    setError("");
+  }
 
   async function calculate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -138,6 +180,11 @@ export function PortfolioRiskValidationWorkbench() {
           <p>Enter aligned periodic simple returns, one asset per line, and portfolio weights as decimal fractions.</p>
         </div>
       </header>
+      <SpreadsheetImport
+        title="Import aligned portfolio return series"
+        instructions="CSV or XLSX columns: asset_id, weight, return_1, return_2, and further return_N columns. Returns and weights are decimals."
+        onImport={importPortfolioReturns}
+      />
       <form className="pvw-form" onSubmit={calculate}>
         <label>
           <span>Asset returns (decimal fractions)</span>

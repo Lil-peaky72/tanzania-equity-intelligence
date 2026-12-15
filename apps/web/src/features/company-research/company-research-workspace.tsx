@@ -206,7 +206,10 @@ export function CompanyResearchWorkspace({ mode = "profile" }: { mode?: "profile
                 : "Filter approved raw observations; this is not an investment score or recommendation."}
             </p>
           </div>
-          {user ? <button type="button" onClick={() => void signOut()}>Sign out</button> : null}
+          <div className="research-heading-actions">
+            <Link className="research-upload-link" href="/issuer-reports">Upload a company report</Link>
+            {user ? <button type="button" onClick={() => void signOut()}>Sign out</button> : null}
+          </div>
         </div>
 
         {error ? <p className="research-error" role="alert">{error}</p> : null}

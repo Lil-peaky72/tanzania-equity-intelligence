@@ -10,6 +10,11 @@ import { postCalculation } from "@/lib/calculation-api";
 import type { CalculationPath } from "@/lib/calculation-api";
 import "./fixed-income.css";
 import { ModelValidationPanel, type ModelValidationReport } from "@/components/model-validation-panel";
+import {
+  getSpreadsheetValue,
+  type SpreadsheetRecord,
+} from "@/components/spreadsheet-import";
+import { SpreadsheetImport } from "@/components/spreadsheet-import-component";
 
 type Mode = "price" | "ytm" | "risk" | "spread";
 type CashFlow = { payment_date: string; amount: string };
@@ -50,6 +55,21 @@ export function FixedIncomeWorkspace() {
 
   function updateFlow(index: number, field: keyof CashFlow, value: string) {
     setCashFlows((current) => current.map((flow, i) => i === index ? { ...flow, [field]: value } : flow));
+  }
+
+  function importCashFlows(records: SpreadsheetRecord[]) {
+    const imported = records.map((record, index) => {
+      const payment_date = getSpreadsheetValue(record, ["payment_date", "date", "cash_flow_date"]);
+      const amount = getSpreadsheetValue(record, ["amount", "cash_flow", "payment_amount"]);
+      if (!payment_date || !amount) {
+        throw new Error(`Row ${index + 1} needs payment_date and amount columns.`);
+      }
+      return { payment_date, amount };
+    });
+    setCashFlows(imported);
+    setResult(null);
+    setValidationReport(null);
+    setError(null);
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -187,6 +207,11 @@ export function FixedIncomeWorkspace() {
                 </div>
 
                 <div className="fi-cash-heading"><div><span className="fi-overline">CONTRACTUAL CASH FLOWS</span><h3>Payment schedule</h3><p>Dates must be strictly increasing and later than settlement.</p></div><span>{cashFlows.length} ROWS</span></div>
+                <SpreadsheetImport
+                  title="Import contractual cash flows"
+                  instructions="CSV or XLSX columns: payment_date and amount, in the same currency."
+                  onImport={importCashFlows}
+                />
                 <div className="fi-flow-list">
                   {cashFlows.map((flow, index) => (
                     <div className="fi-flow-row" key={index}>

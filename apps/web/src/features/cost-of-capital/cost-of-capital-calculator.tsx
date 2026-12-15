@@ -4,6 +4,12 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ArrowLeft, Calculator, Download, Info, RotateCcw, ShieldCheck } from "lucide-react";
 import "./cost-of-capital.css";
+import {
+  getSpreadsheetValue,
+  normalizeSpreadsheetHeader,
+  type SpreadsheetRecord,
+} from "@/components/spreadsheet-import";
+import { SpreadsheetImport } from "@/components/spreadsheet-import-component";
 
 type Inputs = {
   riskFree: string; beta: string; erp: string; countryPremium: string;
@@ -75,6 +81,38 @@ export function CostOfCapitalCalculator(){
   {label:"Country-risk treatment",status:parseFloat(v.countryPremium)>0?"warning":"passed",detail:parseFloat(v.countryPremium)>0?"Confirm the country risk premium is not already embedded in ERP or forecast cash flows.":"No separate country premium added; confirm the ERP treatment is appropriate."},
   {label:"Source and currency evidence",status:"warning",detail:"Record the source, observation date, currency and horizon for the risk-free rate, beta, ERP, debt cost and capital weights. TEI cannot verify these inputs from this calculator alone."},
  ] : [];
+ function importAssumptions(records: SpreadsheetRecord[]) {
+  const aliases: Record<string,keyof Inputs> = {
+   risk_free_rate:"riskFree",risk_free_rate_rf:"riskFree",rf:"riskFree",
+   beta:"beta",levered_beta:"beta",levered_equity_beta:"beta",
+   equity_risk_premium:"erp",erp:"erp",country_risk_premium:"countryPremium",
+   debt_weight:"debtWeight",debt_w:"debtWeight",equity_weight:"equityWeight",equity_w:"equityWeight",
+   pre_tax_cost_of_debt:"preTaxDebt",pre_tax_debt:"preTaxDebt",tax_rate:"taxRate",
+   debt_beta:"debtBeta",unlevered_beta:"unleveredBeta",target_debt:"targetDebt",
+   target_debt_weight:"targetDebt",target_equity:"targetEquity",target_equity_weight:"targetEquity",
+  };
+  const updates: Partial<Inputs> = {};
+  for (const record of records) {
+   const parameter = normalizeSpreadsheetHeader(
+    getSpreadsheetValue(record,["parameter","input","assumption","field","name"]),
+   );
+   const value = getSpreadsheetValue(record,["value","amount","input_value"]);
+   if (parameter && value && aliases[parameter]) {
+    updates[aliases[parameter]] = value;
+    continue;
+   }
+   for (const [header, rawValue] of Object.entries(record)) {
+    const key = aliases[normalizeSpreadsheetHeader(header)];
+    if (key && rawValue) updates[key] = rawValue;
+   }
+  }
+  if (!Object.keys(updates).length) {
+   throw new Error("No recognized cost-of-capital assumptions were found.");
+  }
+  setV(current=>({...current,...updates}));
+  setResult(null);
+  setError("");
+ }
  function run(){setError("");try{setResult(compute(v));}catch(e){setResult(null);setError(e instanceof Error?e.message:"Unable to calculate.");}}
  function reset(){setV(initial);setResult(null);setError("");setCompany("Issuer / project");}
  function example(){setV({...initial});setCompany("Illustrative Tanzania issuer");setResult(null);setError("");}
@@ -91,6 +129,11 @@ export function CostOfCapitalCalculator(){
   <div className="cc-layout">
    <section className="cc-card">
     <div className="cc-card-head"><div><span>01 / MODEL INPUTS</span><h2>Build your capital cost</h2><p>All percentage fields accept values such as 11.75 for 11.75%.</p></div><button className="cc-quiet" onClick={example} type="button">Load illustrative assumptions</button></div>
+    <SpreadsheetImport
+     title="Import model assumptions"
+     instructions="CSV or XLSX in parameter,value rows, or one row with named assumption columns. Rates and weights use the calculator's percentage units."
+     onImport={importAssumptions}
+    />
     <div className="cc-section"><h3><b>01</b> Cost of equity · CAPM</h3><div className="cc-grid">
      <label className="cc-field cc-full"><span>Issuer / project name</span><input type="text" value={company} maxLength={80} onChange={e=>setCompany(e.target.value)}/></label>
      <Field label="Risk-free rate (Rf)" value={v.riskFree} onChange={x=>set("riskFree",x)} help="e.g. government bond yield matched to valuation horizon"/>

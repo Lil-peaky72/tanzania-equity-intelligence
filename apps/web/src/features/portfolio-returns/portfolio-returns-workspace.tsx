@@ -12,6 +12,11 @@ import {
   Wallet,
 } from "lucide-react";
 import { postPortfolioXirr } from "@/lib/calculation-api";
+import {
+  getSpreadsheetValue,
+  type SpreadsheetRecord,
+} from "@/components/spreadsheet-import";
+import { SpreadsheetImport } from "@/components/spreadsheet-import-component";
 import "./portfolio-returns.css";
 
 interface CashFlowInput {
@@ -48,6 +53,20 @@ export function PortfolioReturnsWorkspace() {
         flowIndex === index ? { ...flow, [field]: value } : flow,
       ),
     );
+  }
+
+  function importCashFlows(records: SpreadsheetRecord[]) {
+    const imported = records.map((record, index) => {
+      const flow_date = getSpreadsheetValue(record, ["flow_date", "date", "cash_flow_date"]);
+      const amount = getSpreadsheetValue(record, ["amount", "cash_flow", "net_amount"]);
+      if (!flow_date || !amount) {
+        throw new Error(`Row ${index + 1} needs flow_date and amount columns.`);
+      }
+      return { flow_date, amount };
+    });
+    setCashFlows(imported);
+    setResult(null);
+    setError(null);
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -121,6 +140,11 @@ export function PortfolioReturnsWorkspace() {
           <div className="returns-layout">
             <section className="returns-panel">
               <div className="returns-panel-heading"><div><span className="returns-overline">CASH FLOW INPUTS</span><h2>Dated transactions</h2><p>Enter at least one investment and one terminal proceeds/value flow.</p></div><Activity size={19} /></div>
+              <SpreadsheetImport
+                title="Import dated investor cash flows"
+                instructions="CSV or XLSX columns: flow_date and amount. Contributions are negative; proceeds are positive."
+                onImport={importCashFlows}
+              />
               <form onSubmit={handleSubmit}>
                 <div className="returns-flow-list">
                   {cashFlows.map((flow, index) => (

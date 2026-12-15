@@ -4,6 +4,11 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ArrowLeft, Calculator, Download, Info, RotateCcw } from "lucide-react";
 import "./financial-metrics.css";
+import {
+  getSpreadsheetValue,
+  type SpreadsheetRecord,
+} from "@/components/spreadsheet-import";
+import { SpreadsheetImport } from "@/components/spreadsheet-import-component";
 
 type Frequency = "daily" | "weekly" | "monthly";
 type ValidationCheck = { label: string; status: "passed" | "warning" | "failed"; detail: string };
@@ -115,6 +120,26 @@ export function FinancialMetricsCalculator() {
     setInputLabel("Illustrative asset"); setBenchmarkLabel("Illustrative benchmark");
     setResult(null); setError("");
   }
+  function importReturns(records: SpreadsheetRecord[]) {
+    const pairs = records.map((record, index) => {
+      const asset = getSpreadsheetValue(record, [
+        "asset_return", "asset", "portfolio_return", "asset_returns",
+      ]);
+      const benchmark = getSpreadsheetValue(record, [
+        "benchmark_return", "benchmark", "market_return", "benchmark_returns",
+      ]);
+      if (!asset || !benchmark) {
+        throw new Error(
+          `Row ${index + 1} needs asset_return and benchmark_return columns.`,
+        );
+      }
+      return { asset, benchmark };
+    });
+    setAssetText(pairs.map((pair) => pair.asset).join("\n"));
+    setBenchmarkText(pairs.map((pair) => pair.benchmark).join("\n"));
+    setResult(null);
+    setError("");
+  }
   function reset() {
     setAssetText(""); setBenchmarkText(""); setRiskFree("8");
     setInputLabel("Asset / portfolio"); setBenchmarkLabel("Benchmark");
@@ -157,6 +182,11 @@ export function FinancialMetricsCalculator() {
           <label className="fm-field"><span>{inputLabel || "Asset"} returns (%) <small>{parsedCounts.asset} observations</small></span><textarea rows={11} spellCheck={false} placeholder={"2.1\n-1.4\n3.2\n..."} value={assetText} onChange={e=>setAssetText(e.target.value)}/><small>Paste one return per line, or separate values with commas. Use simple periodic returns in percent.</small></label>
           <label className="fm-field"><span>{benchmarkLabel || "Benchmark"} returns (%) <small>{parsedCounts.benchmark} observations</small></span><textarea rows={11} spellCheck={false} placeholder={"1.5\n-0.9\n2.1\n..."} value={benchmarkText} onChange={e=>setBenchmarkText(e.target.value)}/><small>Align each row to the same date as the corresponding asset return.</small></label>
         </div>
+        <SpreadsheetImport
+          title="Import aligned return observations"
+          instructions="CSV or XLSX columns: asset_return and benchmark_return, both in percent units."
+          onImport={importReturns}
+        />
         <div className="fm-input-note"><Info size={16}/><span>Use total returns where possible (including reinvested dividends). Both series must share dates, currency and frequency. The risk-free rate is an effective annual rate converted to the selected period.</span></div>
         {error ? <p className="fm-error" role="alert">{error}</p> : null}
         <div className="fm-actions"><button className="fm-primary" onClick={run} type="button">Calculate metrics</button><button className="fm-secondary" onClick={reset} type="button"><RotateCcw size={15}/> Reset</button></div>

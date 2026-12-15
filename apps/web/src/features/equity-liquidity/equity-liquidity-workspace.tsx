@@ -11,6 +11,11 @@ import {
   Trash2,
 } from "lucide-react";
 import { postEquityLiquidity, type EquityLiquidityResult } from "@/lib/calculation-api";
+import {
+  getSpreadsheetValue,
+  type SpreadsheetRecord,
+} from "@/components/spreadsheet-import";
+import { SpreadsheetImport } from "@/components/spreadsheet-import-component";
 import "./equity-liquidity.css";
 
 interface ObservationInput {
@@ -49,6 +54,24 @@ export function EquityLiquidityWorkspace() {
         itemIndex === index ? { ...item, [field]: value } : item,
       ),
     );
+  }
+
+  function importObservations(records: SpreadsheetRecord[]) {
+    const imported = records.map((record, index) => {
+      const session_date = getSpreadsheetValue(record, ["session_date", "date", "trade_date"]);
+      const simple_return = getSpreadsheetValue(record, ["simple_return", "return", "daily_return"]);
+      const traded_value = getSpreadsheetValue(record, ["traded_value", "turnover", "value"]);
+      const traded_volume = getSpreadsheetValue(record, ["traded_volume", "volume"]);
+      if (!session_date || !simple_return || !traded_value || !traded_volume) {
+        throw new Error(
+          `Row ${index + 1} needs session_date, simple_return, traded_value and traded_volume.`,
+        );
+      }
+      return { session_date, simple_return, traded_value, traded_volume };
+    });
+    setObservations(imported);
+    setResult(null);
+    setError(null);
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -124,6 +147,11 @@ export function EquityLiquidityWorkspace() {
           <div className="liquidity-layout">
             <section className="liquidity-panel">
               <div className="liquidity-panel-heading"><div><span className="liquidity-overline">OBSERVATION INPUTS</span><h2>Exchange-session observations</h2><p>Use one currency, share unit and observation frequency throughout.</p></div><BarChart3 size={19} /></div>
+              <SpreadsheetImport
+                title="Import exchange-session observations"
+                instructions="CSV or XLSX columns: session_date, simple_return, traded_value, traded_volume."
+                onImport={importObservations}
+              />
               <form onSubmit={handleSubmit}>
                 <div className="liquidity-observation-list">
                   {observations.map((item, index) => (

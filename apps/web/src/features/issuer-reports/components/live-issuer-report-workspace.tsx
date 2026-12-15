@@ -338,7 +338,7 @@ export function LiveIssuerReportWorkspace() {
     <main className="live-issuer-shell">
       <header className="live-issuer-header"><Link href="/">TEI</Link><span>ISSUER WORKFLOW</span><span className="live-issuer-user">{session.email ?? session.id} · <button onClick={() => void signOut()}>Sign out</button></span></header>
       <div className="live-issuer-content">
-        <header className="live-issuer-title"><div><span className="live-issuer-kicker">EVIDENCE-FIRST RESEARCH</span><h1>Issuer report workflow</h1><p>Report intake → evidence → extraction → candidates → validation → independent approval.</p></div><span className="live-issuer-live">LIVE API</span></header>
+        <header className="live-issuer-title"><div><span className="live-issuer-kicker">EVIDENCE-FIRST RESEARCH</span><h1>Issuer report workflow</h1><p>Report intake → evidence → extraction → candidates → validation → independent approval.</p></div><div className="live-issuer-title-actions"><Link className="live-issuer-secondary" href="/company-research">Company research profiles</Link><span className="live-issuer-live">LIVE API</span></div></header>
         <Feedback error={error} notice={notice} />
         <section className="live-issuer-card">
           <h2>Reports you can access</h2>
