@@ -8,7 +8,10 @@ import {
   getSpreadsheetValue,
   type SpreadsheetRecord,
 } from "@/components/spreadsheet-import";
-import { SpreadsheetImport } from "@/components/spreadsheet-import-component";
+import {
+  SerialNumberedInputPreview,
+  SpreadsheetImport,
+} from "@/components/spreadsheet-import-component";
 import "./portfolio-risk-validation-workbench.css";
 
 type PortfolioRiskResult = {
@@ -70,6 +73,24 @@ export function PortfolioRiskValidationWorkbench() {
   const [frontier, setFrontier] = useState<EfficientFrontierResult | null>(null);
   const [frontierError, setFrontierError] = useState("");
   const [frontierLoading, setFrontierLoading] = useState(false);
+  const inputReturns = returnsText.split(/\n+/).map((line) => line.trim()).filter(Boolean)
+    .map((line) => line.split(/[\s,;]+/).filter(Boolean));
+  const inputWeights = weightsText.split(/[\s,;]+/).filter(Boolean);
+  const inputAssetIds = assetIdsText.split(/[\n,;]+/).map((value) => value.trim()).filter(Boolean);
+  const inputObservationCount = inputReturns.reduce(
+    (maximum, row) => Math.max(maximum, row.length),
+    0,
+  );
+  const inputPreviewHeaders = [
+    "Asset",
+    "Weight",
+    ...Array.from({ length: inputObservationCount }, (_, index) => `Return ${index + 1}`),
+  ];
+  const inputPreviewRows = inputReturns.map((row, index) => [
+    inputAssetIds[index] ?? `Asset ${index + 1}`,
+    inputWeights[index] ?? "",
+    ...row,
+  ]);
 
   function importPortfolioReturns(records: SpreadsheetRecord[]) {
     const returnColumns = Object.keys(records[0] ?? {})
@@ -200,6 +221,11 @@ export function PortfolioRiskValidationWorkbench() {
           <Calculator size={16} /> {loading ? "Calculating…" : "Calculate and validate"}
         </button>
       </form>
+      <SerialNumberedInputPreview
+        label="Portfolio asset input rows"
+        headers={inputPreviewHeaders}
+        rows={inputPreviewRows}
+      />
       {error && <p className="pvw-error" role="alert">{error}</p>}
       {result && (
         <div className="pvw-results" aria-live="polite">
@@ -237,6 +263,7 @@ export function PortfolioRiskValidationWorkbench() {
                 <caption>Minimum-variance portfolios for the supplied target returns</caption>
                 <thead>
                   <tr>
+                    <th scope="col">S/N</th>
                     <th scope="col">Target return</th>
                     <th scope="col">Achieved return</th>
                     <th scope="col">Period volatility</th>
@@ -244,8 +271,9 @@ export function PortfolioRiskValidationWorkbench() {
                   </tr>
                 </thead>
                 <tbody>
-                  {frontier.points.map((point) => (
+                  {frontier.points.map((point, index) => (
                     <tr key={`${point.target_return}-${point.expected_return}`}>
+                      <th scope="row">{index + 1}</th>
                       <td>{formatPercent(point.target_return)}</td>
                       <td>{formatPercent(point.expected_return)}</td>
                       <td>{formatPercent(point.standard_deviation)}</td>

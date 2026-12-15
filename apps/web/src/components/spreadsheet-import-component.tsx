@@ -14,6 +14,48 @@ interface SpreadsheetImportProps {
   onImport: (records: SpreadsheetRecord[]) => void;
 }
 
+interface SerialNumberedInputPreviewProps {
+  headers: string[];
+  rows: string[][];
+  label: string;
+}
+
+export function SerialNumberedInputPreview({
+  headers,
+  rows,
+  label,
+}: SerialNumberedInputPreviewProps) {
+  const visibleRows = rows.slice(0, 20);
+  if (!visibleRows.length) return null;
+
+  return (
+    <div className="tei-numbered-input-preview" aria-label={label}>
+      <table>
+        <caption>{label}</caption>
+        <thead>
+          <tr>
+            <th scope="col">S/N</th>
+            {headers.map((header) => <th key={header} scope="col">{header}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {visibleRows.map((row, rowIndex) => (
+            <tr key={rowIndex}>
+              <th scope="row">{rowIndex + 1}</th>
+              {headers.map((header, columnIndex) => (
+                <td key={header}>{row[columnIndex] ?? ""}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {rows.length > visibleRows.length
+        ? <small>Showing {visibleRows.length} of {rows.length} input rows.</small>
+        : null}
+    </div>
+  );
+}
+
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_ROWS = 20_000;
 const PREVIEW_ROWS = 12;

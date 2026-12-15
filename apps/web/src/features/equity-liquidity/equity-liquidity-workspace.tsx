@@ -156,7 +156,7 @@ export function EquityLiquidityWorkspace() {
                 <div className="liquidity-observation-list">
                   {observations.map((item, index) => (
                     <div className="liquidity-observation" key={index}>
-                      <div className="liquidity-observation-top"><strong>Session {String(index + 1).padStart(2, "0")}</strong><button type="button" onClick={() => setObservations((current) => current.length > 1 ? current.filter((_, itemIndex) => itemIndex !== index) : current)} disabled={observations.length <= 1} aria-label={`Remove session ${index + 1}`}><Trash2 size={14} /></button></div>
+                      <div className="liquidity-observation-top"><strong>S/N {String(index + 1).padStart(2, "0")} · Session</strong><button type="button" onClick={() => setObservations((current) => current.length > 1 ? current.filter((_, itemIndex) => itemIndex !== index) : current)} disabled={observations.length <= 1} aria-label={`Remove session ${index + 1}`}><Trash2 size={14} /></button></div>
                       <label><span>Session date</span><input type="date" value={item.session_date} onChange={(event) => updateObservation(index, "session_date", event.target.value)} required /></label>
                       <div className="liquidity-observation-grid">
                         <label><span>Simple return</span><input type="number" step="any" min="-1" value={item.simple_return} onChange={(event) => updateObservation(index, "simple_return", event.target.value)} placeholder="0.025" required /><small>Decimal fraction, e.g. 0.025 = 2.5%</small></label>

@@ -20,7 +20,10 @@ import {
   getSpreadsheetValue,
   type SpreadsheetRecord,
 } from "@/components/spreadsheet-import";
-import { SpreadsheetImport } from "@/components/spreadsheet-import-component";
+import {
+  SerialNumberedInputPreview,
+  SpreadsheetImport,
+} from "@/components/spreadsheet-import-component";
 
 interface DcfPeriodResult {
   period: number;
@@ -77,6 +80,7 @@ export function EquityValuationWorkspace() {
   const [result, setResult] = useState<ReproducibleDcfEnvelope<DcfResult> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const forecastRows = forecastText.split(/[\n,]+/).map((value) => value.trim()).filter(Boolean);
 
   function importForecasts(records: SpreadsheetRecord[]) {
     const values = records.map((record, index) => {
@@ -204,6 +208,13 @@ export function EquityValuationWorkspace() {
                   <small>At least one forecast is required. The final forecast FCFF must be positive.</small>
                 </label>
                 <div className="valuation-field-wide">
+                  <SerialNumberedInputPreview
+                    label="Forecast cash-flow input rows"
+                    headers={["FCFF"]}
+                    rows={forecastRows.map((value) => [value])}
+                  />
+                </div>
+                <div className="valuation-field-wide">
                   <SpreadsheetImport
                     title="Import forecast free cash flows"
                     instructions="CSV or XLSX column: forecast_free_cash_flow (aliases: free_cash_flow, fcff)."
@@ -306,9 +317,9 @@ export function EquityValuationWorkspace() {
                 <div className="valuation-panel-heading"><div><span className="valuation-overline">DISCOUNTED CASH FLOWS</span><h2>Forecast bridge</h2></div><span>{result.result.periods.length} explicit periods</span></div>
                 <div className="valuation-table-scroll">
                   <table className="valuation-table">
-                    <thead><tr><th>Period</th><th>FCFF</th><th>Discount factor</th><th>Present value</th></tr></thead>
+                    <thead><tr><th>S/N</th><th>Period</th><th>FCFF</th><th>Discount factor</th><th>Present value</th></tr></thead>
                     <tbody>{result.result.periods.map((period) => (
-                      <tr key={period.period}><th>Year {period.period}</th><td>{formatAmount(period.free_cash_flow, currencyCode)}</td><td>{period.discount_factor}</td><td>{formatAmount(period.present_value, currencyCode)}</td></tr>
+                      <tr key={period.period}><th scope="row">{period.period}</th><td>Year {period.period}</td><td>{formatAmount(period.free_cash_flow, currencyCode)}</td><td>{period.discount_factor}</td><td>{formatAmount(period.present_value, currencyCode)}</td></tr>
                     ))}</tbody>
                   </table>
                 </div>

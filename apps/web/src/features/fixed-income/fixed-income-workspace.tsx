@@ -215,7 +215,7 @@ export function FixedIncomeWorkspace() {
                 <div className="fi-flow-list">
                   {cashFlows.map((flow, index) => (
                     <div className="fi-flow-row" key={index}>
-                      <span className="fi-flow-index">{String(index + 1).padStart(2, "0")}</span>
+                      <span className="fi-flow-index">S/N {String(index + 1).padStart(2, "0")}</span>
                       <label><span>Payment date</span><input type="date" value={flow.payment_date} onChange={(event) => updateFlow(index, "payment_date", event.target.value)} required /></label>
                       <label><span>Amount</span><input type="number" step="any" min="0.00000001" value={flow.amount} onChange={(event) => updateFlow(index, "amount", event.target.value)} placeholder="Coupon or redemption" required /></label>
                       <button className="fi-remove" type="button" aria-label={`Remove cash flow ${index + 1}`} disabled={cashFlows.length <= 1} onClick={() => setCashFlows((current) => current.length > 1 ? current.filter((_, i) => i !== index) : current)}><Trash2 size={15} /></button>
@@ -252,15 +252,15 @@ export function FixedIncomeWorkspace() {
               </div>
               {Array.isArray(result.scenarios) ? (
                 <div className="fi-scenarios"><div className="fi-cash-heading"><div><span className="fi-overline">PARALLEL SHOCKS</span><h3>Credit-spread scenarios</h3></div></div>
-                  <div className="fi-table-scroll"><table><thead><tr><th>Scenario</th><th>Spread change</th><th>Stressed yield</th><th>Stressed price</th><th>Price change</th><th>Return</th></tr></thead><tbody>
-                    {(result.scenarios as Record<string, unknown>[]).map((scenario, index) => <tr key={index}><th>{display(scenario.name)}</th><td>{percent(scenario.spread_change)}</td><td>{percent(scenario.stressed_yield)}</td><td>{display(scenario.stressed_dirty_price)}</td><td>{display(scenario.price_change)}</td><td>{percent(scenario.return_on_dirty_price)}</td></tr>)}
+                  <div className="fi-table-scroll"><table><thead><tr><th>S/N</th><th>Scenario</th><th>Spread change</th><th>Stressed yield</th><th>Stressed price</th><th>Price change</th><th>Return</th></tr></thead><tbody>
+                    {(result.scenarios as Record<string, unknown>[]).map((scenario, index) => <tr key={index}><th scope="row">{index + 1}</th><td>{display(scenario.name)}</td><td>{percent(scenario.spread_change)}</td><td>{percent(scenario.stressed_yield)}</td><td>{display(scenario.stressed_dirty_price)}</td><td>{display(scenario.price_change)}</td><td>{percent(scenario.return_on_dirty_price)}</td></tr>)}
                   </tbody></table></div>
                 </div>
               ) : null}
               {Array.isArray(result.discounted_cash_flows) ? (
                 <div className="fi-scenarios"><div className="fi-cash-heading"><div><span className="fi-overline">PRICE DECOMPOSITION</span><h3>Discounted cash flows</h3></div></div>
-                  <div className="fi-table-scroll"><table><thead><tr><th>Payment date</th><th>Cash flow</th><th>Year fraction</th><th>Present value</th></tr></thead><tbody>
-                    {(result.discounted_cash_flows as Record<string, unknown>[]).map((flow, index) => <tr key={index}><th>{display(flow.payment_date)}</th><td>{display(flow.amount)}</td><td>{display(flow.year_fraction)}</td><td>{display(flow.present_value)}</td></tr>)}
+                  <div className="fi-table-scroll"><table><thead><tr><th>S/N</th><th>Payment date</th><th>Cash flow</th><th>Year fraction</th><th>Present value</th></tr></thead><tbody>
+                    {(result.discounted_cash_flows as Record<string, unknown>[]).map((flow, index) => <tr key={index}><th scope="row">{index + 1}</th><td>{display(flow.payment_date)}</td><td>{display(flow.amount)}</td><td>{display(flow.year_fraction)}</td><td>{display(flow.present_value)}</td></tr>)}
                   </tbody></table></div>
                 </div>
               ) : null}

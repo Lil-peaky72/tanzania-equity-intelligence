@@ -8,7 +8,10 @@ import {
   getSpreadsheetValue,
   type SpreadsheetRecord,
 } from "@/components/spreadsheet-import";
-import { SpreadsheetImport } from "@/components/spreadsheet-import-component";
+import {
+  SerialNumberedInputPreview,
+  SpreadsheetImport,
+} from "@/components/spreadsheet-import-component";
 
 type Frequency = "daily" | "weekly" | "monthly";
 type ValidationCheck = { label: string; status: "passed" | "warning" | "failed"; detail: string };
@@ -97,6 +100,14 @@ export function FinancialMetricsCalculator() {
     asset: assetText.split(/[\s,;]+/).filter(Boolean).length,
     benchmark: benchmarkText.split(/[\s,;]+/).filter(Boolean).length,
   }), [assetText, benchmarkText]);
+  const returnRows = useMemo(() => {
+    const asset = assetText.split(/[\s,;]+/).filter(Boolean);
+    const benchmark = benchmarkText.split(/[\s,;]+/).filter(Boolean);
+    return Array.from({ length: Math.max(asset.length, benchmark.length) }, (_, index) => [
+      asset[index] ?? "",
+      benchmark[index] ?? "",
+    ]);
+  }, [assetText, benchmarkText]);
 
   const validationChecks: ValidationCheck[] = result ? [
     { label: "Paired observations", status: result.observations >= 12 ? "passed" : "warning", detail: result.observations >= 12 ? `${result.observations} aligned observations supplied.` : `${result.observations} observations are usable, but a longer sample is preferable for stable estimates.` },
@@ -182,6 +193,11 @@ export function FinancialMetricsCalculator() {
           <label className="fm-field"><span>{inputLabel || "Asset"} returns (%) <small>{parsedCounts.asset} observations</small></span><textarea rows={11} spellCheck={false} placeholder={"2.1\n-1.4\n3.2\n..."} value={assetText} onChange={e=>setAssetText(e.target.value)}/><small>Paste one return per line, or separate values with commas. Use simple periodic returns in percent.</small></label>
           <label className="fm-field"><span>{benchmarkLabel || "Benchmark"} returns (%) <small>{parsedCounts.benchmark} observations</small></span><textarea rows={11} spellCheck={false} placeholder={"1.5\n-0.9\n2.1\n..."} value={benchmarkText} onChange={e=>setBenchmarkText(e.target.value)}/><small>Align each row to the same date as the corresponding asset return.</small></label>
         </div>
+        <SerialNumberedInputPreview
+          label="Aligned return input rows"
+          headers={[inputLabel || "Asset return (%)", benchmarkLabel || "Benchmark return (%)"]}
+          rows={returnRows}
+        />
         <SpreadsheetImport
           title="Import aligned return observations"
           instructions="CSV or XLSX columns: asset_return and benchmark_return, both in percent units."

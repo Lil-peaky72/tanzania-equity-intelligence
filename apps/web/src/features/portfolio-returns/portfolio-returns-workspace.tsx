@@ -149,7 +149,7 @@ export function PortfolioReturnsWorkspace() {
                 <div className="returns-flow-list">
                   {cashFlows.map((flow, index) => (
                     <div className="returns-flow-row" key={index}>
-                      <div className="returns-flow-index">{String(index + 1).padStart(2, "0")}</div>
+                      <div className="returns-flow-index">S/N {String(index + 1).padStart(2, "0")}</div>
                       <label><span>Date</span><input type="date" value={flow.flow_date} onChange={(event) => updateCashFlow(index, "flow_date", event.target.value)} required /></label>
                       <label><span>Amount</span><input type="number" step="any" value={flow.amount} onChange={(event) => updateCashFlow(index, "amount", event.target.value)} placeholder="-1000000" required /></label>
                       <button className="returns-remove" type="button" aria-label={`Remove cash flow ${index + 1}`} onClick={() => setCashFlows((current) => current.length > 2 ? current.filter((_, flowIndex) => flowIndex !== index) : current)} disabled={cashFlows.length <= 2}><Trash2 size={15} /></button>

@@ -20,6 +20,8 @@ test("financial metrics imports a CSV with numbered preview rows", async ({ page
 
   await expect(page.getByLabel(/Asset \/ portfolio returns/)).toHaveValue("2.1\n-1.4\n3.2");
   await expect(page.getByLabel(/Benchmark returns/)).toHaveValue("1.5\n-0.9\n2.1");
+  await expect(page.getByLabel("Aligned return input rows").getByRole("columnheader", { name: "S/N" })).toBeVisible();
+  await expect(page.getByLabel("Aligned return input rows").getByRole("cell", { name: "3.2", exact: true })).toBeVisible();
 });
 
 test("financial metrics reads an XLSX workbook in the browser", async ({ page }) => {
@@ -64,6 +66,7 @@ test("equity valuation imports forecast cash flows", async ({ page }) => {
   });
   await page.getByRole("button", { name: "Use 2 rows" }).click();
   await expect(page.getByLabel(/Forecast free cash flows/)).toHaveValue("1200\n1300");
+  await expect(page.getByLabel("Forecast cash-flow input rows").getByRole("rowheader", { name: "2" })).toBeVisible();
 });
 
 test("equity liquidity imports exchange observations", async ({ page }) => {
@@ -117,4 +120,6 @@ test("portfolio risk imports weights and aligned returns", async ({ page }) => {
   await expect(page.getByLabel("Asset returns (decimal fractions)")).toHaveValue(
     "0.01, 0.02, 0.03\n-0.01, 0.03, 0.04",
   );
+  await expect(page.getByLabel("Portfolio asset input rows").getByRole("rowheader", { name: "2" })).toBeVisible();
+  await expect(page.getByLabel("Portfolio asset input rows").getByRole("columnheader", { name: "S/N" })).toBeVisible();
 });
