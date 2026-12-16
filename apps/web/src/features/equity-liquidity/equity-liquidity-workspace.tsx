@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type MouseEvent as ReactMouseEvent } from "react";
 import {
   ArrowLeft,
+  ArrowUpRight,
   BarChart3,
   CheckCircle2,
   Plus,
@@ -16,6 +17,10 @@ import {
   type SpreadsheetRecord,
 } from "@/components/spreadsheet-import";
 import { SpreadsheetImport } from "@/components/spreadsheet-import-component";
+import {
+  liquidityRecommendationHandoff,
+  saveRecommendationHandoff,
+} from "@/features/recommendations/recommendation-handoff";
 import "./equity-liquidity.css";
 
 interface ObservationInput {
@@ -45,6 +50,7 @@ export function EquityLiquidityWorkspace() {
   ]);
   const [sharesOutstanding, setSharesOutstanding] = useState("");
   const [result, setResult] = useState<EquityLiquidityResult | null>(null);
+  const [calculatedAt, setCalculatedAt] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -93,6 +99,7 @@ export function EquityLiquidityWorkspace() {
       };
       const response = await postEquityLiquidity(input);
       setResult(response.result);
+      setCalculatedAt(new Date().toISOString());
     } catch (cause) {
       setError(
         cause instanceof Error
@@ -101,6 +108,20 @@ export function EquityLiquidityWorkspace() {
       );
     } finally {
       setLoading(false);
+    }
+  }
+
+  const recommendationHref = result
+    ? liquidityRecommendationHandoff(result, observations, calculatedAt)
+    : null;
+
+  function handoffToRecommendation(event: ReactMouseEvent<HTMLAnchorElement>) {
+    if (!recommendationHref) return;
+    try {
+      saveRecommendationHandoff(recommendationHref);
+    } catch {
+      event.preventDefault();
+      setError("Could not pass the liquidity output to this browser session. Check browser storage permissions and try again.");
     }
   }
 
@@ -198,6 +219,14 @@ export function EquityLiquidityWorkspace() {
                 <article><span>TOTAL TRADED VALUE</span><strong>{formatMoney(result.total_traded_value)}</strong><small>Across all supplied sessions</small></article>
                 <article><span>MEDIAN VALUE ON TRADING DAYS</span><strong>{formatMoney(result.median_traded_value_on_trading_days)}</strong><small>Zero-trading days excluded</small></article>
               </div>
+              {recommendationHref ? (
+                <div className="liquidity-recommendation-handoff">
+                  <div><strong>Use this calculation in a recommendation</strong><span>Pass the measured liquidity metrics and session-date range. Select an authorized issuer report in the Recommendation Center.</span></div>
+                  <Link href="/recommendations" onClick={handoffToRecommendation}>
+                    Continue to recommendations <ArrowUpRight size={14} />
+                  </Link>
+                </div>
+              ) : null}
             </section>
           ) : null}
         </div>

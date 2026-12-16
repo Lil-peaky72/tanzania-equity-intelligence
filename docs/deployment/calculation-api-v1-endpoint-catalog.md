@@ -71,13 +71,23 @@ EV multiples require a separate EV-to-equity bridge; do not pass EV/EBITDA or EV
 
 Inputs include issuer identity and an `as_of` timestamp. Each optional category requires its full metric set, an `observed_at` timestamp no later than `as_of`, and a source reference:
 
-- Valuation (35%): `valuation_upside_pct`.
+- Valuation (35%): `valuation_upside_pct`, or the DCF value/current-share-price bridge described below.
 - Financial quality (25%): `return_on_equity_pct` and `debt_to_equity`.
 - Dividends (15%): `dividend_yield_pct`.
 - Market trend (10%): `price_trend_pct`, the observed 90-day price return.
 - Liquidity/risk (15%): `zero_trading_day_ratio` as a fraction from 0 to 1, and `amihud_illiquidity_per_tzs_million`.
 
 The percentage inputs are percentage points (for example, `12.5` means 12.5%), not decimal fractions. The engine returns category scores, explicit factor and action thresholds, explanations, source-linked supporting metrics, methodology version, data coverage, and confidence. Confidence is the share of total factor weight with complete inputs, not a probability of return. Valuation and financial quality are required, and at least 70% of factor weight must be covered to produce an action. Scores are weighted means normalized over the covered categories. Action bands are BUY at 75 or above, HOLD from 45 to below 75, and SELL below 45; otherwise the result is INSUFFICIENT DATA with no total score. The endpoint does not fetch, infer, or persist input data.
+
+The valuation input may instead include `valuation_fair_value_per_share`,
+`valuation_current_share_price`, `valuation_currency_code`,
+`valuation_price_observed_at`, and `valuation_price_source_reference`.
+When supplied together with the DCF output timestamp and source reference, the
+engine derives the upside using Decimal arithmetic and returns the fair value,
+market quote, timestamps, and both source references as supporting metrics.
+The DCF and liquidity workspaces offer a same-tab handoff to this center;
+handoff data is removed from session storage when read. A DCF handoff still
+requires the user to provide the current market price and its source.
 
 ### Financial statements and earnings quality
 

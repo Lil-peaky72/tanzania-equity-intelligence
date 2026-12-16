@@ -11,6 +11,7 @@ import {
   issuerReportApi,
   type IssuerReportRecord,
 } from "@/features/issuer-reports/issuer-report-api";
+import { consumeRecommendationHandoff } from "./recommendation-handoff";
 
 type User = { id: string; email: string | null };
 type Draft = {
@@ -18,6 +19,11 @@ type Draft = {
   valuationUpside: string;
   valuationDate: string;
   valuationSource: string;
+  fairValue: string;
+  currencyCode: string;
+  currentSharePrice: string;
+  priceObservedAt: string;
+  priceSourceReference: string;
   roe: string;
   debtToEquity: string;
   qualityDate: string;
@@ -43,6 +49,11 @@ const emptyDraft: Draft = {
   valuationUpside: "",
   valuationDate: "",
   valuationSource: "",
+  fairValue: "",
+  currencyCode: "",
+  currentSharePrice: "",
+  priceObservedAt: "",
+  priceSourceReference: "",
   roe: "",
   debtToEquity: "",
   qualityDate: "",
@@ -63,6 +74,13 @@ function timestamp(value: string, label: string) {
   const parsed = new Date(value);
   if (!Number.isFinite(parsed.getTime())) throw new Error(`${label} must be a valid date and time.`);
   return parsed.toISOString();
+}
+
+function localDateTime(value: string) {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "";
+  const pad = (part: number) => String(part).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 function sourceFields(
@@ -99,11 +117,42 @@ function sourceFields(
 
 function toRequest(report: IssuerReportRecord, draft: Draft): BuyHoldSellRecommendationRequest {
   if (!draft.asOf) throw new Error("Choose the recommendation as-of timestamp.");
+  let valuationInputs: Partial<BuyHoldSellRecommendationRequest>;
+  if (draft.fairValue) {
+    if (!draft.currentSharePrice || !Number.isFinite(Number(draft.currentSharePrice)) || Number(draft.currentSharePrice) <= 0) {
+      throw new Error("Enter a positive current share price in the DCF output currency.");
+    }
+    if (!draft.valuationDate || !draft.valuationSource) {
+      throw new Error("Add the DCF output timestamp and provenance reference.");
+    }
+    if (!draft.priceObservedAt || !draft.priceSourceReference.trim()) {
+      throw new Error("Add the current share-price timestamp and source reference.");
+    }
+    valuationInputs = {
+      valuation_fair_value_per_share: draft.fairValue,
+      valuation_current_share_price: draft.currentSharePrice,
+      valuation_currency_code: draft.currencyCode,
+      valuation_observed_at: timestamp(draft.valuationDate, "DCF output timestamp"),
+      valuation_source_reference: draft.valuationSource,
+      valuation_price_observed_at: timestamp(draft.priceObservedAt, "Current share-price timestamp"),
+      valuation_price_source_reference: draft.priceSourceReference.trim(),
+    };
+  } else {
+    valuationInputs = sourceFields(
+      draft,
+      [["valuation_upside_pct", "valuationUpside"]],
+      draft.valuationDate,
+      draft.valuationSource,
+      "valuation_observed_at",
+      "valuation_source_reference",
+      "valuation",
+    );
+  }
   return {
     issuer_code: report.issuer_code,
     company_name: report.issuer_code,
     as_of: timestamp(draft.asOf, "As-of timestamp"),
-    ...sourceFields(draft, [["valuation_upside_pct", "valuationUpside"]], draft.valuationDate, draft.valuationSource, "valuation_observed_at", "valuation_source_reference", "valuation"),
+    ...valuationInputs,
     ...sourceFields(draft, [["return_on_equity_pct", "roe"], ["debt_to_equity", "debtToEquity"]], draft.qualityDate, draft.qualitySource, "financial_quality_observed_at", "financial_quality_source_reference", "financial quality"),
     ...sourceFields(draft, [["dividend_yield_pct", "dividendYield"]], draft.dividendsDate, draft.dividendsSource, "dividends_observed_at", "dividends_source_reference", "dividends"),
     ...sourceFields(draft, [["price_trend_pct", "trend"]], draft.trendDate, draft.trendSource, "market_trend_observed_at", "market_trend_source_reference", "market trend"),
@@ -139,6 +188,27 @@ export function RecommendationCenter() {
         const session = await sessionResponse.json() as { user?: User | null };
         if (!session.user) return;
         if (active) setUser(session.user);
+        try {
+          const handoff = consumeRecommendationHandoff();
+          if (handoff.fairValue || handoff.liquidityZeroTradingRatio) {
+            setDraft(current => ({
+              ...current,
+              ...(handoff.fairValue ? {
+                fairValue: handoff.fairValue,
+                currencyCode: handoff.currencyCode ?? "",
+                valuationSource: handoff.valuationSource ?? "",
+              } : {}),
+              ...(handoff.liquidityZeroTradingRatio ? {
+                zeroTradingRatio: handoff.liquidityZeroTradingRatio,
+                amihud: handoff.liquidityAmihud ?? "",
+                liquidityDate: localDateTime(handoff.liquidityObservedAt ?? ""),
+                liquiditySource: handoff.liquiditySource ?? "",
+              } : {}),
+            }));
+          }
+        } catch {
+          if (active) setError("Could not read the calculation handoff from this browser session.");
+        }
         const availableReports = await issuerReportApi.listReports();
         const latestByIssuer = new Map<string, IssuerReportRecord>();
         for (const report of availableReports) {
@@ -202,7 +272,7 @@ export function RecommendationCenter() {
 
       <section className="recommendation-integrity">
         <strong>Evidence first; no market data is inferred.</strong>
-        <span>Use source-backed outputs from TEI valuation, financial quality, dividend, market-trend and equity-liquidity calculations. The engine is stateless: recommendations are not saved or published.</span>
+        <span>Use source-backed outputs from TEI valuation, financial quality, dividend, market-trend and equity-liquidity calculations. DCF and liquidity links can prefill their completed outputs in this tab. The engine is stateless: recommendations are not saved or published.</span>
       </section>
 
       {error ? <p className="recommendation-error" role="alert">{error}</p> : null}
@@ -211,7 +281,7 @@ export function RecommendationCenter() {
           <div className="recommendation-kicker">SECURE ACCESS</div>
           <h2>Sign in to issuer research</h2>
           <p>Company selection is limited to issuer reports available to your TEI account.</p>
-          <Link href="/login">Continue to TEI sign in</Link>
+          <Link href="/login?next=%2Frecommendations">Continue to TEI sign in</Link>
         </section>
       ) : (
         <>
@@ -265,10 +335,23 @@ export function RecommendationCenter() {
 
               <div className="recommendation-input-sections">
                 <section className="recommendation-input-group">
-                  <div><span className="recommendation-weight">35%</span><h3>Valuation</h3><p>Use implied upside / downside from an existing TEI valuation.</p></div>
-                  <label><span>Upside / downside (%)</span><input type="number" step="any" value={draft.valuationUpside} onChange={event => update("valuationUpside", event.target.value)} placeholder="e.g. 12.5" /></label>
-                  <label><span>Valuation output timestamp</span><input type="datetime-local" value={draft.valuationDate} onChange={event => update("valuationDate", event.target.value)} /></label>
-                  <label className="recommendation-field-wide"><span>Source reference</span><input value={draft.valuationSource} onChange={event => update("valuationSource", event.target.value)} placeholder="TEI DCF / trading-comparables run or source locator" /></label>
+                  <div><span className="recommendation-weight">35%</span><h3>Valuation</h3><p>Use an existing TEI DCF value and sourced market price, or enter an already calculated upside.</p></div>
+                  {draft.fairValue ? (
+                    <>
+                      <label><span>DCF fair value ({draft.currencyCode})</span><input value={draft.fairValue} readOnly /></label>
+                      <label><span>Current share price ({draft.currencyCode})</span><input type="number" min="0" step="any" value={draft.currentSharePrice} onChange={event => update("currentSharePrice", event.target.value)} required /></label>
+                      <label><span>DCF output timestamp</span><input type="datetime-local" value={draft.valuationDate} onChange={event => update("valuationDate", event.target.value)} required /></label>
+                      <label><span>Market price timestamp</span><input type="datetime-local" value={draft.priceObservedAt} onChange={event => update("priceObservedAt", event.target.value)} required /></label>
+                      <label><span>Current price source</span><input value={draft.priceSourceReference} onChange={event => update("priceSourceReference", event.target.value)} placeholder="DSE quote source and observation reference" required /></label>
+                      <label className="recommendation-field-wide"><span>DCF provenance</span><input value={draft.valuationSource} readOnly /></label>
+                    </>
+                  ) : (
+                    <>
+                      <label><span>Upside / downside (%)</span><input type="number" step="any" value={draft.valuationUpside} onChange={event => update("valuationUpside", event.target.value)} placeholder="e.g. 12.5" /></label>
+                      <label><span>Valuation output timestamp</span><input type="datetime-local" value={draft.valuationDate} onChange={event => update("valuationDate", event.target.value)} /></label>
+                      <label className="recommendation-field-wide"><span>Source reference</span><input value={draft.valuationSource} onChange={event => update("valuationSource", event.target.value)} placeholder="TEI DCF / trading-comparables run or source locator" /></label>
+                    </>
+                  )}
                 </section>
 
                 <section className="recommendation-input-group">

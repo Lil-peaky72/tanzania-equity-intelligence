@@ -119,6 +119,29 @@ def test_buy_and_hold_cutoffs_are_inclusive_at_the_documented_scores():
     assert hold.action is RecommendationAction.HOLD
 
 
+def test_dcf_fair_value_bridge_derives_upside_and_preserves_quote_lineage():
+    result = calculate_recommendation(full_input(
+        valuation_upside_pct=None,
+        valuation_fair_value_per_share=D("120.00"),
+        valuation_current_share_price=D("100"),
+        valuation_currency_code="TZS",
+        valuation_price_observed_at=datetime(2026, 12, 15, 10, tzinfo=timezone.utc),
+        valuation_price_source_reference="DSE close 100 TZS",
+    ))
+
+    valuation = result.categories[0]
+    assert valuation.score == D("80.00")
+    assert valuation.metrics[0].value == D("20.00")
+    assert valuation.metrics[1].value == D("120.00")
+    assert valuation.metrics[1].unit == "TZS per share"
+    assert valuation.metrics[1].source_reference == "DCF run 17"
+    assert valuation.metrics[2].value == D("100")
+    assert valuation.metrics[2].observed_at == datetime(
+        2026, 12, 15, 10, tzinfo=timezone.utc
+    )
+    assert valuation.metrics[2].source_reference == "DSE close 100 TZS"
+
+
 def test_missing_required_factors_return_insufficient_data_and_no_total_score():
     result = calculate_recommendation(RecommendationInput(
         issuer_code="TBL",
@@ -141,6 +164,12 @@ def test_partial_or_future_dated_metrics_fail_closed():
 
     with pytest.raises(CalculationInputError, match="cannot be after as_of"):
         full_input(valuation_observed_at=datetime(2026, 12, 16, tzinfo=timezone.utc))
+
+    with pytest.raises(CalculationInputError, match="must be supplied together"):
+        full_input(
+            valuation_upside_pct=None,
+            valuation_fair_value_per_share=D("120"),
+        )
 
 
 @pytest.mark.parametrize(

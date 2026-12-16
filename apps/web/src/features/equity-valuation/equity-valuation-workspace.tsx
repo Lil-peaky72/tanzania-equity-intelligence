@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type MouseEvent as ReactMouseEvent } from "react";
 import {
   ArrowLeft,
+  ArrowUpRight,
   BarChart3,
   Calculator,
   CheckCircle2,
@@ -24,6 +25,10 @@ import {
   SerialNumberedInputTable,
   SpreadsheetImport,
 } from "@/components/spreadsheet-import-component";
+import {
+  dcfRecommendationHandoff,
+  saveRecommendationHandoff,
+} from "@/features/recommendations/recommendation-handoff";
 
 interface DcfPeriodResult {
   period: number;
@@ -146,6 +151,16 @@ export function EquityValuationWorkspace() {
     });
     setResult(null);
     setError(null);
+  }
+
+  function handoffToRecommendation(event: ReactMouseEvent<HTMLAnchorElement>) {
+    if (!result) return;
+    try {
+      saveRecommendationHandoff(dcfRecommendationHandoff(result));
+    } catch {
+      event.preventDefault();
+      setError("Could not pass the DCF output to this browser session. Check browser storage permissions and try again.");
+    }
   }
 
   return (
@@ -304,6 +319,16 @@ export function EquityValuationWorkspace() {
                 <span>INDICATIVE INTRINSIC VALUE PER SHARE</span>
                 <strong>{formatAmount(result.result.value_per_share, currencyCode)}</strong>
                 <small>Model output from the assumptions entered above; not a market quote or investment recommendation.</small>
+              </div>
+
+              <div className="valuation-recommendation-handoff">
+                <div>
+                  <strong>Continue to Recommendation Center</strong>
+                  <span>Carry this DCF value and its input/result fingerprints forward. Add a sourced current share price there before valuation can be scored.</span>
+                </div>
+                <Link href="/recommendations" onClick={handoffToRecommendation}>
+                  Use DCF output <ArrowUpRight size={15} />
+                </Link>
               </div>
 
               <div className="valuation-result-grid">

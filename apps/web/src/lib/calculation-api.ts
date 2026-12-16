@@ -212,6 +212,11 @@ export interface BuyHoldSellRecommendationRequest {
   valuation_upside_pct?: string | null;
   valuation_observed_at?: string | null;
   valuation_source_reference?: string | null;
+  valuation_fair_value_per_share?: string | null;
+  valuation_current_share_price?: string | null;
+  valuation_currency_code?: string | null;
+  valuation_price_observed_at?: string | null;
+  valuation_price_source_reference?: string | null;
   return_on_equity_pct?: string | null;
   debt_to_equity?: string | null;
   financial_quality_observed_at?: string | null;

@@ -142,6 +142,11 @@ class BuyHoldSellRecommendationRequest(StrictRequest):
     valuation_upside_pct: Decimal | None = None
     valuation_observed_at: datetime | None = None
     valuation_source_reference: str | None = Field(default=None, max_length=2048)
+    valuation_fair_value_per_share: Decimal | None = None
+    valuation_current_share_price: Decimal | None = None
+    valuation_currency_code: str | None = Field(default=None, pattern=r"^[A-Z]{3}$")
+    valuation_price_observed_at: datetime | None = None
+    valuation_price_source_reference: str | None = Field(default=None, max_length=2048)
     return_on_equity_pct: Decimal | None = None
     debt_to_equity: Decimal | None = None
     financial_quality_observed_at: datetime | None = None

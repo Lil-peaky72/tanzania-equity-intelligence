@@ -46,6 +46,11 @@ class RecommendationInput:
     valuation_upside_pct: Decimal | None = None
     valuation_observed_at: datetime | None = None
     valuation_source_reference: str | None = None
+    valuation_fair_value_per_share: Decimal | None = None
+    valuation_current_share_price: Decimal | None = None
+    valuation_currency_code: str | None = None
+    valuation_price_observed_at: datetime | None = None
+    valuation_price_source_reference: str | None = None
     return_on_equity_pct: Decimal | None = None
     debt_to_equity: Decimal | None = None
     financial_quality_observed_at: datetime | None = None
@@ -74,6 +79,8 @@ class RecommendationInput:
 
         numeric_fields = (
             "valuation_upside_pct",
+            "valuation_fair_value_per_share",
+            "valuation_current_share_price",
             "return_on_equity_pct",
             "debt_to_equity",
             "dividend_yield_pct",
@@ -87,6 +94,16 @@ class RecommendationInput:
                 _finite_decimal(field_name, value)
         if self.debt_to_equity is not None and self.debt_to_equity < _ZERO:
             raise CalculationInputError("debt_to_equity must be non-negative.")
+        if (
+            self.valuation_fair_value_per_share is not None
+            and self.valuation_fair_value_per_share <= _ZERO
+        ):
+            raise CalculationInputError("valuation_fair_value_per_share must be positive.")
+        if (
+            self.valuation_current_share_price is not None
+            and self.valuation_current_share_price <= _ZERO
+        ):
+            raise CalculationInputError("valuation_current_share_price must be positive.")
         if self.dividend_yield_pct is not None and self.dividend_yield_pct < _ZERO:
             raise CalculationInputError("dividend_yield_pct must be non-negative.")
         if self.zero_trading_day_ratio is not None and not _ZERO <= self.zero_trading_day_ratio <= _ONE:
@@ -99,12 +116,50 @@ class RecommendationInput:
                 "amihud_illiquidity_per_tzs_million must be non-negative."
             )
 
+        has_direct_upside = self.valuation_upside_pct is not None
+        has_fair_value = self.valuation_fair_value_per_share is not None
+        has_current_price = self.valuation_current_share_price is not None
+        if has_direct_upside and (has_fair_value or has_current_price):
+            raise CalculationInputError(
+                "Supply either valuation_upside_pct or fair value and current price, not both."
+            )
+        if has_fair_value != has_current_price:
+            raise CalculationInputError(
+                "valuation_fair_value_per_share and valuation_current_share_price must be supplied together."
+            )
         self._validate_group(
             "valuation",
-            (self.valuation_upside_pct,),
+            (self.valuation_upside_pct,) if not has_fair_value else (self.valuation_fair_value_per_share,),
             self.valuation_observed_at,
             self.valuation_source_reference,
         )
+        if has_fair_value:
+            if (
+                not isinstance(self.valuation_currency_code, str)
+                or len(self.valuation_currency_code) != 3
+                or not self.valuation_currency_code.isalpha()
+                or self.valuation_currency_code.upper() != self.valuation_currency_code
+            ):
+                raise CalculationInputError(
+                    "valuation_currency_code must be a three-letter uppercase currency code with fair value inputs."
+                )
+            _validate_timestamp("valuation_price_observed_at", self.valuation_price_observed_at)
+            if self.valuation_price_observed_at > self.as_of:
+                raise CalculationInputError("valuation_price_observed_at cannot be after as_of.")
+            if not isinstance(self.valuation_price_source_reference, str) or not self.valuation_price_source_reference.strip():
+                raise CalculationInputError(
+                    "valuation_price_source_reference is required with valuation_current_share_price."
+                )
+            if self.valuation_price_source_reference != self.valuation_price_source_reference.strip():
+                raise CalculationInputError("valuation_price_source_reference must be trimmed.")
+        elif (
+            self.valuation_price_observed_at is not None
+            or self.valuation_price_source_reference is not None
+            or self.valuation_currency_code is not None
+        ):
+            raise CalculationInputError(
+                "Market-price metadata cannot be supplied without fair value and current price."
+            )
         self._validate_group(
             "financial_quality",
             (self.return_on_equity_pct, self.debt_to_equity),
@@ -289,19 +344,55 @@ def calculate_recommendation(inputs: RecommendationInput) -> RecommendationResul
     def metric(name: str, value: Decimal, unit: str, date: datetime, source: str):
         return RecommendationMetric(name, value, unit, date, source)
 
-    if inputs.valuation_upside_pct is None:
+    valuation_upside = inputs.valuation_upside_pct
+    valuation_metrics: tuple[RecommendationMetric, ...] = ()
+    if inputs.valuation_fair_value_per_share is not None:
+        valuation_upside = (
+            inputs.valuation_fair_value_per_share
+            / inputs.valuation_current_share_price
+            - _ONE
+        ) * _HUNDRED
+        valuation_metrics = (
+            metric(
+                "intrinsic_value_per_share",
+                inputs.valuation_fair_value_per_share,
+                f"{inputs.valuation_currency_code} per share",
+                inputs.valuation_observed_at,
+                inputs.valuation_source_reference,
+            ),
+            metric(
+                "current_share_price",
+                inputs.valuation_current_share_price,
+                f"{inputs.valuation_currency_code} per share",
+                inputs.valuation_price_observed_at,
+                inputs.valuation_price_source_reference,
+            ),
+        )
+
+    if valuation_upside is None:
         add_category(
             "valuation", None, "Insufficient data: no sourced valuation upside is available.",
             {"score_bands": "100 >=30%; 80 >=15%; 60 >=5%; 40 >=-10%; 20 >=-20%; otherwise 0"},
             (),
         )
     else:
-        score = _band(inputs.valuation_upside_pct, valuation_levels)
+        score = _band(valuation_upside, valuation_levels)
         add_category(
             "valuation", score,
-            f"Valuation upside of {inputs.valuation_upside_pct}% maps to a score of {score:.0f}/100.",
+            f"Valuation upside of {valuation_upside}% maps to a score of {score:.0f}/100.",
             {"score_bands": "100 >=30%; 80 >=15%; 60 >=5%; 40 >=-10%; 20 >=-20%; otherwise 0"},
-            (metric("valuation_upside", inputs.valuation_upside_pct, "%", inputs.valuation_observed_at, inputs.valuation_source_reference),),
+            (
+                metric(
+                    "valuation_upside",
+                    valuation_upside,
+                    "%",
+                    inputs.valuation_price_observed_at or inputs.valuation_observed_at,
+                    "Derived from fair value/current price."
+                    if inputs.valuation_fair_value_per_share is not None
+                    else inputs.valuation_source_reference,
+                ),
+                *valuation_metrics,
+            ),
         )
 
     if inputs.return_on_equity_pct is None:

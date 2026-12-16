@@ -44,6 +44,26 @@ def test_recommendation_endpoint_returns_score_methodology_and_metric_lineage():
     assert result["result"]["categories"][0]["metrics"][0]["observed_at"] == "2026-12-14T12:00:00+00:00"
 
 
+def test_recommendation_endpoint_accepts_dcf_output_and_sourced_current_price():
+    request = payload()
+    request.pop("valuation_upside_pct")
+    request["valuation_fair_value_per_share"] = "120"
+    request["valuation_current_share_price"] = "100"
+    request["valuation_currency_code"] = "TZS"
+    request["valuation_price_observed_at"] = "2026-12-15T10:00:00Z"
+    request["valuation_price_source_reference"] = "DSE observed close"
+
+    response = client.post("/api/v1/calculations/recommendation", json=request)
+
+    assert response.status_code == 200
+    valuation = response.json()["result"]["categories"][0]
+    assert valuation["score"] == "80.00"
+    assert valuation["metrics"][0]["value"] == "20.0"
+    assert valuation["metrics"][1]["value"] == "120"
+    assert valuation["metrics"][2]["value"] == "100"
+    assert valuation["metrics"][2]["source_reference"] == "DSE observed close"
+
+
 def test_recommendation_endpoint_reports_insufficient_data_without_inventing_a_score():
     response = client.post(
         "/api/v1/calculations/recommendation",
