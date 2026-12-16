@@ -28,6 +28,7 @@ interface SerialNumberedInputTableProps {
   columnTypes?: Array<"date" | "number" | "text">;
   onRemoveRow?: (rowIndex: number) => void;
   allowAdditionalColumns?: boolean;
+  readOnlyColumns?: number[];
 }
 
 export function SerialNumberedInputTable({
@@ -38,6 +39,7 @@ export function SerialNumberedInputTable({
   columnTypes = [],
   onRemoveRow,
   allowAdditionalColumns = false,
+  readOnlyColumns = [],
 }: SerialNumberedInputTableProps) {
   const maxVisibleRows = 100;
   const [pasteWarning, setPasteWarning] = useState("");
@@ -69,7 +71,9 @@ export function SerialNumberedInputTable({
                 <td key={header}>
                   <input
                     aria-label={`${header} row ${rowIndex + 1}`}
-                    type={columnTypes[columnIndex] === "date" ? "date" : "text"}
+                    readOnly={readOnlyColumns.includes(columnIndex)}
+                    step={columnTypes[columnIndex] === "number" ? "any" : undefined}
+                    type={columnTypes[columnIndex] ?? "text"}
                     inputMode={columnTypes[columnIndex] === "date" || columnTypes[columnIndex] === "text" ? undefined : "decimal"}
                     value={row[columnIndex] ?? ""}
                     onChange={(event) => onCellChange(rowIndex, columnIndex, event.target.value)}
@@ -77,7 +81,7 @@ export function SerialNumberedInputTable({
                       if (event.key !== "Enter") return;
                       event.preventDefault();
                       const inputs = Array.from(
-                        event.currentTarget.closest("table")?.querySelectorAll<HTMLInputElement>("tbody input") ?? [],
+                        event.currentTarget.closest("table")?.querySelectorAll<HTMLInputElement>("tbody input:not([readonly])") ?? [],
                       );
                       const next = inputs[inputs.indexOf(event.currentTarget) + 1];
                       next?.focus();

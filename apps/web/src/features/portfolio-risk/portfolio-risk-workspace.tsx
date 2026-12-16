@@ -23,6 +23,7 @@ import {
   formatPercent as formatPercentValue,
   formatTzs as formatTzsValue,
 } from "../../lib/format-financial";
+import { SerialNumberedInputTable } from "../../components/spreadsheet-import-component";
 
 import { runStressTest } from "./api";
 import {
@@ -344,6 +345,9 @@ export function PortfolioRiskWorkspace() {
   );
   const [scenarioOverride, setScenarioOverride] = useState<StressScenario[] | null>(null);
   const [activeScenarioId, setActiveScenarioId] = useState(SCENARIO_PRESETS[0].id);
+  const [portfolioWeights, setPortfolioWeights] = useState<Record<string, string>>(
+    () => Object.fromEntries(HOLDINGS.map((holding) => [holding.id, String(holding.weight * 100)])),
+  );
   const [comparisonIds, setComparisonIds] = useState<string[]>([
     DEMO_STRESS_RESULT.scenarioId,
   ]);
@@ -438,7 +442,18 @@ export function PortfolioRiskWorkspace() {
 
   async function runScenario() {
     const assetShocks: Record<string, number> = {};
+    const weights: Record<string, number> = {};
+    let totalWeightPercent = 0;
     for (const holding of HOLDINGS) {
+      const rawWeight = portfolioWeights[holding.id] ?? "";
+      const weightPercent = Number(rawWeight);
+      if (!rawWeight.trim() || !Number.isFinite(weightPercent)) {
+        setRunError(`Enter a valid portfolio weight for ${holding.name}.`);
+        return;
+      }
+      totalWeightPercent += weightPercent;
+      weights[holding.id] = weightPercent / 100;
+
       const rawValue = activeScenario.assetShockPercent[holding.id];
       const percentage = Number(rawValue);
       if (
@@ -455,6 +470,10 @@ export function PortfolioRiskWorkspace() {
       }
       assetShocks[holding.id] = percentage / 100;
     }
+    if (Math.abs(totalWeightPercent - 100) > 1e-8) {
+      setRunError(`Portfolio weights must total 100%. Current total: ${totalWeightPercent.toLocaleString("en-TZ", { maximumFractionDigits: 6 })}%.`);
+      return;
+    }
 
     setIsRunning(true);
     setRunError(null);
@@ -464,7 +483,7 @@ export function PortfolioRiskWorkspace() {
         scenarioName: activeScenario.name,
         assumptionNotes: activeScenario.assumption,
         portfolioValueTzs: DEMO_PORTFOLIO.marketValueTzs,
-        weights: Object.fromEntries(HOLDINGS.map((holding) => [holding.id, holding.weight])),
+        weights,
         assetShocks,
       });
       const scenarioResult: StressScenarioResult = {
@@ -938,41 +957,39 @@ export function PortfolioRiskWorkspace() {
 
                 <div className="risk-shock-heading">
                   <div>
-                    <h4>Direct holding impacts</h4>
-                    <p>Simple return per position · -100% to +100%</p>
+                    <h4>Portfolio weights &amp; holding impacts</h4>
+                    <p>All six weights are editable · total must equal 100% · shocks -100% to +100%</p>
                   </div>
-                  <span>Input assumption</span>
+                  <span>{HOLDINGS.reduce((total, holding) => total + (Number(portfolioWeights[holding.id]) || 0), 0).toLocaleString("en-TZ", { maximumFractionDigits: 4 })}% total</span>
                 </div>
-                <div className="risk-shock-list">
-                  {HOLDINGS.map((holding) => (
-                    <div className="risk-shock-row" key={holding.id}>
-                      <div>
-                        <strong>{holding.name}</strong>
-                        <span>{holding.symbol} · {holding.sector}</span>
-                      </div>
-                      <label className="risk-shock-input">
-                        <span className="sr-only">{holding.name} return shock percentage</span>
-                        <input
-                          aria-label={`${holding.name} return shock percentage`}
-                          max="100"
-                          min="-100"
-                          onChange={(event) =>
-                            updateActiveScenario({
-                              assetShockPercent: {
-                                ...activeScenario.assetShockPercent,
-                                [holding.id]: event.target.value,
-                              },
-                            })
-                          }
-                          step="0.5"
-                          type="number"
-                          value={activeScenario.assetShockPercent[holding.id] ?? ""}
-                        />
-                        <span>%</span>
-                      </label>
-                    </div>
-                  ))}
-                </div>
+                <SerialNumberedInputTable
+                  label="Editable portfolio weights and scenario shocks"
+                  headers={["Holding", "Portfolio weight (%)", "Return shock (%)"]}
+                  columnTypes={["text", "number", "number"]}
+                  readOnlyColumns={[0]}
+                  rows={HOLDINGS.map((holding) => [
+                    `${holding.name} · ${holding.symbol} · ${holding.sector}`,
+                    portfolioWeights[holding.id] ?? "",
+                    activeScenario.assetShockPercent[holding.id] ?? "",
+                  ])}
+                  onCellChange={(rowIndex, columnIndex, value) => {
+                    const holding = HOLDINGS[rowIndex];
+                    if (!holding) return;
+                    if (columnIndex === 1) {
+                      setPortfolioWeights((current) => ({ ...current, [holding.id]: value }));
+                    } else if (columnIndex === 2) {
+                      updateActiveScenario({
+                        assetShockPercent: {
+                          ...activeScenario.assetShockPercent,
+                          [holding.id]: value,
+                        },
+                      });
+                    }
+                  }}
+                />
+                <p className="risk-scenario-limitation">
+                  Editable weights are used by scenario runs. The other portfolio overview statistics remain fictional, fixed demonstration data.
+                </p>
 
                 <div className="risk-scenario-limitation">
                   <Info size={15} />

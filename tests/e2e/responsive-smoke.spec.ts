@@ -152,19 +152,20 @@ for (const viewport of viewports) {
         });
       });
       await page.goto("/portfolio-risk");
-      const returns = page.getByLabel("Asset return observations");
+      const inputs = page.getByLabel("Portfolio asset weights and return observations");
       for (const [row, values] of [
         [1, ["0.01", "0.02", "0.03", "0.04"]],
         [2, ["-0.01", "0.03", "0.04", "0.10"]],
       ] as const) {
+        await inputs.getByLabel(`Asset ID row ${row}`).fill(row === 1 ? "CRDB" : "NMB");
+        await inputs.getByLabel(`Weight (decimal) row ${row}`).fill(row === 1 ? "0.6" : "0.4");
         for (const [column, value] of values.entries()) {
-          await returns.getByLabel(`Return ${column + 1} row ${row}`).fill(value);
+          await inputs.getByLabel(`Return ${column + 1} row ${row}`).fill(value);
         }
       }
-      const assetIds = page.getByLabel("Portfolio asset identifiers");
-      await assetIds.getByLabel("Asset ID row 1").fill("CRDB");
-      await assetIds.getByLabel("Asset ID row 2").fill("NMB");
-      await page.getByLabel("Target period returns (decimal fractions)").fill("0.03, 0.04");
+      const targets = page.getByLabel("Target period returns");
+      await targets.getByLabel("Target return (decimal) row 1").fill("0.03");
+      await targets.getByLabel("Target return (decimal) row 2").fill("0.04");
       await page.getByRole("button", { name: "Calculate efficient frontier" }).click();
       await expect(page.getByRole("table", { name: "Minimum-variance portfolios for the supplied target returns" })).toBeVisible();
       await expect(page.getByRole("cell", { name: "12%" })).toBeVisible();

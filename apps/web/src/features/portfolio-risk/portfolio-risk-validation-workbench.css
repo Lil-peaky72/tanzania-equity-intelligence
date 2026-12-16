@@ -19,6 +19,7 @@
   gap: .85rem; margin-top: 1rem; align-items: end;
 }
 .pvw-form label { display: grid; gap: .4rem; min-width: 0; }
+.pvw-form .pvw-input-table-field { grid-column: 1 / -1; }
 .pvw-form label > span { font-size: .8rem; font-weight: 650; }
 .pvw-form textarea, .pvw-form input {
   width: 100%; border: 1px solid var(--border, #dce3e8); border-radius: 9px;

@@ -123,6 +123,49 @@ test("fixed income imports explicit dated payments", async ({ page }) => {
 });
 
 test("portfolio risk imports weights and aligned returns", async ({ page }) => {
+  let submittedWeights: Record<string, number> | undefined;
+  let submittedRiskInputs: { asset_returns: string[][]; weights: string[] } | undefined;
+  await page.route("**/api/calculations/portfolio/risk", async (route) => {
+    submittedRiskInputs = route.request().postDataJSON();
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        calculation: "portfolio_risk",
+        methodology_version: "1.0.0",
+        result: {
+          expected_period_return: "0.01",
+          portfolio_variance: "0.001",
+          portfolio_standard_deviation: "0.0316",
+          asset_weights: ["0.55", "0.45"],
+          asset_expected_returns: ["0.02", "0.01"],
+          marginal_risk_contributions: ["0.01", "0.02"],
+          component_risk_contributions: ["0.0055", "0.009"],
+          percentage_risk_contributions: ["0.4", "0.6"],
+          covariance_matrix: [["0.01", "0.02"], ["0.02", "0.03"]],
+          method_version: "1.0.0",
+        },
+        validation_report: null,
+      }),
+    });
+  });
+  await page.route("**/api/portfolio-risk/stress", async (route) => {
+    submittedWeights = route.request().postDataJSON().weights;
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        result: {
+          initial_portfolio_value: "25400000",
+          stressed_portfolio_value: "25400000",
+          total_profit_loss: "0",
+          portfolio_return: "0",
+          asset_impacts: [],
+          method_version: "1.0.0",
+        },
+      }),
+    });
+  });
   await page.goto("/portfolio-risk");
   await page.locator('input[type="file"]').setInputFiles({
     name: "portfolio.csv",
@@ -132,12 +175,31 @@ test("portfolio risk imports weights and aligned returns", async ({ page }) => {
     ),
   });
   await page.getByRole("button", { name: "Use 2 rows" }).click();
-  await expect(page.getByLabel("Portfolio weights")).toHaveValue("0.6, 0.4");
-  const returnTable = page.getByLabel("Asset return observations");
+  const returnTable = page.getByLabel("Portfolio asset weights and return observations");
+  await expect(returnTable.getByLabel("Asset ID row 1")).toHaveValue("CRDB");
+  await expect(returnTable.getByLabel("Weight (decimal) row 1")).toHaveValue("0.6");
   await expect(returnTable.getByLabel("Return 1 row 1")).toHaveValue("0.01");
   await expect(returnTable.getByLabel("Return 3 row 2")).toHaveValue("0.04");
-  await expect(page.getByLabel("Portfolio asset input rows").getByRole("rowheader", { name: "2" })).toBeVisible();
-  await expect(page.getByLabel("Portfolio asset input rows").getByRole("columnheader", { name: "S/N" })).toBeVisible();
+  await expect(returnTable.getByRole("rowheader", { name: "2" })).toBeVisible();
+  await expect(returnTable.getByRole("columnheader", { name: "S/N" })).toBeVisible();
+  await returnTable.getByLabel("Weight (decimal) row 1").fill("0.55");
+  await returnTable.getByLabel("Weight (decimal) row 2").fill("0.45");
+  await page.getByRole("button", { name: "Calculate and validate" }).click();
+  await expect.poll(() => submittedRiskInputs).toEqual({
+    asset_returns: [["0.01", "0.02", "0.03"], ["-0.01", "0.03", "0.04"]],
+    weights: ["0.55", "0.45"],
+  });
+  const scenarioTable = page.getByLabel("Editable portfolio weights and scenario shocks");
+  await expect(scenarioTable.getByLabel("Portfolio weight (%) row 1")).toHaveValue("24");
+  await expect(scenarioTable.getByLabel("Portfolio weight (%) row 6")).toHaveValue("10");
+  await expect(page.getByLabel("Target period returns").getByLabel("Target return (decimal) row 1")).toBeVisible();
+  await scenarioTable.getByLabel("Portfolio weight (%) row 1").fill("25");
+  await scenarioTable.getByLabel("Portfolio weight (%) row 6").fill("9");
+  await page.getByRole("button", { name: "Run scenario" }).click();
+  await expect.poll(() => submittedWeights).toMatchObject({
+    "mamba-bank": 0.25,
+    cash: 0.09,
+  });
 });
 
 test("tabular inputs accept Excel paste and Enter advances cells", async ({ page }) => {
@@ -167,7 +229,7 @@ test("tabular inputs accept Excel paste and Enter advances cells", async ({ page
 
 test("portfolio risk observations accept pasted variable-width Excel ranges", async ({ page }) => {
   await page.goto("/portfolio-risk");
-  const table = page.getByLabel("Asset return observations");
+  const table = page.getByLabel("Portfolio asset weights and return observations");
   await expect(table.getByRole("columnheader", { name: "S/N" })).toBeVisible();
   const clipboard = await page.evaluateHandle(() => {
     const data = new DataTransfer();

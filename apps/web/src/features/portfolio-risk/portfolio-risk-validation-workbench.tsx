@@ -10,10 +10,15 @@ import {
 } from "@/components/spreadsheet-import";
 import {
   SerialNumberedInputTable,
-  SerialNumberedInputPreview,
   SpreadsheetImport,
 } from "@/components/spreadsheet-import-component";
 import "./portfolio-risk-validation-workbench.css";
+
+type PortfolioInputRow = {
+  assetId: string;
+  weight: string;
+  returns: string[];
+};
 
 type PortfolioRiskResult = {
   expected_period_return: string;
@@ -41,11 +46,12 @@ type EfficientFrontierResult = {
   method_version: string;
 };
 
-function parseSeries(raw: string): string[][] {
-  return raw.split(/\n+/).map((line) => line.trim()).filter(Boolean).map((line) => {
-    const values = line.split(/[\s,;]+/).map((value) => value.trim()).filter(Boolean);
-    if (values.length < 2 || values.some((value) => !Number.isFinite(Number(value)))) {
-      throw new Error("Each asset needs at least two valid decimal returns. Use one asset per line.");
+function parseSeries(rows: string[][]): string[][] {
+  const populatedRows = rows.filter((row) => row.some((value) => value.trim()));
+  return populatedRows.map((row) => {
+    const values = row.map((value) => value.trim());
+    if (values.length < 2 || values.some((value) => !value || !Number.isFinite(Number(value)))) {
+      throw new Error("Each asset needs at least two valid decimal returns. Use one asset per row.");
     }
     return values;
   });
@@ -63,10 +69,8 @@ function formatPercent(value: string | null): string {
 }
 
 export function PortfolioRiskValidationWorkbench() {
-  const [returnsText, setReturnsText] = useState("");
-  const [weightsText, setWeightsText] = useState("");
-  const [assetIdsText, setAssetIdsText] = useState("");
-  const [targetReturnsText, setTargetReturnsText] = useState("");
+  const [inputRows, setInputRows] = useState<PortfolioInputRow[]>([]);
+  const [targetReturnRows, setTargetReturnRows] = useState<string[]>([]);
   const [result, setResult] = useState<PortfolioRiskResult | null>(null);
   const [report, setReport] = useState<ModelValidationReport | null>(null);
   const [error, setError] = useState("");
@@ -74,24 +78,38 @@ export function PortfolioRiskValidationWorkbench() {
   const [frontier, setFrontier] = useState<EfficientFrontierResult | null>(null);
   const [frontierError, setFrontierError] = useState("");
   const [frontierLoading, setFrontierLoading] = useState(false);
-  const inputReturns = returnsText.split(/\n+/).map((line) => line.trim()).filter(Boolean)
-    .map((line) => line.split(/[\s,;]+/).filter(Boolean));
-  const inputWeights = weightsText.split(/[\s,;]+/).filter(Boolean);
-  const inputAssetIds = assetIdsText.split(/[\n,;]+/).map((value) => value.trim()).filter(Boolean);
-  const inputObservationCount = inputReturns.reduce(
-    (maximum, row) => Math.max(maximum, row.length),
+  const inputObservationCount = inputRows.reduce(
+    (maximum, row) => Math.max(maximum, row.returns.length),
     0,
   );
-  const inputPreviewHeaders = [
-    "Asset",
-    "Weight",
-    ...Array.from({ length: inputObservationCount }, (_, index) => `Return ${index + 1}`),
-  ];
-  const inputPreviewRows = inputReturns.map((row, index) => [
-    inputAssetIds[index] ?? `Asset ${index + 1}`,
-    inputWeights[index] ?? "",
-    ...row,
-  ]);
+  const inputPreviewRows = inputRows.map((row) => [row.assetId, row.weight, ...row.returns]);
+
+  function updatePortfolioCell(rowIndex: number, columnIndex: number, value: string) {
+    setInputRows((current) => {
+      const next = current.map((row) => ({ ...row, returns: [...row.returns] }));
+      while (next.length <= rowIndex) next.push({ assetId: "", weight: "", returns: [] });
+      if (columnIndex === 0) {
+        next[rowIndex].assetId = value;
+      } else if (columnIndex === 1) {
+        next[rowIndex].weight = value;
+      } else {
+        while (next[rowIndex].returns.length <= columnIndex - 2) {
+          next[rowIndex].returns.push("");
+        }
+        next[rowIndex].returns[columnIndex - 2] = value;
+      }
+      return next;
+    });
+  }
+
+  function updateTargetReturn(rowIndex: number, value: string) {
+    setTargetReturnRows((current) => {
+      const next = [...current];
+      while (next.length <= rowIndex) next.push("");
+      next[rowIndex] = value;
+      return next;
+    });
+  }
 
   function importPortfolioReturns(records: SpreadsheetRecord[]) {
     const returnColumns = Object.keys(records[0] ?? {})
@@ -108,7 +126,7 @@ export function PortfolioRiskValidationWorkbench() {
       const assetId = getSpreadsheetValue(record, ["asset_id", "asset", "symbol"]);
       const weight = getSpreadsheetValue(record, ["weight", "portfolio_weight"]);
       const returns = returnColumns.map((column) => record[column] ?? "");
-      if (!assetId || !weight || returns.some((value) => !value || !Number.isFinite(Number(value)))) {
+      if (!assetId || !weight.trim() || returns.some((value) => !value || !Number.isFinite(Number(value)))) {
         throw new Error(`Row ${index + 1} needs an asset_id, weight, and valid return values.`);
       }
       if (!Number.isFinite(Number(weight))) {
@@ -122,9 +140,11 @@ export function PortfolioRiskValidationWorkbench() {
     if (new Set(parsed.map((row) => row.returns.length)).size !== 1) {
       throw new Error("Each asset must have the same number of return observations.");
     }
-    setAssetIdsText(parsed.map((row) => row.assetId).join("\n"));
-    setWeightsText(parsed.map((row) => row.weight).join(", "));
-    setReturnsText(parsed.map((row) => row.returns.join(", ")).join("\n"));
+    setInputRows(parsed.map((row) => ({
+      assetId: row.assetId,
+      weight: row.weight,
+      returns: row.returns,
+    })));
     setResult(null);
     setReport(null);
     setError("");
@@ -136,10 +156,13 @@ export function PortfolioRiskValidationWorkbench() {
     setResult(null);
     setReport(null);
     try {
-      const assetReturns = parseSeries(returnsText);
-      const weights = weightsText.split(/[\s,;]+/).map((value) => value.trim()).filter(Boolean);
-      if (weights.length !== assetReturns.length || weights.some((value) => !Number.isFinite(Number(value)))) {
-        throw new Error("Enter one decimal weight for each asset, in the same order as the return rows.");
+      const populatedRows = inputRows.filter((row) =>
+        row.assetId.trim() || row.weight.trim() || row.returns.some((value) => value.trim()),
+      );
+      const assetReturns = parseSeries(populatedRows.map((row) => row.returns));
+      const weights = populatedRows.map((row) => row.weight.trim());
+      if (weights.length !== assetReturns.length || weights.some((value) => !value || !Number.isFinite(Number(value)))) {
+        throw new Error("Enter one decimal weight for each asset row.");
       }
       setLoading(true);
       const response = await postCalculation<
@@ -160,16 +183,25 @@ export function PortfolioRiskValidationWorkbench() {
     setFrontierError("");
     setFrontier(null);
     try {
-      const assetReturns = parseSeries(returnsText);
-      const enteredIds = assetIdsText.split(/[\n,;]+/).map((value) => value.trim()).filter(Boolean);
+      const populatedRows = inputRows.filter((row) =>
+        row.assetId.trim() || row.weight.trim() || row.returns.some((value) => value.trim()),
+      );
+      const assetReturns = parseSeries(populatedRows.map((row) => row.returns));
+      const enteredIds = populatedRows.map((row) => row.assetId.trim());
+      const hasAnyAssetId = enteredIds.some(Boolean);
+      if (hasAnyAssetId && enteredIds.some((assetId) => !assetId)) {
+        throw new Error("Enter an asset identifier for every row or leave all identifiers blank.");
+      }
       const assetIds = enteredIds.length
-        ? enteredIds
+        ? (hasAnyAssetId ? enteredIds : [])
         : assetReturns.map((_, index) => `asset_${index + 1}`);
-      if (assetIds.length !== assetReturns.length || new Set(assetIds).size !== assetIds.length) {
+      const resolvedAssetIds = assetIds.length
+        ? assetIds
+        : assetReturns.map((_, index) => `asset_${index + 1}`);
+      if (resolvedAssetIds.length !== assetReturns.length || new Set(resolvedAssetIds).size !== resolvedAssetIds.length) {
         throw new Error("Enter one unique asset identifier for each return row.");
       }
-      const targetReturns = targetReturnsText
-        .split(/[\s,;]+/)
+      const targetReturns = targetReturnRows
         .map((value) => value.trim())
         .filter(Boolean);
       if (targetReturns.length < 2 || targetReturns.some((value) => !Number.isFinite(Number(value)))) {
@@ -180,7 +212,7 @@ export function PortfolioRiskValidationWorkbench() {
         { asset_ids: string[]; asset_returns: string[][]; target_returns: string[] },
         EfficientFrontierResult
       >("portfolio/efficient-frontier", {
-        asset_ids: assetIds,
+        asset_ids: resolvedAssetIds,
         asset_returns: assetReturns,
         target_returns: targetReturns,
       });
@@ -199,7 +231,7 @@ export function PortfolioRiskValidationWorkbench() {
         <div>
           <span>QUANTITATIVE PORTFOLIO MODEL</span>
           <h2 id="portfolio-validation-title">Portfolio risk validation</h2>
-          <p>Enter aligned periodic simple returns, one asset per line, and portfolio weights as decimal fractions.</p>
+          <p>Enter each asset, its decimal portfolio weight, and aligned periodic simple returns together in one row-based table.</p>
         </div>
       </header>
       <SpreadsheetImport
@@ -208,42 +240,26 @@ export function PortfolioRiskValidationWorkbench() {
         onImport={importPortfolioReturns}
       />
       <form className="pvw-form" onSubmit={calculate}>
-        <label>
-          <span>Asset returns (decimal fractions)</span>
+        <label className="pvw-input-table-field">
+          <span>Assets, weights and return observations</span>
           <SerialNumberedInputTable
-            label="Asset return observations"
-            headers={Array.from(
-              { length: Math.max(4, ...returnsText.split("\n").filter(Boolean).map((line) => line.split(/[,\s;]+/).length)) },
-              (_, index) => `Return ${index + 1}`,
-            )}
-            rows={returnsText.split("\n").filter(Boolean).map((line) => line.split(/[,\s;]+/))}
+            label="Portfolio asset weights and return observations"
+            headers={[
+              "Asset ID",
+              "Weight (decimal)",
+              ...Array.from({ length: Math.max(4, inputObservationCount) }, (_, index) => `Return ${index + 1}`),
+            ]}
+            columnTypes={["text", "number", ...Array.from({ length: Math.max(4, inputObservationCount) }, () => "number" as const)]}
+            rows={inputPreviewRows}
             allowAdditionalColumns
-            onCellChange={(rowIndex, columnIndex, value) => {
-              setReturnsText((current) => {
-                const rows = current.split("\n").filter(Boolean).map((line) => line.split(/[,\s;]+/));
-                while (rows.length <= rowIndex) rows.push([]);
-                while (rows[rowIndex].length <= columnIndex) rows[rowIndex].push("");
-                rows[rowIndex][columnIndex] = value;
-                return rows.map((row) => row.join(", ")).join("\n");
-              });
-            }}
+            onCellChange={updatePortfolioCell}
           />
-          <small>Each line is one asset; all lines must have the same number of observations.</small>
-        </label>
-        <label>
-          <span>Portfolio weights</span>
-          <input value={weightsText} onChange={(event) => setWeightsText(event.target.value)} placeholder="0.60, 0.40" required />
-          <small>Weights must match asset order and total 1.00 unless short selling is enabled by the model.</small>
+          <small>One holding per row. Each row needs a weight and at least two aligned return observations. Paste a complete Excel range directly into the table.</small>
         </label>
         <button type="submit" disabled={loading}>
           <Calculator size={16} /> {loading ? "Calculating…" : "Calculate and validate"}
         </button>
       </form>
-      <SerialNumberedInputPreview
-        label="Portfolio asset input rows"
-        headers={inputPreviewHeaders}
-        rows={inputPreviewRows}
-      />
       {error && <p className="pvw-error" role="alert">{error}</p>}
       {result && (
         <div className="pvw-results" aria-live="polite">
@@ -260,27 +276,15 @@ export function PortfolioRiskValidationWorkbench() {
         <p>Uses arithmetic means and sample covariance from the aligned returns above. Short selling and unrestricted leverage are permitted; no market data is fetched.</p>
         <form className="pvw-frontier-form" onSubmit={calculateFrontier}>
           <label>
-            <span>Asset identifiers, in return-row order</span>
-            <SerialNumberedInputTable
-              label="Portfolio asset identifiers"
-              headers={["Asset ID"]}
-              columnTypes={["text"]}
-              rows={assetIdsText.split("\n").filter(Boolean).map((assetId) => [assetId])}
-              onCellChange={(rowIndex, _columnIndex, value) => {
-                setAssetIdsText((current) => {
-                  const rows = current.split("\n").filter(Boolean);
-                  while (rows.length <= rowIndex) rows.push("");
-                  rows[rowIndex] = value;
-                  return rows.join("\n");
-                });
-              }}
-            />
-            <small>Leave blank to use asset_1, asset_2, and so on.</small>
-          </label>
-          <label>
             <span>Target period returns (decimal fractions)</span>
-            <input value={targetReturnsText} onChange={(event) => setTargetReturnsText(event.target.value)} placeholder="0.02, 0.03, 0.04" required />
-            <small>Enter at least two distinct feasible targets.</small>
+            <SerialNumberedInputTable
+              label="Target period returns"
+              headers={["Target return (decimal)"]}
+              columnTypes={["number"]}
+              rows={targetReturnRows.map((value) => [value])}
+              onCellChange={(rowIndex, _columnIndex, value) => updateTargetReturn(rowIndex, value)}
+            />
+            <small>Enter at least two distinct feasible targets, one per row. Asset IDs are entered with each asset above; leave all blank to use generated IDs.</small>
           </label>
           <button type="submit" disabled={frontierLoading}>
             <Activity size={16} /> {frontierLoading ? "Calculating…" : "Calculate efficient frontier"}
