@@ -9,6 +9,7 @@ import {
   type SpreadsheetRecord,
 } from "@/components/spreadsheet-import";
 import {
+  SerialNumberedInputTable,
   SerialNumberedInputPreview,
   SpreadsheetImport,
 } from "@/components/spreadsheet-import-component";
@@ -209,7 +210,24 @@ export function PortfolioRiskValidationWorkbench() {
       <form className="pvw-form" onSubmit={calculate}>
         <label>
           <span>Asset returns (decimal fractions)</span>
-          <textarea value={returnsText} onChange={(event) => setReturnsText(event.target.value)} rows={4} placeholder={"0.02, 0.01, -0.01, 0.03\n0.01, 0.02, 0.00, 0.02"} required />
+          <SerialNumberedInputTable
+            label="Asset return observations"
+            headers={Array.from(
+              { length: Math.max(4, ...returnsText.split("\n").filter(Boolean).map((line) => line.split(/[,\s;]+/).length)) },
+              (_, index) => `Return ${index + 1}`,
+            )}
+            rows={returnsText.split("\n").filter(Boolean).map((line) => line.split(/[,\s;]+/))}
+            allowAdditionalColumns
+            onCellChange={(rowIndex, columnIndex, value) => {
+              setReturnsText((current) => {
+                const rows = current.split("\n").filter(Boolean).map((line) => line.split(/[,\s;]+/));
+                while (rows.length <= rowIndex) rows.push([]);
+                while (rows[rowIndex].length <= columnIndex) rows[rowIndex].push("");
+                rows[rowIndex][columnIndex] = value;
+                return rows.map((row) => row.join(", ")).join("\n");
+              });
+            }}
+          />
           <small>Each line is one asset; all lines must have the same number of observations.</small>
         </label>
         <label>
@@ -243,7 +261,20 @@ export function PortfolioRiskValidationWorkbench() {
         <form className="pvw-frontier-form" onSubmit={calculateFrontier}>
           <label>
             <span>Asset identifiers, in return-row order</span>
-            <textarea value={assetIdsText} onChange={(event) => setAssetIdsText(event.target.value)} rows={2} placeholder={"CRDB\nNMB"} />
+            <SerialNumberedInputTable
+              label="Portfolio asset identifiers"
+              headers={["Asset ID"]}
+              columnTypes={["text"]}
+              rows={assetIdsText.split("\n").filter(Boolean).map((assetId) => [assetId])}
+              onCellChange={(rowIndex, _columnIndex, value) => {
+                setAssetIdsText((current) => {
+                  const rows = current.split("\n").filter(Boolean);
+                  while (rows.length <= rowIndex) rows.push("");
+                  rows[rowIndex] = value;
+                  return rows.join("\n");
+                });
+              }}
+            />
             <small>Leave blank to use asset_1, asset_2, and so on.</small>
           </label>
           <label>

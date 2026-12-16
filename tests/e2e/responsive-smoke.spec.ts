@@ -152,10 +152,18 @@ for (const viewport of viewports) {
         });
       });
       await page.goto("/portfolio-risk");
-      await page.getByLabel("Asset returns (decimal fractions)").fill(
-        "0.01, 0.02, 0.03, 0.04\n-0.01, 0.03, 0.04, 0.10",
-      );
-      await page.getByLabel("Asset identifiers, in return-row order").fill("CRDB\nNMB");
+      const returns = page.getByLabel("Asset return observations");
+      for (const [row, values] of [
+        [1, ["0.01", "0.02", "0.03", "0.04"]],
+        [2, ["-0.01", "0.03", "0.04", "0.10"]],
+      ] as const) {
+        for (const [column, value] of values.entries()) {
+          await returns.getByLabel(`Return ${column + 1} row ${row}`).fill(value);
+        }
+      }
+      const assetIds = page.getByLabel("Portfolio asset identifiers");
+      await assetIds.getByLabel("Asset ID row 1").fill("CRDB");
+      await assetIds.getByLabel("Asset ID row 2").fill("NMB");
       await page.getByLabel("Target period returns (decimal fractions)").fill("0.03, 0.04");
       await page.getByRole("button", { name: "Calculate efficient frontier" }).click();
       await expect(page.getByRole("table", { name: "Minimum-variance portfolios for the supplied target returns" })).toBeVisible();

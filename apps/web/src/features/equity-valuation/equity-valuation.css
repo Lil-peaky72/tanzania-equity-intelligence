@@ -18,6 +18,8 @@
 .valuation-panel-heading h2,.valuation-result-heading h2 { margin:6px 0 4px; color:#263f47; font:700 17px var(--display); letter-spacing:-.02em; }
 .valuation-panel-heading p,.valuation-result-heading p { margin:0; color:#8b9998; font-size:9px; line-height:1.5; }
 .valuation-panel-heading > svg { color:#8eaaa4; flex:0 0 auto; }
+.valuation-input-actions { display:flex; align-items:center; gap:10px; }
+.valuation-input-actions button { border:1px solid #dfe8e4; border-radius:6px; background:#fff; padding:7px 9px; color:#347d70; font-size:9px; font-weight:650; cursor:pointer; white-space:nowrap; }
 .valuation-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:13px; }
 .valuation-field { display:flex; min-width:0; flex-direction:column; gap:6px; color:#526762; font-size:10px; font-weight:650; }
 .valuation-field-wide { grid-column:1/-1; }

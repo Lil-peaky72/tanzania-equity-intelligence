@@ -6,9 +6,7 @@ import {
   Activity,
   ArrowLeft,
   CheckCircle2,
-  Plus,
   ShieldCheck,
-  Trash2,
   Wallet,
 } from "lucide-react";
 import { postPortfolioXirr } from "@/lib/calculation-api";
@@ -16,7 +14,10 @@ import {
   getSpreadsheetValue,
   type SpreadsheetRecord,
 } from "@/components/spreadsheet-import";
-import { SpreadsheetImport } from "@/components/spreadsheet-import-component";
+import {
+  SerialNumberedInputTable,
+  SpreadsheetImport,
+} from "@/components/spreadsheet-import-component";
 import "./portfolio-returns.css";
 
 interface CashFlowInput {
@@ -39,20 +40,38 @@ function percent(value: string): string {
 }
 
 export function PortfolioReturnsWorkspace() {
-  const [cashFlows, setCashFlows] = useState<CashFlowInput[]>([
-    { flow_date: "", amount: "" },
-    { flow_date: "", amount: "" },
-  ]);
+  const [cashFlows, setCashFlows] = useState<CashFlowInput[]>([]);
   const [result, setResult] = useState<XirrResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  function updateCashFlow(index: number, field: keyof CashFlowInput, value: string) {
-    setCashFlows((current) =>
-      current.map((flow, flowIndex) =>
-        flowIndex === index ? { ...flow, [field]: value } : flow,
-      ),
-    );
+  function updateCashFlowCell(index: number, columnIndex: number, value: string) {
+    setResult(null);
+    setError(null);
+    setCashFlows((current) => {
+      const next = [...current];
+      while (next.length <= index) next.push({ flow_date: "", amount: "" });
+      next[index] = columnIndex === 0
+        ? { ...next[index], flow_date: value }
+        : { ...next[index], amount: value };
+      while (next.length && !next[next.length - 1].flow_date && !next[next.length - 1].amount) next.pop();
+      return next;
+    });
+  }
+
+  function loadSampleData() {
+    setCashFlows([
+      { flow_date: "2024-01-02", amount: "-1000000" },
+      { flow_date: "2025-01-02", amount: "1200000" },
+    ]);
+    setResult(null);
+    setError(null);
+  }
+
+  function removeCashFlow(index: number) {
+    setCashFlows((current) => current.filter((_, flowIndex) => flowIndex !== index));
+    setResult(null);
+    setError(null);
   }
 
   function importCashFlows(records: SpreadsheetRecord[]) {
@@ -73,6 +92,10 @@ export function PortfolioReturnsWorkspace() {
     event.preventDefault();
     setError(null);
     setResult(null);
+    if (cashFlows.length < 2 || cashFlows.some((flow) => !flow.flow_date || !flow.amount)) {
+      setError("Enter complete dates and amounts for at least two cash-flow rows.");
+      return;
+    }
     setLoading(true);
     try {
       const response = await postPortfolioXirr({
@@ -146,18 +169,16 @@ export function PortfolioReturnsWorkspace() {
                 onImport={importCashFlows}
               />
               <form onSubmit={handleSubmit}>
-                <div className="returns-flow-list">
-                  {cashFlows.map((flow, index) => (
-                    <div className="returns-flow-row" key={index}>
-                      <div className="returns-flow-index">S/N {String(index + 1).padStart(2, "0")}</div>
-                      <label><span>Date</span><input type="date" value={flow.flow_date} onChange={(event) => updateCashFlow(index, "flow_date", event.target.value)} required /></label>
-                      <label><span>Amount</span><input type="number" step="any" value={flow.amount} onChange={(event) => updateCashFlow(index, "amount", event.target.value)} placeholder="-1000000" required /></label>
-                      <button className="returns-remove" type="button" aria-label={`Remove cash flow ${index + 1}`} onClick={() => setCashFlows((current) => current.length > 2 ? current.filter((_, flowIndex) => flowIndex !== index) : current)} disabled={cashFlows.length <= 2}><Trash2 size={15} /></button>
-                    </div>
-                  ))}
-                </div>
+                <SerialNumberedInputTable
+                  label="Dated investor cash-flow inputs"
+                  headers={["Date", "Amount"]}
+                  columnTypes={["date", "number"]}
+                  rows={cashFlows.map((flow) => [flow.flow_date, flow.amount])}
+                  onCellChange={updateCashFlowCell}
+                  onRemoveRow={removeCashFlow}
+                />
                 <div className="returns-form-actions">
-                  <button className="returns-add" type="button" onClick={() => setCashFlows((current) => [...current, { flow_date: "", amount: "" }])}><Plus size={15} /> Add cash flow</button>
+                  <button className="returns-add" type="button" onClick={loadSampleData}>Load sample data</button>
                   <button className="returns-submit" type="submit" disabled={loading}>{loading ? "Calculating…" : "Calculate XIRR"}</button>
                 </div>
               </form>

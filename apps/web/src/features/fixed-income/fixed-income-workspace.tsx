@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import {
-  ArrowLeft, Calculator, CheckCircle2, Plus, ShieldCheck, Trash2,
+  ArrowLeft, Calculator, CheckCircle2, ShieldCheck,
   TrendingDown, Wallet,
 } from "lucide-react";
 import { postCalculation } from "@/lib/calculation-api";
@@ -14,7 +14,10 @@ import {
   getSpreadsheetValue,
   type SpreadsheetRecord,
 } from "@/components/spreadsheet-import";
-import { SpreadsheetImport } from "@/components/spreadsheet-import-component";
+import {
+  SerialNumberedInputTable,
+  SpreadsheetImport,
+} from "@/components/spreadsheet-import-component";
 
 type Mode = "price" | "ytm" | "risk" | "spread";
 type CashFlow = { payment_date: string; amount: string };
@@ -40,10 +43,7 @@ export function FixedIncomeWorkspace() {
   const [mode, setMode] = useState<Mode>("price");
   const [settlementDate, setSettlementDate] = useState("");
   const [convention, setConvention] = useState("ACT/365F");
-  const [cashFlows, setCashFlows] = useState<CashFlow[]>([
-    { payment_date: "", amount: "" },
-    { payment_date: "", amount: "" },
-  ]);
+  const [cashFlows, setCashFlows] = useState<CashFlow[]>([]);
   const [yieldRate, setYieldRate] = useState("0.12");
   const [dirtyPrice, setDirtyPrice] = useState("");
   const [referenceYield, setReferenceYield] = useState("0.10");
@@ -53,8 +53,38 @@ export function FixedIncomeWorkspace() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  function updateFlow(index: number, field: keyof CashFlow, value: string) {
-    setCashFlows((current) => current.map((flow, i) => i === index ? { ...flow, [field]: value } : flow));
+  function updateCashFlowCell(index: number, columnIndex: number, value: string) {
+    setResult(null);
+    setValidationReport(null);
+    setError(null);
+    setCashFlows((current) => {
+      const next = [...current];
+      while (next.length <= index) next.push({ payment_date: "", amount: "" });
+      next[index] = columnIndex === 0
+        ? { ...next[index], payment_date: value }
+        : { ...next[index], amount: value };
+      while (next.length && !next[next.length - 1].payment_date && !next[next.length - 1].amount) next.pop();
+      return next;
+    });
+  }
+
+  function loadSampleData() {
+    setSettlementDate("2026-01-02");
+    setDirtyPrice("1000");
+    setCashFlows([
+      { payment_date: "2027-01-02", amount: "50" },
+      { payment_date: "2028-01-02", amount: "1050" },
+    ]);
+    setResult(null);
+    setValidationReport(null);
+    setError(null);
+  }
+
+  function removeCashFlow(index: number) {
+    setCashFlows((current) => current.filter((_, flowIndex) => flowIndex !== index));
+    setResult(null);
+    setValidationReport(null);
+    setError(null);
   }
 
   function importCashFlows(records: SpreadsheetRecord[]) {
@@ -77,6 +107,10 @@ export function FixedIncomeWorkspace() {
     setError(null);
     setResult(null);
     setValidationReport(null);
+    if (!cashFlows.length || cashFlows.some((flow) => !flow.payment_date || !flow.amount)) {
+      setError("Enter complete payment dates and amounts for at least one cash-flow row.");
+      return;
+    }
     setLoading(true);
     try {
       const common = {
@@ -212,18 +246,16 @@ export function FixedIncomeWorkspace() {
                   instructions="CSV or XLSX columns: payment_date and amount, in the same currency."
                   onImport={importCashFlows}
                 />
-                <div className="fi-flow-list">
-                  {cashFlows.map((flow, index) => (
-                    <div className="fi-flow-row" key={index}>
-                      <span className="fi-flow-index">S/N {String(index + 1).padStart(2, "0")}</span>
-                      <label><span>Payment date</span><input type="date" value={flow.payment_date} onChange={(event) => updateFlow(index, "payment_date", event.target.value)} required /></label>
-                      <label><span>Amount</span><input type="number" step="any" min="0.00000001" value={flow.amount} onChange={(event) => updateFlow(index, "amount", event.target.value)} placeholder="Coupon or redemption" required /></label>
-                      <button className="fi-remove" type="button" aria-label={`Remove cash flow ${index + 1}`} disabled={cashFlows.length <= 1} onClick={() => setCashFlows((current) => current.length > 1 ? current.filter((_, i) => i !== index) : current)}><Trash2 size={15} /></button>
-                    </div>
-                  ))}
-                </div>
+                <SerialNumberedInputTable
+                  label="Contractual cash-flow inputs"
+                  headers={["Payment date", "Amount"]}
+                  columnTypes={["date", "number"]}
+                  rows={cashFlows.map((flow) => [flow.payment_date, flow.amount])}
+                  onCellChange={updateCashFlowCell}
+                  onRemoveRow={removeCashFlow}
+                />
                 <div className="fi-actions">
-                  <button className="fi-add" type="button" onClick={() => setCashFlows((current) => [...current, { payment_date: "", amount: "" }])}><Plus size={15} /> Add payment</button>
+                  <button className="fi-add" type="button" onClick={loadSampleData}>Load sample data</button>
                   <button className="fi-submit" type="submit" disabled={loading}>{loading ? "Calculating…" : "Run calculation"}</button>
                 </div>
               </form>

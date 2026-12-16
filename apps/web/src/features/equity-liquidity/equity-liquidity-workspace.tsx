@@ -7,16 +7,17 @@ import {
   ArrowUpRight,
   BarChart3,
   CheckCircle2,
-  Plus,
   ShieldCheck,
-  Trash2,
 } from "lucide-react";
 import { postEquityLiquidity, type EquityLiquidityResult } from "@/lib/calculation-api";
 import {
   getSpreadsheetValue,
   type SpreadsheetRecord,
 } from "@/components/spreadsheet-import";
-import { SpreadsheetImport } from "@/components/spreadsheet-import-component";
+import {
+  SerialNumberedInputTable,
+  SpreadsheetImport,
+} from "@/components/spreadsheet-import-component";
 import {
   liquidityRecommendationHandoff,
   saveRecommendationHandoff,
@@ -45,21 +46,47 @@ function formatPercent(value: string | null): string {
 }
 
 export function EquityLiquidityWorkspace() {
-  const [observations, setObservations] = useState<ObservationInput[]>([
-    { session_date: "", simple_return: "", traded_value: "", traded_volume: "" },
-  ]);
+  const [observations, setObservations] = useState<ObservationInput[]>([]);
   const [sharesOutstanding, setSharesOutstanding] = useState("");
   const [result, setResult] = useState<EquityLiquidityResult | null>(null);
   const [calculatedAt, setCalculatedAt] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  function updateObservation(index: number, field: keyof ObservationInput, value: string) {
-    setObservations((current) =>
-      current.map((item, itemIndex) =>
-        itemIndex === index ? { ...item, [field]: value } : item,
-      ),
-    );
+  function updateObservationCell(index: number, columnIndex: number, value: string) {
+    setResult(null);
+    setError(null);
+    const fields: Array<keyof ObservationInput> = [
+      "session_date", "simple_return", "traded_value", "traded_volume",
+    ];
+    const field = fields[columnIndex];
+    if (!field) return;
+    setObservations((current) => {
+      const next = [...current];
+      while (next.length <= index) {
+        next.push({ session_date: "", simple_return: "", traded_value: "", traded_volume: "" });
+      }
+      next[index] = { ...next[index], [field]: value };
+      while (next.length && Object.values(next[next.length - 1]).every((cell) => !cell)) next.pop();
+      return next;
+    });
+  }
+
+  function loadSampleData() {
+    setObservations([
+      { session_date: "2026-01-02", simple_return: "0.01", traded_value: "2500000", traded_volume: "1500" },
+      { session_date: "2026-01-05", simple_return: "-0.005", traded_value: "0", traded_volume: "0" },
+      { session_date: "2026-01-06", simple_return: "0.015", traded_value: "3200000", traded_volume: "1900" },
+    ]);
+    setSharesOutstanding("1000000");
+    setResult(null);
+    setError(null);
+  }
+
+  function removeObservation(index: number) {
+    setObservations((current) => current.filter((_, observationIndex) => observationIndex !== index));
+    setResult(null);
+    setError(null);
   }
 
   function importObservations(records: SpreadsheetRecord[]) {
@@ -84,6 +111,10 @@ export function EquityLiquidityWorkspace() {
     event.preventDefault();
     setError(null);
     setResult(null);
+    if (!observations.length || observations.some((item) => Object.values(item).some((value) => !value))) {
+      setError("Complete all four fields in every observation row before calculating.");
+      return;
+    }
     setLoading(true);
     try {
       const input = {
@@ -174,25 +205,22 @@ export function EquityLiquidityWorkspace() {
                 onImport={importObservations}
               />
               <form onSubmit={handleSubmit}>
-                <div className="liquidity-observation-list">
-                  {observations.map((item, index) => (
-                    <div className="liquidity-observation" key={index}>
-                      <div className="liquidity-observation-top"><strong>S/N {String(index + 1).padStart(2, "0")} · Session</strong><button type="button" onClick={() => setObservations((current) => current.length > 1 ? current.filter((_, itemIndex) => itemIndex !== index) : current)} disabled={observations.length <= 1} aria-label={`Remove session ${index + 1}`}><Trash2 size={14} /></button></div>
-                      <label><span>Session date</span><input type="date" value={item.session_date} onChange={(event) => updateObservation(index, "session_date", event.target.value)} required /></label>
-                      <div className="liquidity-observation-grid">
-                        <label><span>Simple return</span><input type="number" step="any" min="-1" value={item.simple_return} onChange={(event) => updateObservation(index, "simple_return", event.target.value)} placeholder="0.025" required /><small>Decimal fraction, e.g. 0.025 = 2.5%</small></label>
-                        <label><span>Traded value (TZS)</span><input type="number" step="any" min="0" value={item.traded_value} onChange={(event) => updateObservation(index, "traded_value", event.target.value)} placeholder="2500000" required /></label>
-                        <label><span>Traded volume (shares)</span><input type="number" step="any" min="0" value={item.traded_volume} onChange={(event) => updateObservation(index, "traded_volume", event.target.value)} placeholder="1500" required /></label>
-                      </div>
-                      <small className="liquidity-zero-note">For a zero-trading session, both traded value and volume must be 0.</small>
-                    </div>
-                  ))}
-                </div>
+                <SerialNumberedInputTable
+                  label="Exchange-session observation inputs"
+                  headers={["Session date", "Simple return", "Traded value (TZS)", "Traded volume (shares)"]}
+                  columnTypes={["date", "number", "number", "number"]}
+                  rows={observations.map((item) => [
+                    item.session_date, item.simple_return, item.traded_value, item.traded_volume,
+                  ])}
+                  onCellChange={updateObservationCell}
+                  onRemoveRow={removeObservation}
+                />
+                <small className="liquidity-zero-note">Simple returns use decimal fractions (0.025 = 2.5%). For a zero-trading session, both traded value and volume must be 0.</small>
 
                 <label className="liquidity-shares-field"><span>Shares outstanding (optional)</span><input type="number" step="any" min="0" value={sharesOutstanding} onChange={(event) => setSharesOutstanding(event.target.value)} placeholder="Enter shares to calculate turnover" /><small>Must be on the same share basis as traded volume. Leave blank to omit turnover.</small></label>
 
                 <div className="liquidity-form-actions">
-                  <button className="liquidity-add" type="button" onClick={() => setObservations((current) => [...current, { session_date: "", simple_return: "", traded_value: "", traded_volume: "" }])}><Plus size={15} /> Add session</button>
+                  <button className="liquidity-add" type="button" onClick={loadSampleData}>Load sample data</button>
                   <button className="liquidity-submit" type="submit" disabled={loading}>{loading ? "Calculating…" : "Calculate diagnostics"}</button>
                 </div>
               </form>

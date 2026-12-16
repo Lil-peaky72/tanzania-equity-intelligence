@@ -93,8 +93,8 @@ test("equity liquidity imports exchange observations", async ({ page }) => {
     buffer: Buffer.from("date,return,traded_value,volume\n2026-01-02,0.01,1000,25"),
   });
   await page.getByRole("button", { name: "Use 1 rows" }).click();
-  await expect(page.getByLabel("Session date")).toHaveValue("2026-01-02");
-  await expect(page.getByLabel("Simple return")).toHaveValue("0.01");
+  await expect(page.getByLabel("Session date row 1")).toHaveValue("2026-01-02");
+  await expect(page.getByLabel("Simple return row 1")).toHaveValue("0.01");
 });
 
 test("portfolio returns imports dated cash flows", async ({ page }) => {
@@ -133,9 +133,72 @@ test("portfolio risk imports weights and aligned returns", async ({ page }) => {
   });
   await page.getByRole("button", { name: "Use 2 rows" }).click();
   await expect(page.getByLabel("Portfolio weights")).toHaveValue("0.6, 0.4");
-  await expect(page.getByLabel("Asset returns (decimal fractions)")).toHaveValue(
-    "0.01, 0.02, 0.03\n-0.01, 0.03, 0.04",
-  );
+  const returnTable = page.getByLabel("Asset return observations");
+  await expect(returnTable.getByLabel("Return 1 row 1")).toHaveValue("0.01");
+  await expect(returnTable.getByLabel("Return 3 row 2")).toHaveValue("0.04");
   await expect(page.getByLabel("Portfolio asset input rows").getByRole("rowheader", { name: "2" })).toBeVisible();
   await expect(page.getByLabel("Portfolio asset input rows").getByRole("columnheader", { name: "S/N" })).toBeVisible();
+});
+
+test("tabular inputs accept Excel paste and Enter advances cells", async ({ page }) => {
+  await page.goto("/portfolio-returns");
+  const table = page.getByLabel("Dated investor cash-flow inputs");
+  await expect(table.getByRole("columnheader", { name: "S/N" })).toBeVisible();
+  const date = table.getByLabel("Date row 1");
+  await date.fill("2024-01-02");
+  await date.press("Enter");
+  await expect(table.getByLabel("Amount row 1")).toBeFocused();
+
+  const clipboard = await page.evaluateHandle(() => {
+    const data = new DataTransfer();
+    data.setData("text/plain", "2024-01-02\t-1000\n2025-01-02\t1200");
+    return data;
+  });
+  await table.getByLabel("Date row 1").evaluate((input, data) => {
+    input.dispatchEvent(new ClipboardEvent("paste", {
+      bubbles: true,
+      clipboardData: data as DataTransfer,
+    }));
+  }, clipboard);
+  await expect(table.getByLabel("Amount row 1")).toHaveValue("-1000");
+  await expect(table.getByLabel("Date row 2")).toHaveValue("2025-01-02");
+  await expect(table.getByLabel("Amount row 2")).toHaveValue("1200");
+});
+
+test("portfolio risk observations accept pasted variable-width Excel ranges", async ({ page }) => {
+  await page.goto("/portfolio-risk");
+  const table = page.getByLabel("Asset return observations");
+  await expect(table.getByRole("columnheader", { name: "S/N" })).toBeVisible();
+  const clipboard = await page.evaluateHandle(() => {
+    const data = new DataTransfer();
+    data.setData("text/plain", "0.01\t0.02\t0.03\t0.04\t0.05\n-0.01\t0.03\t0.04\t0.01\t0.02");
+    return data;
+  });
+  await table.getByLabel("Return 1 row 1").evaluate((input, data) => {
+    input.dispatchEvent(new ClipboardEvent("paste", {
+      bubbles: true,
+      clipboardData: data as DataTransfer,
+    }));
+  }, clipboard);
+  await expect(table.getByLabel("Return 5 row 1")).toHaveValue("0.05");
+  await expect(table.getByLabel("Return 5 row 2")).toHaveValue("0.02");
+});
+
+test("multi-row calculators expose sample data for testing", async ({ page }) => {
+  await page.goto("/portfolio-returns");
+  await page.getByRole("button", { name: "Load sample data" }).click();
+  await expect(page.getByLabel("Amount row 2")).toHaveValue("1200000");
+
+  await page.goto("/fixed-income");
+  await page.getByRole("button", { name: "Load sample data" }).click();
+  await expect(page.getByLabel("Amount row 2")).toHaveValue("1050");
+
+  await page.goto("/equity-valuation");
+  await page.getByRole("button", { name: "Load sample data" }).click();
+  await expect(page.getByLabel("FCFF row 3")).toHaveValue("15000000000");
+
+  await page.goto("/academic-research");
+  await page.getByRole("button", { name: "Load sample observations" }).click();
+  await expect(page.getByLabel("Descriptive observation inputs").getByLabel("Dependent variable (Y) row 5"))
+    .toHaveValue("0.09");
 });

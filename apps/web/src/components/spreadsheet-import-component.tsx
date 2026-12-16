@@ -25,6 +25,9 @@ interface SerialNumberedInputTableProps {
   rows: string[][];
   label: string;
   onCellChange: (rowIndex: number, columnIndex: number, value: string) => void;
+  columnTypes?: Array<"date" | "number" | "text">;
+  onRemoveRow?: (rowIndex: number) => void;
+  allowAdditionalColumns?: boolean;
 }
 
 export function SerialNumberedInputTable({
@@ -32,11 +35,20 @@ export function SerialNumberedInputTable({
   rows,
   label,
   onCellChange,
+  columnTypes = [],
+  onRemoveRow,
+  allowAdditionalColumns = false,
 }: SerialNumberedInputTableProps) {
   const maxVisibleRows = 100;
+  const [pasteWarning, setPasteWarning] = useState("");
   const visibleRows = rows.slice(0, maxVisibleRows);
   if (rows.length < maxVisibleRows) visibleRows.push(headers.map(() => ""));
   if (!visibleRows.length) visibleRows.push(headers.map(() => ""));
+  const maxColumns = Math.max(headers.length, ...rows.map((row) => row.length));
+  const tableHeaders = [
+    ...headers,
+    ...Array.from({ length: maxColumns - headers.length }, (_, index) => `Column ${headers.length + index + 1}`),
+  ];
 
   return (
     <div className="tei-numbered-input-preview tei-numbered-input-table" aria-label={label}>
@@ -45,27 +57,73 @@ export function SerialNumberedInputTable({
         <thead>
           <tr>
             <th scope="col">S/N</th>
-            {headers.map((header) => <th key={header} scope="col">{header}</th>)}
+            {tableHeaders.map((header) => <th key={header} scope="col">{header}</th>)}
+            {onRemoveRow ? <th scope="col">Action</th> : null}
           </tr>
         </thead>
         <tbody>
           {visibleRows.map((row, rowIndex) => (
             <tr key={rowIndex}>
               <th scope="row">{rowIndex + 1}</th>
-              {headers.map((header, columnIndex) => (
+              {tableHeaders.map((header, columnIndex) => (
                 <td key={header}>
                   <input
                     aria-label={`${header} row ${rowIndex + 1}`}
-                    inputMode="decimal"
+                    type={columnTypes[columnIndex] === "date" ? "date" : "text"}
+                    inputMode={columnTypes[columnIndex] === "date" || columnTypes[columnIndex] === "text" ? undefined : "decimal"}
                     value={row[columnIndex] ?? ""}
                     onChange={(event) => onCellChange(rowIndex, columnIndex, event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key !== "Enter") return;
+                      event.preventDefault();
+                      const inputs = Array.from(
+                        event.currentTarget.closest("table")?.querySelectorAll<HTMLInputElement>("tbody input") ?? [],
+                      );
+                      const next = inputs[inputs.indexOf(event.currentTarget) + 1];
+                      next?.focus();
+                    }}
+                    onPaste={(event) => {
+                      const pasted = event.clipboardData.getData("text");
+                      if (!pasted.includes("\t") && !pasted.includes("\n")) return;
+                      event.preventDefault();
+                      const pastedRows = pasted.replace(/\r/g, "").split("\n");
+                      if (pastedRows.at(-1) === "") pastedRows.pop();
+                      const startColumn = columnIndex;
+                      let skippedCells = false;
+                      pastedRows.forEach((pastedRow, pastedRowIndex) => {
+                        pastedRow.split("\t").forEach((value, pastedColumnIndex) => {
+                          const targetColumn = startColumn + pastedColumnIndex;
+                          if (targetColumn < headers.length || allowAdditionalColumns) {
+                            if (rowIndex + pastedRowIndex >= maxVisibleRows) {
+                              skippedCells = true;
+                              return;
+                            }
+                            onCellChange(rowIndex + pastedRowIndex, targetColumn, value);
+                          } else {
+                            skippedCells = true;
+                          }
+                        });
+                      });
+                      setPasteWarning(skippedCells
+                        ? "Some pasted cells were outside the supported table range and were not applied."
+                        : "");
+                    }}
                   />
                 </td>
               ))}
+              {onRemoveRow ? (
+                <td>
+                  {rowIndex < rows.length
+                    ? <button type="button" aria-label={`Remove row ${rowIndex + 1}`} onClick={() => onRemoveRow(rowIndex)}>Remove</button>
+                    : null}
+                </td>
+              ) : null}
             </tr>
           ))}
         </tbody>
       </table>
+      <small>Paste a range copied from Excel or press Enter to move to the next cell.</small>
+      {pasteWarning ? <small className="tei-numbered-input-warning" role="status">{pasteWarning}</small> : null}
       {rows.length > maxVisibleRows
         ? <small>Showing the first {maxVisibleRows} of {rows.length} input rows.</small>
         : null}

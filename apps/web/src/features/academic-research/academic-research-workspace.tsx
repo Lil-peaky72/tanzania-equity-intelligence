@@ -16,6 +16,14 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { postCalculation, type CalculationPath } from "@/lib/calculation-api";
+import {
+  getSpreadsheetValue,
+  type SpreadsheetRecord,
+} from "@/components/spreadsheet-import";
+import {
+  SerialNumberedInputTable,
+  SpreadsheetImport,
+} from "@/components/spreadsheet-import-component";
 
 type AnalysisKind = "descriptive" | "correlation" | "regression";
 type CalculationResult = Record<string, unknown>;
@@ -169,6 +177,60 @@ export function AcademicResearchWorkspace() {
     setSnapshotNotice("");
   }
 
+  function observationColumn(raw: string): string[] {
+    return raw ? raw.split("\n") : [];
+  }
+
+  function updateObservationCell(rowIndex: number, columnIndex: number, value: string) {
+    const setter = analysis === "descriptive" || columnIndex === 1 ? setYValues : setXValues;
+    setter((current) => {
+      const rows = observationColumn(current);
+      while (rows.length <= rowIndex) rows.push("");
+      rows[rowIndex] = value;
+      while (rows.length && !rows[rows.length - 1].trim()) rows.pop();
+      return rows.join("\n");
+    });
+    setError(null);
+    setResult(null);
+    setRunMetadata(null);
+    setLastRunInput(null);
+    setSnapshotNotice("");
+  }
+
+  function loadExampleObservations() {
+    setXValues("0.12\n0.15\n0.11\n0.18\n0.14");
+    setYValues("0.08\n0.10\n0.07\n0.13\n0.09");
+    setSourceReference("Illustrative synthetic sample");
+    setSampleDefinition("Five paired observations; dimensionless units");
+    setError(null);
+    setResult(null);
+    setRunMetadata(null);
+  }
+
+  function importObservations(records: SpreadsheetRecord[]) {
+    if (analysis === "descriptive") {
+      const values = records.map((record, index) => {
+        const value = getSpreadsheetValue(record, [yName, "observation", "value", "return"]);
+        if (!value) throw new Error(`Row ${index + 1} needs an observation or value column.`);
+        return value;
+      });
+      setYValues(values.join("\n"));
+    } else {
+      const pairs = records.map((record, index) => {
+        const x = getSpreadsheetValue(record, [xName, "x", "x_observation", "independent_variable"]);
+        const y = getSpreadsheetValue(record, [yName, "y", "y_observation", "dependent_variable"]);
+        if (!x || !y) throw new Error(`Row ${index + 1} needs both X and Y observation columns.`);
+        return [x, y];
+      });
+      setXValues(pairs.map(([x]) => x).join("\n"));
+      setYValues(pairs.map(([, y]) => y).join("\n"));
+    }
+    setError(null);
+    setResult(null);
+    setRunMetadata(null);
+    setLastRunInput(null);
+  }
+
   async function runAnalysis(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
@@ -183,8 +245,17 @@ export function AcademicResearchWorkspace() {
       if (analysis === "descriptive") {
         observationsY = parseObservations(yValues, yName || "the variable");
       } else {
-        observationsX = parseObservations(xValues, xName || "X");
-        observationsY = parseObservations(yValues, yName || "Y");
+        const xRows = observationColumn(xValues);
+        const yRows = observationColumn(yValues);
+        const alignedRows = Array.from({ length: Math.max(xRows.length, yRows.length) }, (_, index) => [
+          xRows[index] ?? "",
+          yRows[index] ?? "",
+        ]);
+        if (alignedRows.some(([x, y]) => !x.trim() || !y.trim())) {
+          throw new Error("Complete both X and Y in every observation row.");
+        }
+        observationsX = parseObservations(xRows.join("\n"), xName || "X");
+        observationsY = parseObservations(yRows.join("\n"), yName || "Y");
         if (observationsX.length !== observationsY.length) {
           throw new Error("X and Y must contain the same number of observations in the same order. No automatic alignment or missing-value filling is performed.");
         }
@@ -386,8 +457,8 @@ export function AcademicResearchWorkspace() {
       if (saved.analysis === "descriptive" || saved.analysis === "correlation" || saved.analysis === "regression") setAnalysis(saved.analysis);
       if (typeof saved.xName === "string") setXName(saved.xName);
       if (typeof saved.yName === "string") setYName(saved.yName);
-      if (typeof saved.xValues === "string") setXValues(saved.xValues);
-      if (typeof saved.yValues === "string") setYValues(saved.yValues);
+      if (typeof saved.xValues === "string") setXValues(saved.xValues.trim().split(/[\s,;]+/).filter(Boolean).join("\n"));
+      if (typeof saved.yValues === "string") setYValues(saved.yValues.trim().split(/[\s,;]+/).filter(Boolean).join("\n"));
       if (typeof saved.sourceReference === "string") setSourceReference(saved.sourceReference);
       if (typeof saved.sampleDefinition === "string") setSampleDefinition(saved.sampleDefinition);
       setResult(saved.result && typeof saved.result === "object" ? record(saved.result) : null);
@@ -489,16 +560,25 @@ export function AcademicResearchWorkspace() {
           <section className="academic-work-grid">
             <form className="academic-panel academic-input-panel" onSubmit={runAnalysis}>
               <div className="academic-panel-heading"><div><Sigma size={17} /><strong>Research input</strong></div><span>USER-SUPPLIED DATA</span></div>
+              <button type="button" onClick={loadExampleObservations}>Load sample observations</button>
+              <SpreadsheetImport
+                title="Import research observations"
+                instructions={analysis === "descriptive"
+                  ? "CSV or XLSX column: observation, value, or the variable name."
+                  : "CSV or XLSX columns: X and Y (or the configured variable names)."}
+                onImport={importObservations}
+              />
               <label className="academic-field"><span>Source citation / reference</span><input value={sourceReference} onChange={(event) => updateInput(setSourceReference, event.target.value)} placeholder="Report title, URL, DOI or source reference" required /></label>
               <label className="academic-field"><span>Sample definition and units</span><input value={sampleDefinition} onChange={(event) => updateInput(setSampleDefinition, event.target.value)} placeholder="e.g. annual observations, TZS millions, FY2020–FY2025" required /></label>
               {analysis !== "descriptive" ? (
                 <>
                   <label className="academic-field"><span>Variable X name</span><input value={xName} onChange={(event) => updateInput(setXName, event.target.value)} /></label>
-                  <label className="academic-field"><span>{xName || "X"} observations</span><textarea value={xValues} onChange={(event) => updateInput(setXValues, event.target.value)} placeholder="Enter values separated by commas or new lines" rows={5} required /></label>
+                  <div className="academic-field"><span>{xName || "X"} observations</span><small>Paste tabular ranges from Excel or enter one observation per row.</small><SerialNumberedInputTable label="Aligned X and Y observations" headers={[xName || "X", yName || "Y"]} rows={Array.from({ length: Math.max(observationColumn(xValues).length, observationColumn(yValues).length) }, (_, index) => [observationColumn(xValues)[index] ?? "", observationColumn(yValues)[index] ?? ""])} onCellChange={updateObservationCell} /></div>
                 </>
               ) : null}
               <label className="academic-field"><span>{analysis === "descriptive" ? "Variable name" : "Variable Y name"}</span><input value={yName} onChange={(event) => updateInput(setYName, event.target.value)} /></label>
-              <label className="academic-field"><span>{analysis === "descriptive" ? "Observations" : `${yName || "Y"} observations`}</span><textarea value={yValues} onChange={(event) => updateInput(setYValues, event.target.value)} placeholder="Enter values separated by commas or new lines" rows={5} required /></label>
+              {analysis === "descriptive" ? <div className="academic-field"><span>Observations</span><small>Paste a single Excel column or enter one observation per row.</small><SerialNumberedInputTable label="Descriptive observation inputs" headers={[yName || "Observation"]} rows={observationColumn(yValues).map((value) => [value])} onCellChange={updateObservationCell} /></div> : null}
+              {analysis !== "descriptive" ? <p>Enter paired X and Y values in the aligned observation table above.</p> : null}
               <div className="academic-input-help"><Info size={14} /><span>Use decimal values only. Paired observations must already be aligned row-by-row; the engine will not sort, join or impute data.</span></div>
               {apiStatus !== "available" ? <p className="academic-api-message" role="status"><CircleAlert size={14} /> {apiStatusMessage}</p> : null}
               {error ? <p className="academic-error" role="alert"><CircleAlert size={14} /> {error}</p> : null}

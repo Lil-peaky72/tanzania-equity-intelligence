@@ -100,6 +100,20 @@ export function EquityValuationWorkspace() {
     setError(null);
   }
 
+  function loadExampleData() {
+    setForecastRows(["12000000000", "13500000000", "15000000000"]);
+    setWacc("0.12");
+    setGrowth("0.03");
+    setNetDebt("2500000000");
+    setDilutedShares("100000000");
+    setOtherClaims("0");
+    setNonOperatingAssets("500000000");
+    setValuationDate("2026-01-02");
+    setCurrencyCode("TZS");
+    setResult(null);
+    setError(null);
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
@@ -218,7 +232,7 @@ export function EquityValuationWorkspace() {
             <section className="valuation-panel">
               <div className="valuation-panel-heading">
                 <div><span className="valuation-overline">MODEL INPUTS</span><h2>Valuation assumptions</h2><p>Rates are decimal fractions: enter 0.12 for 12%.</p></div>
-                <Calculator size={19} />
+                <div className="valuation-input-actions"><button type="button" onClick={loadExampleData}>Load sample data</button><Calculator size={19} /></div>
               </div>
 
               <form className="valuation-form" onSubmit={handleSubmit}>
