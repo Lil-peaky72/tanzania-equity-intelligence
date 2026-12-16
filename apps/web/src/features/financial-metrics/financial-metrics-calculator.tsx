@@ -5,13 +5,13 @@ import { useMemo, useState } from "react";
 import { ArrowLeft, Calculator, Download, Info, RotateCcw } from "lucide-react";
 import "./financial-metrics.css";
 import {
-  getSpreadsheetValue,
   type SpreadsheetRecord,
 } from "@/components/spreadsheet-import";
 import {
   SerialNumberedInputTable,
   SpreadsheetImport,
 } from "@/components/spreadsheet-import-component";
+import { getFinancialMetricReturnPairs } from "./financial-metrics-model";
 
 type Frequency = "daily" | "weekly" | "monthly";
 type ValidationCheck = { label: string; status: "passed" | "warning" | "failed"; detail: string };
@@ -130,21 +130,7 @@ export function FinancialMetricsCalculator() {
     setResult(null); setError("");
   }
   function importReturns(records: SpreadsheetRecord[]) {
-    const pairs = records.map((record, index) => {
-      const asset = getSpreadsheetValue(record, [
-        "asset_return", "asset", "portfolio_return", "asset_returns",
-      ]);
-      const benchmark = getSpreadsheetValue(record, [
-        "benchmark_return", "benchmark", "market_return", "benchmark_returns",
-      ]);
-      if (!asset || !benchmark) {
-        throw new Error(
-          `Row ${index + 1} needs asset_return and benchmark_return columns.`,
-        );
-      }
-      return { asset, benchmark };
-    });
-    setReturnRows(pairs.map((pair) => [pair.asset, pair.benchmark]));
+    setReturnRows(getFinancialMetricReturnPairs(records));
     setResult(null);
     setError("");
   }
@@ -194,8 +180,8 @@ export function FinancialMetricsCalculator() {
         <div className="fm-input-grid">
           <label className="fm-field"><span>Asset / portfolio label</span><input value={inputLabel} onChange={e=>setInputLabel(e.target.value)} maxLength={60}/></label>
           <label className="fm-field"><span>Benchmark label</span><input value={benchmarkLabel} onChange={e=>setBenchmarkLabel(e.target.value)} maxLength={60}/></label>
-          <label className="fm-field"><span>Observation frequency</span><select value={frequency} onChange={e=>setFrequency(e.target.value as Frequency)}><option value="daily">Daily · 252 periods/year</option><option value="weekly">Weekly · 52 periods/year</option><option value="monthly">Monthly · 12 periods/year</option></select></label>
-          <label className="fm-field"><span>Annual risk-free rate (%)</span><input type="number" step="0.01" value={riskFree} onChange={e=>setRiskFree(e.target.value)}/></label>
+          <label className="fm-field"><span>Observation frequency</span><select value={frequency} onChange={e=>{setFrequency(e.target.value as Frequency);setResult(null);setError("");}}><option value="daily">Daily · 252 periods/year</option><option value="weekly">Weekly · 52 periods/year</option><option value="monthly">Monthly · 12 periods/year</option></select></label>
+          <label className="fm-field"><span>Annual risk-free rate (%)</span><input type="number" step="0.01" value={riskFree} onChange={e=>{setRiskFree(e.target.value);setResult(null);setError("");}}/></label>
         </div>
         <div className="fm-series-grid">
           <div className="fm-field"><span>{inputLabel || "Asset"} returns (%) <small>{parsedCounts.asset} observations</small></span><small>Enter simple periodic returns in percent; align each row to the same date.</small></div>
@@ -246,7 +232,7 @@ export function FinancialMetricsCalculator() {
             <Metric label="Downside deviation" value={pct(result.downsideDeviation)} note="Annualised downside deviation vs periodic risk-free rate"/>
           </div>
           <div className="fm-formula"><strong>Calculation conventions</strong><p>Beta = Cov(Rᵢ, Rₘ) / Var(Rₘ). Jensen&apos;s α = Rᵢ − [R𝒇 + β(Rₘ − R𝒇)]. Sharpe = (mean excess return × periods/year) / annualised standard deviation. Annualisation uses arithmetic means and √N volatility scaling; it is not a compounded forecast.</p></div>
-        </> : <div className="fm-empty"><Calculator size={26}/><strong>Results will appear here</strong><p>Enter at least three matched asset and benchmark returns, set the risk-free rate and calculate.</p></div>}
+        </> : <div className="fm-empty"><Calculator size={26}/><strong>No calculated metrics yet</strong><p>Enter or import at least three matched asset and benchmark returns, then calculate. TEI does not automatically source market-return data here.</p><button className="fm-primary" onClick={loadExample} type="button">Load illustrative example data</button><small>Example observations are synthetic and are not market data.</small></div>}
       </section>
     </div>
     <section className="fm-disclaimer"><Info size={16}/><p><strong>Research-use notice.</strong> Results depend on data quality, matched dates, currency, benchmark choice and return definition. Daily and weekly annualisation use conventional 252- and 52-period assumptions. Sharpe, Treynor and information ratios are undefined where their denominators are zero. These statistics are descriptive estimates, not investment recommendations.</p></section>
