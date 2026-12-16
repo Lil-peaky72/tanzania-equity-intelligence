@@ -70,6 +70,8 @@ const emptyDraft: Draft = {
   liquiditySource: "",
 };
 
+const DRAFT_STORAGE_KEY = "tei-recommendation-draft-v1";
+
 function timestamp(value: string, label: string) {
   const parsed = new Date(value);
   if (!Number.isFinite(parsed.getTime())) throw new Error(`${label} must be a valid date and time.`);
@@ -77,10 +79,29 @@ function timestamp(value: string, label: string) {
 }
 
 function localDateTime(value: string) {
-  const date = new Date(value);
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(value)
+    ? new Date(`${value}T12:00:00`)
+    : new Date(value);
   if (!Number.isFinite(date.getTime())) return "";
   const pad = (part: number) => String(part).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function currentLocalDateTime() {
+  const now = new Date();
+  const pad = (part: number) => String(part).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+}
+
+function storedDraft(): Partial<Draft> {
+  const parsed: unknown = JSON.parse(window.sessionStorage.getItem(DRAFT_STORAGE_KEY) ?? "null");
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return {};
+  const restored: Partial<Draft> = {};
+  for (const key of Object.keys(emptyDraft) as Array<keyof Draft>) {
+    const value = (parsed as Record<string, unknown>)[key];
+    if (typeof value === "string") restored[key] = value;
+  }
+  return restored;
 }
 
 function sourceFields(
@@ -187,27 +208,43 @@ export function RecommendationCenter() {
         if (!sessionResponse.ok) return;
         const session = await sessionResponse.json() as { user?: User | null };
         if (!session.user) return;
-        if (active) setUser(session.user);
+        if (!active) return;
+        setUser(session.user);
         try {
+          const restored = storedDraft();
           const handoff = consumeRecommendationHandoff();
-          if (handoff.fairValue || handoff.liquidityZeroTradingRatio) {
-            setDraft(current => ({
-              ...current,
-              ...(handoff.fairValue ? {
+          const restoredDraft: Draft = {
+            ...emptyDraft,
+            ...restored,
+            asOf: restored.asOf || currentLocalDateTime(),
+            ...(handoff.fairValue ? {
                 fairValue: handoff.fairValue,
                 currencyCode: handoff.currencyCode ?? "",
                 valuationSource: handoff.valuationSource ?? "",
+                valuationDate: localDateTime(handoff.valuationObservedAt ?? ""),
               } : {}),
-              ...(handoff.liquidityZeroTradingRatio ? {
+            ...(handoff.currentSharePrice ? {
+              currentSharePrice: handoff.currentSharePrice,
+              currencyCode: handoff.currencyCode ?? "",
+              priceObservedAt: localDateTime(handoff.priceObservedAt ?? ""),
+              priceSourceReference: handoff.priceSourceReference ?? "",
+            } : {}),
+            ...(handoff.priceTrendPct ? {
+              trend: handoff.priceTrendPct,
+              trendDate: localDateTime(handoff.trendObservedAt ?? ""),
+              trendSource: handoff.trendSource ?? "",
+            } : {}),
+            ...(handoff.liquidityZeroTradingRatio ? {
                 zeroTradingRatio: handoff.liquidityZeroTradingRatio,
                 amihud: handoff.liquidityAmihud ?? "",
                 liquidityDate: localDateTime(handoff.liquidityObservedAt ?? ""),
                 liquiditySource: handoff.liquiditySource ?? "",
               } : {}),
-            }));
-          }
+          };
+          setDraft(restoredDraft);
+          window.sessionStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(restoredDraft));
         } catch {
-          if (active) setError("Could not read the calculation handoff from this browser session.");
+          if (active) setError("Could not restore recommendation data from this browser session.");
         }
         const availableReports = await issuerReportApi.listReports();
         const latestByIssuer = new Map<string, IssuerReportRecord>();
@@ -238,8 +275,52 @@ export function RecommendationCenter() {
   );
 
   function update<K extends keyof Draft>(key: K, value: Draft[K]) {
-    setDraft(current => ({ ...current, [key]: value }));
+    const next = { ...draft, [key]: value };
+    setDraft(next);
+    try {
+      window.sessionStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      setError("Could not preserve recommendation inputs in this browser session.");
+    }
   }
+
+  const readiness = useMemo(() => {
+    const valuationComplete = Boolean(
+      (draft.fairValue && draft.currentSharePrice && draft.valuationDate && draft.valuationSource &&
+        draft.priceObservedAt && draft.priceSourceReference) ||
+      (!draft.fairValue && draft.valuationUpside && draft.valuationDate && draft.valuationSource),
+    );
+    const qualityComplete = Boolean(
+      draft.roe && draft.debtToEquity && draft.qualityDate && draft.qualitySource.trim(),
+    );
+    const dividendComplete = Boolean(
+      draft.dividendYield !== "" && draft.dividendsDate && draft.dividendsSource.trim(),
+    );
+    const trendComplete = Boolean(draft.trend && draft.trendDate && draft.trendSource.trim());
+    const liquidityComplete = Boolean(
+      draft.zeroTradingRatio && draft.amihud && draft.liquidityDate && draft.liquiditySource.trim(),
+    );
+    const coverage = (valuationComplete ? 35 : 0) +
+      (qualityComplete ? 25 : 0) +
+      (dividendComplete ? 15 : 0) +
+      (trendComplete ? 10 : 0) +
+      (liquidityComplete ? 15 : 0);
+    const missing = [
+      ...(!valuationComplete ? ["Valuation: DCF value and sourced market price, or sourced upside."] : []),
+      ...(!qualityComplete ? ["Financial quality: ROE and debt-to-equity with timestamp and source."] : []),
+      ...(!dividendComplete ? ["Dividends: sourced yield (enter 0 only when verified)."] : []),
+      ...(!trendComplete ? ["Market trend: sourced 90-day price return."] : []),
+      ...(!liquidityComplete ? ["Liquidity/risk: zero-trading ratio and Amihud result."] : []),
+      ...(!draft.asOf ? ["Choose the recommendation as-of timestamp."] : []),
+      ...(!selectedReport ? ["Select an authorized issuer report."] : []),
+    ];
+    return {
+      coverage,
+      missing,
+      canScore: valuationComplete && qualityComplete && coverage >= 70 &&
+        Boolean(draft.asOf && selectedReport),
+    };
+  }, [draft, selectedReport]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -312,7 +393,7 @@ export function RecommendationCenter() {
             <form className="recommendation-panel recommendation-form" onSubmit={submit}>
               <div className="recommendation-panel-heading">
                 <div><div className="recommendation-kicker">SOURCE-BACKED INPUTS</div><h2>Calculate an issuer recommendation</h2></div>
-                <span>Nothing is stored</span>
+                <span>Inputs stay in this browser tab</span>
               </div>
               <div className="recommendation-form-grid">
                 <label className="recommendation-field recommendation-field-wide">
@@ -331,6 +412,13 @@ export function RecommendationCenter() {
                   <input type="datetime-local" value={draft.asOf} onChange={event => update("asOf", event.target.value)} required />
                 </label>
               </div>
+              <section className={`recommendation-readiness ${readiness.canScore ? "ready" : ""}`} aria-live="polite">
+                <div>
+                  <strong>{readiness.canScore ? "Ready to calculate" : "Evidence still needed before a scored view"}</strong>
+                  <span>{readiness.coverage}% estimated factor coverage · valuation and financial quality are required · minimum coverage 70%</span>
+                </div>
+                {readiness.missing.length ? <ul>{readiness.missing.map(item => <li key={item}>{item}</li>)}</ul> : null}
+              </section>
               <p className="recommendation-local-time-note">Timestamp inputs use your browser&apos;s local time and are returned in UTC.</p>
 
               <div className="recommendation-input-sections">
@@ -350,6 +438,13 @@ export function RecommendationCenter() {
                       <label><span>Upside / downside (%)</span><input type="number" step="any" value={draft.valuationUpside} onChange={event => update("valuationUpside", event.target.value)} placeholder="e.g. 12.5" /></label>
                       <label><span>Valuation output timestamp</span><input type="datetime-local" value={draft.valuationDate} onChange={event => update("valuationDate", event.target.value)} /></label>
                       <label className="recommendation-field-wide"><span>Source reference</span><input value={draft.valuationSource} onChange={event => update("valuationSource", event.target.value)} placeholder="TEI DCF / trading-comparables run or source locator" /></label>
+                      {draft.currentSharePrice ? (
+                        <>
+                          <label><span>Current share price ({draft.currencyCode})</span><input type="number" min="0" step="any" value={draft.currentSharePrice} onChange={event => update("currentSharePrice", event.target.value)} /></label>
+                          <label><span>Market price timestamp</span><input type="datetime-local" value={draft.priceObservedAt} onChange={event => update("priceObservedAt", event.target.value)} /></label>
+                          <label className="recommendation-field-wide"><span>Current price source</span><input value={draft.priceSourceReference} onChange={event => update("priceSourceReference", event.target.value)} placeholder="Market source and observation reference" /></label>
+                        </>
+                      ) : null}
                     </>
                   )}
                 </section>
@@ -436,8 +531,8 @@ export function RecommendationCenter() {
                     </section>
                   ))}
                 </div>
-                <details className="recommendation-thresholds">
-                  <summary>Decision reasons and thresholds</summary>
+                <details className="recommendation-thresholds" open>
+                  <summary>Decision rationale and thresholds</summary>
                   <ul>{result.reasons.map((reason, index) => <li key={`${index}-${reason}`}>{reason}</li>)}</ul>
                   <p>{result.thresholds.score_formula} {result.thresholds.confidence_formula}</p>
                 </details>

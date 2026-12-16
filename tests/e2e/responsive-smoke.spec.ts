@@ -191,13 +191,34 @@ for (const viewport of viewports) {
         status: 200,
         contentType: "application/json",
         body: JSON.stringify({
-          count: 2,
+          count: 4,
           rights_filter: "permitted analytics sources only",
           records: [
             { trade_date: "2026-01-01", close_price: "10.25", currency_code: "TZS", source_code: "DSE_OFFICIAL", source_record_reference: "bar/1" },
             { trade_date: "2026-01-02", close_price: "11.50", currency_code: "TZS", source_code: "DSE_OFFICIAL", source_record_reference: "bar/2" },
+            { trade_date: "2026-09-16", close_price: "100", currency_code: "TZS", source_code: "DSE_OFFICIAL", source_record_reference: "bar/3" },
+            { trade_date: "2026-12-15", close_price: "110", currency_code: "TZS", source_code: "DSE_OFFICIAL", source_record_reference: "bar/4", captured_at: "2026-12-15T16:00:00Z" },
           ],
         }),
+      }));
+      await page.route("**/api/market-data/overview", route => route.fulfill({
+        status: 200, contentType: "application/json", body: JSON.stringify({ summary: null, indices: [], breadth: [] }),
+      }));
+      await page.route("**/api/market-data/quotes", route => route.fulfill({
+        status: 200, contentType: "application/json", body: JSON.stringify({ quotes: [], count: 0 }),
+      }));
+      await page.route("**/api/market-data/ingestion/status", route => route.fulfill({
+        status: 200, contentType: "application/json", body: JSON.stringify({ runs: [] }),
+      }));
+      await page.route("**/api/issuer-reports", route => route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify([{
+          id: "report-1", issuer_code: "TBL", title: "Annual report",
+          period_type: "annual", period_start: "2025-01-01", period_end: "2025-12-31",
+          consolidation_scope: "consolidated", reporting_currency: "TZS",
+          registered_by: "analyst-1", registered_at: "2026-01-01T00:00:00Z",
+        }]),
       }));
       await page.route("**/api/market-data/imports/csv**", route => route.fulfill({
         status: 201,
@@ -222,6 +243,24 @@ for (const viewport of viewports) {
       await page.getByRole("button", { name: "Load observations" }).click();
       await expect(page.getByRole("img", { name: /TBL close-price history/ })).toBeVisible();
       await expect(page.getByText("bar/1")).toBeVisible();
+      await expect(page.getByRole("link", { name: "Use market data in recommendation" })).toBeVisible();
+      await page.getByRole("link", { name: "Use market data in recommendation" }).click();
+      await expect(page.getByLabel("90-day price return (%)")).toHaveValue("10.000000");
+      await expect(page.getByLabel("Current share price (TZS)")).toHaveValue("110");
+      await expect(page.getByText("Evidence still needed before a scored view")).toBeVisible();
+      await expect(page.getByText(/Financial quality: ROE and debt-to-equity/)).toBeVisible();
+
+      await page.evaluate(() => sessionStorage.setItem("tei-recommendation-handoff-v1", JSON.stringify({
+        fairValue: "120",
+        currencyCode: "TZS",
+        valuationSource: "TEI DCF; valuation date 2026-12-10; input SHA-256 abc; result SHA-256 def",
+        valuationObservedAt: "2026-12-10T12:00:00.000Z",
+      })));
+      await page.goto("/recommendations");
+      await expect(page.getByLabel("DCF fair value (TZS)")).toHaveValue("120");
+      await expect(page.getByLabel("DCF output timestamp")).toHaveValue(/2026-12-10/);
+      await expect(page.getByLabel("Current share price (TZS)")).toHaveValue("110");
+      await expect(page.getByLabel("90-day price return (%)")).toHaveValue("10.000000");
     });
 
     test("company research shows source-linked approved observations", async ({ page }) => {

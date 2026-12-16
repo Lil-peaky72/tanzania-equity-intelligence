@@ -14,6 +14,10 @@ import {
   type MarketSource,
   type MarketUser,
 } from "./market-intelligence-api";
+import {
+  marketTrendRecommendationHandoff,
+  saveRecommendationHandoff,
+} from "@/features/recommendations/recommendation-handoff";
 
 const today = new Date().toISOString().slice(0, 10);
 const yearAgo = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
@@ -42,6 +46,17 @@ export function MarketIntelligenceWorkspace() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const recommendationHandoff = marketTrendRecommendationHandoff(instrument, bars);
+
+  function useInRecommendation(event: React.MouseEvent<HTMLAnchorElement>) {
+    if (!recommendationHandoff) return;
+    try {
+      saveRecommendationHandoff(recommendationHandoff);
+    } catch {
+      event.preventDefault();
+      setError("Could not pass the sourced market observations to this browser session. Check browser storage permissions and try again.");
+    }
+  }
 
   const refresh = useCallback(async () => {
     const [sourceResult, coverageResult, overviewResult, quotesResult, ingestionResult] = await Promise.all([
@@ -261,6 +276,15 @@ export function MarketIntelligenceWorkspace() {
                 <div className="market-table-wrap"><table><thead><tr><th>Date</th><th>Open</th><th>High</th><th>Low</th><th>Close</th><th>Volume</th><th>Turnover</th><th>Currency</th><th>Source record</th></tr></thead><tbody>
                   {bars.map((bar, index) => <tr key={`${bar.trade_date}-${index}`}><td>{bar.trade_date}</td><td>{display(bar.open_price)}</td><td>{display(bar.high_price)}</td><td>{display(bar.low_price)}</td><td><strong>{display(bar.close_price)}</strong></td><td>{display(bar.volume)}</td><td>{display(bar.turnover)}</td><td>{display(bar.currency_code)}</td><td><strong>{display(bar.source_code)}</strong><small>{display(bar.source_record_reference)}</small></td></tr>)}
                 </tbody></table></div>
+                {recommendationHandoff ? (
+                  <div className="market-import-result">
+                    <strong>90-day return: {Number(recommendationHandoff.priceTrendPct).toFixed(2)}%</strong>
+                    <span>Derived from the rights-filtered close on {recommendationHandoff.trendSource?.split("; ")[2]}. The latest sourced close and trend can be carried into the Recommendation Center.</span>
+                    <Link className="market-signin-link" href="/recommendations" onClick={useInRecommendation}>Use market data in recommendation</Link>
+                  </div>
+                ) : (
+                  <p className="market-empty">Recommendation handoff needs a valid latest close, currency, and at least one observation at or before the 90-day comparison date.</p>
+                )}
               </> : <p className="market-empty">Select an instrument and date range to query the permitted analytics series.</p>}
             </section>
             <div className="market-session-footer"><span>Signed in as {user.email ?? user.id}</span><button className="market-quiet" onClick={() => void signOut()}>Sign out</button></div>

@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { EquityLiquidityResult, ReproducibleDcfEnvelope } from "@/lib/calculation-api";
+import type { MarketBar } from "@/features/market-intelligence/market-intelligence-api";
 import {
   consumeRecommendationHandoff,
   dcfRecommendationHandoff,
   liquidityRecommendationHandoff,
+  marketTrendRecommendationHandoff,
   saveRecommendationHandoff,
 } from "./recommendation-handoff";
 
@@ -25,6 +27,7 @@ describe("recommendation handoffs from completed calculations", () => {
     const parsed = dcfRecommendationHandoff(result);
     expect(parsed.fairValue).toBe("42.50");
     expect(parsed.currencyCode).toBe("TZS");
+    expect(parsed.valuationObservedAt).toBe("2026-12-15T12:00:00.000Z");
     expect(parsed.valuationSource).toContain(`input SHA-256 ${"a".repeat(64)}`);
     expect(parsed.valuationSource).toContain(`result SHA-256 ${"b".repeat(64)}`);
   });
@@ -128,5 +131,49 @@ describe("recommendation handoffs from completed calculations", () => {
     saveRecommendationHandoff(handoff);
     expect(consumeRecommendationHandoff()).toEqual(handoff);
     expect(storage.has("tei-recommendation-handoff-v1")).toBe(false);
+  });
+
+  it("merges DCF and market handoffs so users can build evidence across workspaces", () => {
+    const storage = new Map<string, string>();
+    Object.defineProperty(globalThis, "window", {
+      configurable: true,
+      value: {
+        sessionStorage: {
+          getItem: (key: string) => storage.get(key) ?? null,
+          removeItem: (key: string) => storage.delete(key),
+          setItem: (key: string, value: string) => storage.set(key, value),
+        },
+      },
+    });
+    saveRecommendationHandoff({ fairValue: "42.5", currencyCode: "TZS", valuationSource: "DCF" });
+    saveRecommendationHandoff({
+      currentSharePrice: "40",
+      priceObservedAt: "2026-12-15T14:00:00.000Z",
+      priceSourceReference: "DSE close",
+      priceTrendPct: "8.5",
+      trendObservedAt: "2026-12-15T14:00:00.000Z",
+      trendSource: "TEI market bars",
+      currencyCode: "TZS",
+    });
+
+    expect(consumeRecommendationHandoff()).toMatchObject({
+      fairValue: "42.5",
+      currentSharePrice: "40",
+      priceTrendPct: "8.5",
+    });
+  });
+
+  it("derives sourced market trend and current price only from a 90-day history", () => {
+    const bars = [
+      { trade_date: "2026-01-01", close_price: "10.25", currency_code: "TZS", source_code: "DSE", source_record_reference: "old" },
+      { trade_date: "2026-09-16", close_price: "100", currency_code: "TZS", source_code: "DSE", source_record_reference: "start" },
+      { trade_date: "2026-12-15", close_price: "110", currency_code: "TZS", source_code: "DSE", source_record_reference: "latest" },
+    ] as MarketBar[];
+
+    const handoff = marketTrendRecommendationHandoff("TBL", bars);
+    expect(handoff).not.toBeNull();
+    expect(Number(handoff?.priceTrendPct)).toBeCloseTo(10);
+    expect(handoff).toMatchObject({ currentSharePrice: "110", currencyCode: "TZS" });
+    expect(marketTrendRecommendationHandoff("TBL", bars.slice(2))).toBeNull();
   });
 });
