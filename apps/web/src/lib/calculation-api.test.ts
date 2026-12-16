@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { postEquityLiquidity, postPortfolioXirr, postReproducibleDcf } from "./calculation-api";
+import {
+  postBuyHoldSellRecommendation,
+  postEquityLiquidity,
+  postPortfolioXirr,
+  postReproducibleDcf,
+} from "./calculation-api";
 
 const request = {
   forecast_free_cash_flows: ["100", "120", "140"],
@@ -121,6 +126,73 @@ describe("equity liquidity client", () => {
       }),
     );
     expect(response.result.average_amihud_illiquidity_per_tzs_million).toBe("0.01");
+  });
+});
+
+describe("recommendation client", () => {
+  it("uses the same-origin calculation route and preserves the recommendation evidence", async () => {
+    const input = {
+      issuer_code: "TBL",
+      company_name: "TBL",
+      as_of: "2026-12-15T12:00:00.000Z",
+      valuation_upside_pct: "20",
+      valuation_observed_at: "2026-12-14T12:00:00.000Z",
+      valuation_source_reference: "DCF run 17",
+    };
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({
+        calculation: "buy_hold_sell_recommendation",
+        methodology_version: "1.0.0",
+        result: {
+          issuer_code: "TBL",
+          company_name: "TBL",
+          action: "INSUFFICIENT DATA",
+          score: null,
+          confidence_pct: "35.00",
+          data_coverage_pct: "35.00",
+          as_of: input.as_of,
+          methodology_version: "1.0.0",
+          categories: [{
+            name: "valuation",
+            weight_pct: "35",
+            score: "80.00",
+            weighted_contribution: "28.00",
+            explanation: "Sourced valuation upside.",
+            thresholds: { score_bands: "configured" },
+            metrics: [{
+              name: "valuation_upside",
+              value: "20",
+              unit: "%",
+              observed_at: input.valuation_observed_at,
+              source_reference: "DCF run 17",
+            }],
+          }],
+          reasons: ["Required category data is missing."],
+          thresholds: {
+            action_score_bands: { BUY: ">=75", HOLD: ">=45", SELL: "<45" },
+            minimum_data_coverage_pct: "70",
+            required_categories: ["valuation", "financial_quality"],
+            weighting: { valuation: "35" },
+            score_formula: "Weighted mean",
+            confidence_formula: "Data coverage",
+          },
+        },
+      }), { status: 200, headers: { "content-type": "application/json" } }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const response = await postBuyHoldSellRecommendation(input);
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/calculations/recommendation",
+      expect.objectContaining({
+        method: "POST",
+        cache: "no-store",
+        body: JSON.stringify(input),
+      }),
+    );
+    expect(response.result.action).toBe("INSUFFICIENT DATA");
+    expect(response.result.categories[0].metrics[0].source_reference).toBe("DCF run 17");
   });
 });
 

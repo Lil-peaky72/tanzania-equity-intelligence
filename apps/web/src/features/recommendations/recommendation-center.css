@@ -1,0 +1,76 @@
+.recommendation-center{max-width:1380px;margin:0 auto;padding:30px 24px 60px;display:grid;gap:17px;color:#213943}
+.recommendation-heading,.recommendation-panel-heading,.recommendation-method-title{display:flex;align-items:flex-end;justify-content:space-between;gap:18px}
+.recommendation-kicker{color:#287d70;font-size:9px;font-weight:800;letter-spacing:.14em}
+.recommendation-heading h1{margin:8px 0;color:#1c3944;font-size:31px;letter-spacing:-.04em}
+.recommendation-heading p{margin:0;color:#74858a;font-size:12px;line-height:1.55}
+.recommendation-version{padding:10px 12px;border:1px solid #dfe9e5;border-radius:8px;background:#fff;color:#49766d;font:9px ui-monospace,monospace;white-space:nowrap}
+.recommendation-integrity{display:grid;gap:5px;padding:14px 16px;border:1px solid #d4e9e1;border-radius:9px;background:#edf7f2}
+.recommendation-integrity strong{color:#27675c;font-size:11px}
+.recommendation-integrity span,.recommendation-method-note{color:#6c837c;font-size:10px;line-height:1.55}
+.recommendation-panel,.recommendation-method{padding:19px;border:1px solid #e0e9e6;border-radius:10px;background:#fff;box-shadow:0 3px 12px rgba(20,50,45,.025)}
+.recommendation-method-title{align-items:center}
+.recommendation-method h2,.recommendation-panel h2,.recommendation-results h2{margin:6px 0 0;color:#263f49;font-size:17px}
+.recommendation-method-title>span,.recommendation-panel-heading>span{color:#728783;font-size:9px}
+.recommendation-weight-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;margin:15px 0 11px}
+.recommendation-weight-grid article{display:grid;gap:5px;min-width:0;padding:12px;border:1px solid #e8efec;border-radius:8px;background:#fafcfb}
+.recommendation-weight-grid article>span,.recommendation-weight{color:#258477;font:700 10px ui-monospace,monospace}
+.recommendation-weight-grid strong{color:#38545a;font-size:10px}
+.recommendation-weight-grid small{color:#83938f;font-size:8px;line-height:1.4}
+.recommendation-method-note{margin:9px 0 0}
+.recommendation-form{display:grid;gap:16px}
+.recommendation-panel-heading{align-items:center}
+.recommendation-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.recommendation-field,.recommendation-input-group label{display:grid;gap:6px;min-width:0;color:#52666b;font-size:9px;font-weight:700}
+.recommendation-field-wide{grid-column:1/-1}
+.recommendation-field input,.recommendation-field select,.recommendation-input-group input{width:100%;min-width:0;height:37px;border:1px solid #d8e3df;border-radius:6px;background:#fff;padding:7px 9px;color:#233e45;font:10px Arial,Helvetica,sans-serif}
+.recommendation-field input:focus,.recommendation-field select:focus,.recommendation-input-group input:focus{border-color:#6cafa1;outline:2px solid rgba(63,143,125,.13)}
+.recommendation-field small{color:#8a9995;font-size:8px;font-weight:400;line-height:1.5}
+.recommendation-local-time-note{margin:-7px 0 0;color:#8a9995;font-size:8px}
+.recommendation-input-sections{display:grid;gap:10px}
+.recommendation-input-group{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:14px;border:1px solid #e8efec;border-radius:8px;background:#fbfdfc}
+.recommendation-input-group>div{grid-column:1/-1;display:grid;grid-template-columns:auto 1fr;column-gap:9px;align-items:center}
+.recommendation-input-group h3{margin:0;color:#36545a;font-size:12px}
+.recommendation-input-group p{grid-column:2;margin:3px 0 0;color:#879691;font-size:8px;line-height:1.4}
+.recommendation-weight{grid-row:span 2;display:grid;place-items:center;min-width:34px;height:34px;border-radius:7px;background:#eaf5f1}
+.recommendation-submit-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:13px;border-top:1px solid #edf1ef}
+.recommendation-submit-row span{color:#83928e;font-size:9px}
+.recommendation-submit-row button,.recommendation-signin>a{display:inline-flex;min-height:38px;align-items:center;justify-content:center;border:0;border-radius:6px;background:#176f65;padding:0 14px;color:#fff;font-size:10px;font-weight:700;text-decoration:none;cursor:pointer}
+.recommendation-submit-row button:disabled{opacity:.55;cursor:wait}
+.recommendation-error,.recommendation-empty{margin:0;padding:13px 15px;border:1px solid #e5eeea;border-radius:8px;background:#f8fbf9;color:#72837f;font-size:10px;line-height:1.5}
+.recommendation-error{border-color:#efcccc;background:#fff2f2;color:#933a3a}
+.recommendation-signin{max-width:520px;margin:18px auto}
+.recommendation-signin p{color:#71838a;font-size:11px;line-height:1.6}
+.recommendation-signin>a{margin-top:5px}
+.recommendation-results{display:grid;gap:12px}
+.recommendation-results>.recommendation-panel-heading{padding:0 2px}
+.recommendation-result-card{overflow:hidden;border:1px solid #e0e9e6;border-radius:10px;background:#fff}
+.recommendation-result-card>header{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:17px 19px;border-bottom:1px solid #edf1ef}
+.recommendation-result-card h3{margin:5px 0 0;color:#213d47;font-size:19px}
+.recommendation-action{display:grid;justify-items:end;gap:3px}
+.recommendation-action>span{font-size:9px;font-weight:800;letter-spacing:.08em}
+.recommendation-action>strong{font-size:17px}
+.recommendation-action small{font-size:9px;font-weight:500}
+.recommendation-action-buy{color:#247a63}
+.recommendation-action-hold{color:#92752e}
+.recommendation-action-sell{color:#a84949}
+.recommendation-action-insufficient-data{color:#72827f}
+.recommendation-result-meta{display:flex;flex-wrap:wrap;gap:8px 19px;padding:12px 19px;background:#fafcfb;color:#7e908b;font-size:9px}
+.recommendation-result-meta strong{color:#48635e;font-weight:700}
+.recommendation-category-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding:14px 19px}
+.recommendation-category-list>section{min-width:0;padding:11px;border:1px solid #e9efec;border-radius:7px}
+.recommendation-category-heading{display:grid;grid-template-columns:1fr auto;gap:5px 10px;align-items:center}
+.recommendation-category-heading strong{color:#3a555a;font-size:10px;text-transform:capitalize}
+.recommendation-category-heading span{color:#82918d;font-size:8px}
+.recommendation-category-heading b{grid-column:1/-1;color:#2f6960;font-size:10px}
+.recommendation-category-list p{margin:8px 0;color:#70817d;font-size:9px;line-height:1.5}
+.recommendation-category-list ul,.recommendation-thresholds ul{margin:0;padding-left:16px;color:#6b7e79;font-size:8px;line-height:1.65}
+.recommendation-category-list li{overflow-wrap:anywhere}
+.recommendation-category-list li span{color:#899792}
+.recommendation-category-thresholds{margin-top:7px!important;color:#81918d!important}
+.recommendation-thresholds{margin:0 19px;padding:11px 0;border-top:1px solid #edf1ef;color:#536c67}
+.recommendation-thresholds summary{font-size:9px;font-weight:700;cursor:pointer}
+.recommendation-thresholds ul{margin:9px 0}
+.recommendation-thresholds p,.recommendation-disclaimer{color:#8a9894;font-size:8px;line-height:1.5}
+.recommendation-disclaimer{margin:0;padding:0 19px 14px}
+@media(max-width:850px){.recommendation-weight-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.recommendation-input-group{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.recommendation-center{padding:24px 13px 42px}.recommendation-heading,.recommendation-method-title{align-items:flex-start;flex-direction:column}.recommendation-heading h1{font-size:26px}.recommendation-version{white-space:normal}.recommendation-weight-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.recommendation-form-grid,.recommendation-category-list{grid-template-columns:1fr}.recommendation-input-group{grid-template-columns:1fr}.recommendation-input-group>div,.recommendation-field-wide{grid-column:1}.recommendation-input-group p{grid-column:2}.recommendation-submit-row{align-items:stretch;flex-direction:column}.recommendation-submit-row button{width:100%}.recommendation-result-card>header{align-items:flex-start}.recommendation-panel{padding:14px}.recommendation-result-card>header{padding:14px}.recommendation-category-list{padding:12px 14px}.recommendation-thresholds{margin:0 14px}.recommendation-disclaimer{padding:0 14px 13px}}

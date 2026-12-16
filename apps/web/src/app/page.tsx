@@ -57,6 +57,13 @@ const modules = [
     tag: "VALUATION",
   },
   {
+    title: "Buy/Hold/Sell Recommendation Center",
+    description: "Score dated TEI calculation outputs with transparent, weighted decision rules.",
+    icon: ChartNoAxesCombined,
+    href: "/recommendations",
+    tag: "RECOMMEND",
+  },
+  {
     title: "Research report generator",
     description: "Compile methodology, assumptions, risks and calculations into an institutional research report.",
     icon: FileText,

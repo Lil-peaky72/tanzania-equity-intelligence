@@ -27,6 +27,7 @@ const navigation = [
   { label: "Company intelligence", href: "/issuer-reports", icon: Building2 },
   { label: "Company research", href: "/company-research", icon: Building2 },
   { label: "Equity screener", href: "/equity-screener", icon: Search },
+  { label: "Recommendation Center", href: "/recommendations", icon: ChartNoAxesCombined },
   { label: "Equity valuation", href: "/equity-valuation", icon: Calculator },
   { label: "Research report", href: "/research-report", icon: FileText },
   { label: "Cost of capital", href: "/cost-of-capital", icon: Calculator },

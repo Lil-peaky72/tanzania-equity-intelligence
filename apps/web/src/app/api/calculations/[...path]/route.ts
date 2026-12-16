@@ -36,6 +36,7 @@ const ALLOWED_CALCULATIONS = new Set([
   "portfolio/efficient-frontier",
   "portfolio/annualize",
   "benchmark/performance",
+  "recommendation",
 ]);
 
 const MAX_REQUEST_BYTES = 1_048_576;

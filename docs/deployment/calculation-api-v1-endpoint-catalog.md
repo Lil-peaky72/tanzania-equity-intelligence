@@ -63,6 +63,22 @@ Paired series must already be aligned and in the same observation order. Correla
 
 EV multiples require a separate EV-to-equity bridge; do not pass EV/EBITDA or EV/Sales to the equity implied-price endpoint.
 
+### Buy/Hold/Sell recommendation
+
+| Route | Purpose |
+|---|---|
+| `POST /recommendation` | Rule-based recommendation from explicitly supplied, dated outputs of existing TEI calculations |
+
+Inputs include issuer identity and an `as_of` timestamp. Each optional category requires its full metric set, an `observed_at` timestamp no later than `as_of`, and a source reference:
+
+- Valuation (35%): `valuation_upside_pct`.
+- Financial quality (25%): `return_on_equity_pct` and `debt_to_equity`.
+- Dividends (15%): `dividend_yield_pct`.
+- Market trend (10%): `price_trend_pct`, the observed 90-day price return.
+- Liquidity/risk (15%): `zero_trading_day_ratio` as a fraction from 0 to 1, and `amihud_illiquidity_per_tzs_million`.
+
+The percentage inputs are percentage points (for example, `12.5` means 12.5%), not decimal fractions. The engine returns category scores, explicit factor and action thresholds, explanations, source-linked supporting metrics, methodology version, data coverage, and confidence. Confidence is the share of total factor weight with complete inputs, not a probability of return. Valuation and financial quality are required, and at least 70% of factor weight must be covered to produce an action. Scores are weighted means normalized over the covered categories. Action bands are BUY at 75 or above, HOLD from 45 to below 75, and SELL below 45; otherwise the result is INSUFFICIENT DATA with no total score. The endpoint does not fetch, infer, or persist input data.
+
 ### Financial statements and earnings quality
 
 | Route | Purpose |

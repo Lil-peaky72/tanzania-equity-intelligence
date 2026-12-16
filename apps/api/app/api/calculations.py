@@ -5,7 +5,7 @@ assumption inference. Decimal outputs are serialized as strings to preserve
 financial precision across the JSON boundary.
 """
 from dataclasses import fields, is_dataclass
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from enum import Enum
 from typing import Any
@@ -34,6 +34,10 @@ from app.domains.quantitative_finance.dividend_discount import (
 from app.domains.quantitative_finance.stress_testing import (
     StressScenarioType,
     calculate_portfolio_stress,
+)
+from app.domains.recommendation_engine import (
+    RecommendationInput,
+    calculate_recommendation,
 )
 
 from app.domains.quantitative_finance.model_validation import (
@@ -129,6 +133,29 @@ class BondRiskRequest(StrictRequest):
     cash_flows: list[CashFlowRequest] = Field(min_length=1, max_length=500)
     annual_effective_yield: Decimal
     convention: DayCountConvention
+
+
+class BuyHoldSellRecommendationRequest(StrictRequest):
+    issuer_code: str = Field(min_length=1, max_length=32, pattern=r"^[A-Z0-9._-]+$")
+    company_name: str = Field(min_length=1, max_length=200)
+    as_of: datetime
+    valuation_upside_pct: Decimal | None = None
+    valuation_observed_at: datetime | None = None
+    valuation_source_reference: str | None = Field(default=None, max_length=2048)
+    return_on_equity_pct: Decimal | None = None
+    debt_to_equity: Decimal | None = None
+    financial_quality_observed_at: datetime | None = None
+    financial_quality_source_reference: str | None = Field(default=None, max_length=2048)
+    dividend_yield_pct: Decimal | None = None
+    dividends_observed_at: datetime | None = None
+    dividends_source_reference: str | None = Field(default=None, max_length=2048)
+    price_trend_pct: Decimal | None = None
+    market_trend_observed_at: datetime | None = None
+    market_trend_source_reference: str | None = Field(default=None, max_length=2048)
+    zero_trading_day_ratio: Decimal | None = None
+    amihud_illiquidity_per_tzs_million: Decimal | None = None
+    liquidity_observed_at: datetime | None = None
+    liquidity_source_reference: str | None = Field(default=None, max_length=2048)
 
 
 def _serialize(value: Any) -> Any:
@@ -272,6 +299,17 @@ def bond_risk_measures(payload: BondRiskRequest) -> JSONResponse:
         return calculate_bond_risk_measures(**values)
 
     return _calculate("bond_risk_measures", operation)
+
+
+@router.post("/recommendation")
+def buy_hold_sell_recommendation(
+    payload: BuyHoldSellRecommendationRequest,
+) -> JSONResponse:
+    """Score dated, sourced TEI calculation outputs without fetching market data."""
+    return _calculate(
+        "buy_hold_sell_recommendation",
+        lambda: calculate_recommendation(RecommendationInput(**payload.model_dump())),
+    )
 
 
 @router.post("/portfolio/stress")
