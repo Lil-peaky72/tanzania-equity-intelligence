@@ -1,12 +1,19 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent as ReactMouseEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type MouseEvent as ReactMouseEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Calculator, History, Scale, ShieldCheck } from "lucide-react";
+import { TEILineChart } from "@/components/tei-line-chart";
 import { postCalculation, postReproducibleDdm, type CalculationEnvelope, type CalculationPath, type ReproducibleDdmRequest } from "@/lib/calculation-api";
 import { EquityValuationWorkspace } from "@/features/equity-valuation/equity-valuation-workspace";
 import { ddmRecommendationHandoff, saveRecommendationHandoff, type RecommendationHandoff } from "@/features/recommendations/recommendation-handoff";
+import {
+  indexedChartTimeLabel,
+  irrCashFlowChartData,
+  sensitivityChartData,
+} from "@/features/valuation-studio/valuation-chart-data";
+import type { Time } from "lightweight-charts";
 import "./valuation-studio.css";
 
 type Method = "overview" | "dcf" | "ddm" | "relative" | "asset-based" | "irr" | "history" | "sensitivity";
@@ -354,6 +361,8 @@ export function ValuationStudioWorkspace() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<unknown>(null);
+  const [resultCurrency, setResultCurrency] = useState("");
+  const [sensitivityRowIndex, setSensitivityRowIndex] = useState(0);
   const [lastRecord, setLastRecord] = useState<LastRecord | null>(null);
   const [projectId, setProjectId] = useState("");
   const [history, setHistory] = useState<Array<Record<string, unknown>>>([]);
@@ -361,6 +370,28 @@ export function ValuationStudioWorkspace() {
   const [historyIssuer, setHistoryIssuer] = useState("");
   const [pendingHandoff, setPendingHandoff] = useState<RecommendationHandoff | null>(null);
   const [sampleLoaded, setSampleLoaded] = useState<Method | null>(null);
+  const sampleActionsReady = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
+  const irrTimelineChart = useMemo(
+    () => isRecord(result) ? irrCashFlowChartData(result.cash_flow_timeline) : [],
+    [result],
+  );
+  const sensitivityGrid = useMemo(() => sensitivityChartData(result), [result]);
+  const chartValueFormatter = useMemo(
+    () => (value: number) => `${resultCurrency} ${new Intl.NumberFormat("en-TZ", { maximumFractionDigits: 2 }).format(value)}`,
+    [resultCurrency],
+  );
+  const sensitivityTimeFormatter = useMemo(
+    () => (time: Time) => indexedChartTimeLabel(
+      time,
+      sensitivityGrid?.rateLabels ?? [],
+      sensitivityGrid?.rateAxisLabel ?? "Rate",
+    ),
+    [sensitivityGrid],
+  );
 
   useEffect(() => {
     if (method !== "history") return;
@@ -403,6 +434,7 @@ export function ValuationStudioWorkspace() {
     fillSampleData(formByMethod[next], SAMPLE_VALUES[next]);
     setError("");
     setResult(null);
+    setResultCurrency("");
     setPendingHandoff(null);
     setSampleLoaded(next);
   }
@@ -410,10 +442,12 @@ export function ValuationStudioWorkspace() {
   async function run<TRequest extends object, TResult>(
     path: CalculationPath,
     input: TRequest,
+    displayCurrency = "",
   ) {
     setBusy(true);
     setError("");
     setResult(null);
+    setResultCurrency(displayCurrency);
     setPendingHandoff(null);
     try {
       const envelope: CalculationEnvelope<TResult> = await postCalculation(path, input);
@@ -733,6 +767,7 @@ export function ValuationStudioWorkspace() {
     setBusy(true);
     setError("");
     setResult(null);
+    setResultCurrency("");
     try {
       const envelope = await postCalculation("portfolio/xirr", { cash_flows: cashFlows });
       const periodicCashFlows = [-initial, ...cashFlows.slice(1).map(item => Number(item.amount))];
@@ -749,6 +784,7 @@ export function ValuationStudioWorkspace() {
         interpretation: "Investment return; not intrinsic value.",
       };
       setResult(combinedResult);
+      setResultCurrency(currencyCode);
       remember(recordFromCalculation(
         {
           methodology_version: envelope.methodology_version,
@@ -859,7 +895,7 @@ export function ValuationStudioWorkspace() {
               : { perpetual_growth_rate: growthValues[index] }),
           }));
         const path = multistage ? "ddm/multistage/scenarios" : "ddm/gordon-growth/scenarios";
-        const envelope = await run(path, { scenarios });
+        const envelope = await run(path, { scenarios }, currencyCode);
         if (envelope) remember(recordFromCalculation(
           envelope,
           multistage ? "ddm-multistage-scenarios" : "ddm-gordon-growth-scenarios",
@@ -884,7 +920,7 @@ export function ValuationStudioWorkspace() {
           growth_rates: growthValues,
         };
         const path = multistage ? "ddm/multistage/sensitivity" : "ddm/gordon-growth/sensitivity";
-        const envelope = await run(path, input);
+        const envelope = await run(path, input, currencyCode);
         if (envelope) remember(recordFromCalculation(
           envelope,
           multistage ? "ddm-multistage-sensitivity" : "ddm-gordon-growth-sensitivity",
@@ -930,7 +966,7 @@ export function ValuationStudioWorkspace() {
           }));
         const envelope = await run("dcf/scenarios", {
           scenarios,
-        });
+        }, currencyCode);
         if (envelope) remember(recordFromCalculation(
           envelope,
           "dcf-scenarios",
@@ -946,7 +982,7 @@ export function ValuationStudioWorkspace() {
           terminal_growth_rates: growthValues,
           ...dcfInputs,
         };
-        const envelope = await run("dcf/sensitivity", input);
+        const envelope = await run("dcf/sensitivity", input, currencyCode);
         if (envelope) remember(recordFromCalculation(
           envelope,
           "dcf-sensitivity",
@@ -993,6 +1029,10 @@ export function ValuationStudioWorkspace() {
     const metadata = run.metadata;
     return !historyIssuer || (isRecord(metadata) && metadata.issuer_code === historyIssuer);
   });
+  const selectedSensitivityIndex = sensitivityGrid
+    ? Math.min(sensitivityRowIndex, sensitivityGrid.rows.length - 1)
+    : 0;
+  const selectedSensitivityRow = sensitivityGrid?.rows[selectedSensitivityIndex];
 
   return (
     <main className="valuation-studio">
@@ -1036,7 +1076,7 @@ export function ValuationStudioWorkspace() {
       {method === "ddm" ? <form className="valuation-studio-form" onSubmit={handleDDM} ref={ddmForm} onInput={() => setSampleLoaded(null)}>
         <div className="valuation-studio-form-heading">
           <div><h2>Dividend Discount Model</h2><p>Enter one assumption per row. Rates use decimals: 0.14 means 14%.</p></div>
-          <button type="button" className="valuation-sample-button" onClick={() => loadStudioSample("ddm")}>Use sample values</button>
+          <button type="button" className="valuation-sample-button" disabled={!sampleActionsReady} onClick={() => loadStudioSample("ddm")}>Use sample values</button>
         </div>
         <ValuationInputTable fields={[
           { name: "issuer_code", label: "Issuer code", type: "text", placeholder: "e.g. TBL", guidance: FIELD_GUIDANCE.issuer_code, required: true, pattern: "[A-Z0-9._-]{1,32}" },
@@ -1057,7 +1097,7 @@ export function ValuationStudioWorkspace() {
       {method === "relative" ? <form className="valuation-studio-form" onSubmit={handleRelative} ref={relativeForm} onInput={() => setSampleLoaded(null)}>
         <div className="valuation-studio-form-heading">
           <div><h2>Relative Valuation</h2><p>Enter financial figures in one currency and reporting period; ratios are not investment recommendations.</p></div>
-          <button type="button" className="valuation-sample-button" onClick={() => loadStudioSample("relative")}>Use sample values</button>
+          <button type="button" className="valuation-sample-button" disabled={!sampleActionsReady} onClick={() => loadStudioSample("relative")}>Use sample values</button>
         </div>
         <ValuationInputTable fields={[
           { name: "issuer_code", label: "Issuer code", type: "text", placeholder: "e.g. TBL", guidance: FIELD_GUIDANCE.issuer_code, required: true, pattern: "[A-Z0-9._-]{1,32}" },
@@ -1082,7 +1122,7 @@ export function ValuationStudioWorkspace() {
       {method === "asset-based" ? <form className="valuation-studio-form" onSubmit={handleAsset} ref={assetForm} onInput={() => setSampleLoaded(null)}>
         <div className="valuation-studio-form-heading">
           <div><h2>Asset-Based Valuation</h2><p>Use total asset and liability figures from the same statement scope and date.</p></div>
-          <button type="button" className="valuation-sample-button" onClick={() => loadStudioSample("asset-based")}>Use sample values</button>
+          <button type="button" className="valuation-sample-button" disabled={!sampleActionsReady} onClick={() => loadStudioSample("asset-based")}>Use sample values</button>
         </div>
         <ValuationInputTable fields={[
           { name: "issuer_code", label: "Issuer code", type: "text", placeholder: "e.g. TBL", guidance: FIELD_GUIDANCE.issuer_code, required: true, pattern: "[A-Z0-9._-]{1,32}" },
@@ -1103,7 +1143,7 @@ export function ValuationStudioWorkspace() {
       {method === "irr" ? <form className="valuation-studio-form" onSubmit={handleIRR} ref={irrForm} onInput={() => setSampleLoaded(null)}>
         <div className="valuation-studio-form-heading">
           <div><h2>Internal Rate of Return</h2><p>Enter expected annual receipts. IRR describes investment return; it is not intrinsic value.</p></div>
-          <button type="button" className="valuation-sample-button" onClick={() => loadStudioSample("irr")}>Use sample values</button>
+          <button type="button" className="valuation-sample-button" disabled={!sampleActionsReady} onClick={() => loadStudioSample("irr")}>Use sample values</button>
         </div>
         <ValuationInputTable fields={[
           { name: "issuer_code", label: "Issuer code", type: "text", placeholder: "e.g. TBL", guidance: FIELD_GUIDANCE.issuer_code, required: true, pattern: "[A-Z0-9._-]{1,32}" },
@@ -1125,7 +1165,7 @@ export function ValuationStudioWorkspace() {
       {method === "sensitivity" ? <form className="valuation-studio-form" onSubmit={handleSensitivity} ref={sensitivityForm} onInput={() => setSampleLoaded(null)}>
         <div className="valuation-studio-form-heading">
           <div><h2>Sensitivity &amp; Scenario Analysis</h2><p>Enter paired assumption values. For example, 0.12 means 12%.</p></div>
-          <button type="button" className="valuation-sample-button" onClick={() => loadStudioSample("sensitivity")}>Use sample values</button>
+          <button type="button" className="valuation-sample-button" disabled={!sampleActionsReady} onClick={() => loadStudioSample("sensitivity")}>Use sample values</button>
         </div>
         <ValuationInputTable fields={[
           { name: "issuer_code", label: "Issuer code", type: "text", placeholder: "e.g. TBL", guidance: FIELD_GUIDANCE.issuer_code, required: true, pattern: "[A-Z0-9._-]{1,32}" },
@@ -1211,6 +1251,48 @@ export function ValuationStudioWorkspace() {
         {method === "ddm" && pendingHandoff ? <p className="valuation-studio-handoff">
           DDM is intrinsic-value evidence, not an investment recommendation. <Link href="/recommendations" onClick={handoffToRecommendation}>Continue to Recommendations</Link>
         </p> : null}
+        {method === "irr" && isRecord(result) ? (
+          <article className="valuation-chart-card valuation-studio-chart">
+            <h3>Investor cash-flow timeline</h3>
+            <p>Amounts in {resultCurrency || "the input currency"}: the initial investment is negative; annual operating flows, dividends and final sale proceeds are positive receipts.</p>
+            <TEILineChart
+              data={irrTimelineChart}
+              ariaLabel={`Investor cash-flow timeline in ${resultCurrency || "the input currency"}; negative values are investment outflows and positive values are receipts`}
+              valueFormatter={chartValueFormatter}
+              unavailableMessage="No valid dated cash-flow timeline was returned."
+            />
+          </article>
+        ) : null}
+        {method === "sensitivity" ? sensitivityGrid && selectedSensitivityRow ? (
+          <article className="valuation-chart-card valuation-studio-chart">
+            <h3>Per-share value sensitivity</h3>
+            <p>Modelled value per share in {resultCurrency || "the input currency"}. Each point uses a supplied {sensitivityGrid.rateAxisLabel} value; points follow input order and are equally spaced.</p>
+            <label className="valuation-studio-sensitivity-control" htmlFor="valuation-sensitivity-growth">
+              Growth assumption
+              <select
+                id="valuation-sensitivity-growth"
+                value={selectedSensitivityIndex}
+                onChange={event => setSensitivityRowIndex(Number(event.target.value))}
+              >
+                {sensitivityGrid.rows.map((row, index) => (
+                  <option key={`${row.growthLabel}-${index}`} value={index}>{row.growthLabel}</option>
+                ))}
+              </select>
+            </label>
+            <TEILineChart
+              data={selectedSensitivityRow.points}
+              ariaLabel={`Per-share valuation by ${sensitivityGrid.rateAxisLabel} at ${selectedSensitivityRow.growthLabel} growth, in ${resultCurrency || "the input currency"}`}
+              valueFormatter={chartValueFormatter}
+              timeFormatter={sensitivityTimeFormatter}
+              unavailableMessage="No values are available for this sensitivity row."
+            />
+          </article>
+        ) : (
+          <div className="valuation-studio-chart-empty" role="status">
+            <strong>No sensitivity line chart for this result</strong>
+            <p>The response does not contain a complete two-axis sensitivity matrix. Named scenarios are discrete paired assumptions, so they remain numeric outputs rather than being presented as a continuous trend.</p>
+          </div>
+        ) : null}
         <dl>{resultEntries(result).map(({ label, value }, index) => {
           const undefinedValue = value === null ||
             (typeof value === "string" && /^(undefined|null|not available)$/i.test(value.trim()));
