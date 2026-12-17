@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent, type MouseEvent as ReactMouseEvent } from "react";
+import { useMemo, useState, useSyncExternalStore, type FormEvent, type MouseEvent as ReactMouseEvent } from "react";
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -11,11 +11,17 @@ import {
   LockKeyhole,
   ShieldCheck,
 } from "lucide-react";
+import { TEILineChart } from "@/components/tei-line-chart";
 import {
   postReproducibleDcf,
   type ReproducibleDcfRequest,
   type ReproducibleDcfEnvelope,
 } from "@/lib/calculation-api";
+import {
+  dcfPeriodChartData,
+  indexedChartTimeLabel,
+} from "@/features/valuation-studio/valuation-chart-data";
+import type { Time } from "lightweight-charts";
 import "./equity-valuation.css";
 import { ModelValidationPanel } from "@/components/model-validation-panel";
 import {
@@ -95,9 +101,32 @@ export function EquityValuationWorkspace({ embedded = false, onCalculation }: Eq
   const [issuerCode, setIssuerCode] = useState("");
   const [securityCode, setSecurityCode] = useState("");
   const [sourceReferences, setSourceReferences] = useState("");
+  const canLoadSample = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
   const [result, setResult] = useState<ReproducibleDcfEnvelope<DcfResult> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const chartCurrencyCode = result?.provenance.currency_code ?? currencyCode;
+  const chartValueFormatter = useMemo(
+    () => (value: number) => `${chartCurrencyCode} ${new Intl.NumberFormat("en-TZ", { maximumFractionDigits: 2 }).format(value)}`,
+    [chartCurrencyCode],
+  );
+  const chartTimeFormatter = useMemo(
+    () => (time: Time) => indexedChartTimeLabel(time, [], "Year"),
+    [],
+  );
+  const forecastCashFlowChart = useMemo(
+    () => dcfPeriodChartData(result?.result.periods, "free_cash_flow"),
+    [result],
+  );
+  const presentValueChart = useMemo(
+    () => dcfPeriodChartData(result?.result.periods, "present_value"),
+    [result],
+  );
+
   function importForecasts(records: SpreadsheetRecord[]) {
     const values = records.map((record, index) => {
       const value = getSpreadsheetValue(record, [
@@ -263,7 +292,7 @@ export function EquityValuationWorkspace({ embedded = false, onCalculation }: Eq
             <section className="valuation-panel">
               <div className="valuation-panel-heading">
                 <div><span className="valuation-overline">MODEL INPUTS</span><h2>Valuation assumptions</h2><p>Rates are decimal fractions: enter 0.12 for 12%.</p></div>
-                <div className="valuation-input-actions"><button type="button" onClick={loadExampleData}>Use sample values</button><Calculator size={19} /></div>
+                <div className="valuation-input-actions"><button type="button" disabled={!canLoadSample} onClick={loadExampleData}>Use sample values</button><Calculator size={19} /></div>
               </div>
               <p className="valuation-sample-note">Sample inputs are fictional training values, available to everyone. They are not DSE data or issuer evidence; replace them with verified figures before use.</p>
 
@@ -403,6 +432,31 @@ export function EquityValuationWorkspace({ embedded = false, onCalculation }: Eq
                 <article><span>WACC</span><strong>{formatRate(result.result.wacc)}</strong></article>
                 <article><span>TERMINAL GROWTH</span><strong>{formatRate(result.result.terminal_growth_rate)}</strong></article>
               </div>
+
+              <section className="valuation-chart-grid" aria-label="DCF forecast charts">
+                <article className="valuation-chart-card">
+                  <h3>Projected free cash flow by forecast year</h3>
+                  <p>End-year FCFF from the calculated forecast periods. Values use {chartCurrencyCode}; negative cash flows remain negative.</p>
+                  <TEILineChart
+                    data={forecastCashFlowChart}
+                    ariaLabel={`Projected end-year free cash flow by forecast year, in ${chartCurrencyCode}`}
+                    valueFormatter={chartValueFormatter}
+                    timeFormatter={chartTimeFormatter}
+                    unavailableMessage="No valid projected free cash-flow periods were returned."
+                  />
+                </article>
+                <article className="valuation-chart-card">
+                  <h3>Present value of forecast cash flow</h3>
+                  <p>Each period’s FCFF discounted by the reported WACC and end-year convention, in {chartCurrencyCode}.</p>
+                  <TEILineChart
+                    data={presentValueChart}
+                    ariaLabel={`Present value of forecast free cash flow by forecast year, in ${chartCurrencyCode}`}
+                    valueFormatter={chartValueFormatter}
+                    timeFormatter={chartTimeFormatter}
+                    unavailableMessage="No valid discounted cash-flow periods were returned."
+                  />
+                </article>
+              </section>
 
               <div className="valuation-panel valuation-period-panel">
                 <div className="valuation-panel-heading"><div><span className="valuation-overline">DISCOUNTED CASH FLOWS</span><h2>Forecast bridge</h2></div><span>{result.result.periods.length} explicit periods</span></div>

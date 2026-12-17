@@ -43,12 +43,21 @@ test("legacy DCF route opens the DCF method inside Valuation Studio", async ({ p
   await expect(page.getByRole("link", { name: "DCF Valuation", exact: true })).not.toHaveAttribute("aria-current", "page");
 });
 
+test("DCF sample values load in Valuation Studio", async ({ page }) => {
+  await page.goto("/valuation-studio?method=dcf");
+  await page.getByRole("button", { name: "Use sample values" }).click();
+  await expect(page.getByLabel("Issuer code")).toHaveValue("SAMPLE_CO");
+  await expect(page.getByLabel("Input source references")).toHaveValue(
+    /fictional values, not issuer or DSE data/,
+  );
+});
+
 test("sample valuation inputs are available in every method workspace", async ({ page }) => {
   const methods = ["dcf", "ddm", "relative", "asset-based", "irr", "sensitivity"];
   for (const method of methods) {
     await page.goto(`/valuation-studio?method=${method}`);
     await page.getByRole("button", { name: "Use sample values" }).click();
-    await expect(page.getByLabel("Issuer code")).toHaveValue("SAMPLE_CO");
+    await expect(page.getByLabel("Issuer code"), `sample inputs should load for ${method}`).toHaveValue("SAMPLE_CO");
     if (method !== "dcf") {
       await expect(page.locator(".valuation-input-table tbody tr").first()).toBeVisible();
       await expect(page.locator(".valuation-input-table textarea")).toHaveValue(

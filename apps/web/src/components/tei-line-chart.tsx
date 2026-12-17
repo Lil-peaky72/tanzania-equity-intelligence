@@ -14,6 +14,7 @@ interface TEILineChartProps {
   ariaLabel: string;
   lineColor?: string;
   valueFormatter?: (value: number) => string;
+  timeFormatter?: (time: Time) => string;
   unavailableMessage?: string;
 }
 
@@ -23,6 +24,7 @@ export function TEILineChart({
   ariaLabel,
   lineColor = "#177c71",
   valueFormatter,
+  timeFormatter,
   unavailableMessage = "Chart data unavailable",
 }: TEILineChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -54,13 +56,19 @@ export function TEILineChart({
         timeVisible: false,
         secondsVisible: false,
         rightOffset: 2,
+        tickMarkFormatter: timeFormatter
+          ? (time: Time) => timeFormatter(time)
+          : undefined,
       },
       crosshair: {
         vertLine: { color: "#9db9b2", labelBackgroundColor: "#177c71" },
         horzLine: { color: "#9db9b2", labelBackgroundColor: "#177c71" },
       },
-      localization: valueFormatter
-        ? { priceFormatter: valueFormatter }
+      localization: valueFormatter || timeFormatter
+        ? {
+            ...(valueFormatter ? { priceFormatter: valueFormatter } : {}),
+            ...(timeFormatter ? { timeFormatter } : {}),
+          }
         : undefined,
     });
 
@@ -87,7 +95,7 @@ export function TEILineChart({
       chartRef.current = null;
       seriesRef.current = null;
     };
-  }, [height, lineColor, valueFormatter]);
+  }, [height, lineColor, timeFormatter, valueFormatter]);
 
   useEffect(() => {
     if (!seriesRef.current || !chartRef.current) return;
