@@ -114,6 +114,8 @@ export function EquityValuationWorkspace({ embedded = false, onCalculation }: Eq
   }
 
   function loadExampleData() {
+    setIssuerCode("SAMPLE_CO");
+    setSecurityCode("SAMPLE");
     setForecastRows(["12000000000", "13500000000", "15000000000"]);
     setWacc("0.12");
     setGrowth("0.03");
@@ -123,6 +125,9 @@ export function EquityValuationWorkspace({ embedded = false, onCalculation }: Eq
     setNonOperatingAssets("500000000");
     setValuationDate("2026-01-02");
     setCurrencyCode("TZS");
+    setSourceReferences(
+      "Illustrative sample inputs only — fictional values, not issuer or DSE data. Replace with verified sources.",
+    );
     setResult(null);
     setError(null);
   }
@@ -258,8 +263,9 @@ export function EquityValuationWorkspace({ embedded = false, onCalculation }: Eq
             <section className="valuation-panel">
               <div className="valuation-panel-heading">
                 <div><span className="valuation-overline">MODEL INPUTS</span><h2>Valuation assumptions</h2><p>Rates are decimal fractions: enter 0.12 for 12%.</p></div>
-                <div className="valuation-input-actions"><button type="button" onClick={loadExampleData}>Load sample data</button><Calculator size={19} /></div>
+                <div className="valuation-input-actions"><button type="button" onClick={loadExampleData}>Use sample values</button><Calculator size={19} /></div>
               </div>
+              <p className="valuation-sample-note">Sample inputs are fictional training values, available to everyone. They are not DSE data or issuer evidence; replace them with verified figures before use.</p>
 
               <form className="valuation-form" onSubmit={handleSubmit}>
                 <label className="valuation-field">
@@ -372,6 +378,11 @@ export function EquityValuationWorkspace({ embedded = false, onCalculation }: Eq
                 <span>INDICATIVE INTRINSIC VALUE PER SHARE</span>
                 <strong>{formatAmount(result.result.value_per_share, currencyCode)}</strong>
                 <small>Model output from the assumptions entered above; not a market quote or investment recommendation.</small>
+              </div>
+              <div className="valuation-result-guidance">
+                <span className="valuation-result-badge calculated"><CheckCircle2 size={14} /> MODEL ESTIMATE</span>
+                <div><strong>What this means</strong><p>This is the modelled value per share from the forecast cash flows, discount rate and equity bridge entered above.</p></div>
+                <div><strong>Suggested next step</strong><p>Review every input and source, then compare this estimate with a separately verified market price. It is not a market quote or investment recommendation.</p></div>
               </div>
 
               <div className="valuation-recommendation-handoff">

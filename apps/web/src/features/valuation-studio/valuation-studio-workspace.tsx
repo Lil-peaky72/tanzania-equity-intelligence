@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent, type MouseEvent as ReactMouseEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent as ReactMouseEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Calculator, History, Scale, ShieldCheck } from "lucide-react";
@@ -22,6 +22,196 @@ type LastRecord = {
   metadata: Record<string, unknown>;
 };
 type ResearchProjectOption = { id: string; title: string };
+type InputField = {
+  name: string;
+  label: string;
+  guidance: string;
+  type?: "text" | "number" | "date" | "select" | "textarea";
+  inputMode?: "decimal" | "text";
+  placeholder?: string;
+  required?: boolean;
+  pattern?: string;
+  options?: Array<{ value: string; label: string }>;
+  step?: string;
+};
+
+const SAMPLE_SOURCE_NOTE =
+  "Illustrative sample inputs only — fictional values, not issuer or DSE data. Replace with verified sources.";
+
+const SAMPLE_VALUES: Record<Exclude<Method, "overview" | "history">, Record<string, string>> = {
+  dcf: {},
+  ddm: {
+    issuer_code: "SAMPLE_CO",
+    security_code: "SAMPLE",
+    currency: "TZS",
+    valuation_date: "2025-12-31",
+    model: "gordon",
+    dividend: "125",
+    dividends: "100,110,120",
+    ke: "0.14",
+    growth: "0.04",
+    sources: SAMPLE_SOURCE_NOTE,
+  },
+  relative: {
+    issuer_code: "SAMPLE_CO",
+    security_code: "SAMPLE",
+    currency: "TZS",
+    valuation_date: "2025-12-31",
+    share_price: "5000",
+    shares: "100000000",
+    net_debt: "25000000000",
+    revenue: "120000000000",
+    ebitda: "18000000000",
+    net_income: "8000000000",
+    book_equity: "75000000000",
+    peer_multiples: "8,9,10",
+    multiple_type: "price_earnings",
+    sources: SAMPLE_SOURCE_NOTE,
+  },
+  "asset-based": {
+    issuer_code: "SAMPLE_CO",
+    security_code: "SAMPLE",
+    currency: "TZS",
+    valuation_date: "2025-12-31",
+    assets: "150000000000",
+    liabilities: "60000000000",
+    preferred: "0",
+    nci: "2000000000",
+    shares: "100000000",
+    sources: SAMPLE_SOURCE_NOTE,
+  },
+  irr: {
+    issuer_code: "SAMPLE_CO",
+    security_code: "SAMPLE",
+    currency: "TZS",
+    initial: "1000000",
+    flows: "100000,120000,150000",
+    dividends: "50000,50000,50000",
+    proceeds: "1200000",
+    years: "3",
+    valuation_date: "2025-12-31",
+    discount: "0.12",
+    sources: SAMPLE_SOURCE_NOTE,
+  },
+  sensitivity: {
+    issuer_code: "SAMPLE_CO",
+    security_code: "SAMPLE",
+    currency: "TZS",
+    valuation_date: "2025-12-31",
+    analysis: "sensitivity",
+    model: "ddm",
+    dividend: "100",
+    dividend_forecast: "100,110,120",
+    fcf: "12000000000,13500000000,15000000000",
+    cost_values: "0.12,0.14,0.16",
+    growth_values: "0.02,0.03,0.04",
+    net_debt: "2500000000",
+    shares: "100000000",
+    other_claims: "0",
+    non_operating_assets: "500000000",
+    sources: SAMPLE_SOURCE_NOTE,
+  },
+};
+
+const FIELD_GUIDANCE: Record<string, string> = {
+  issuer_code: "Use a short identifier to group this valuation with issuer research.",
+  security_code: "Optional identifier for the specific share class or instrument.",
+  currency: "Use the same currency for every monetary input in this calculation.",
+  valuation_date: "Date the assumptions and financial information apply to.",
+  sources: "Record where your figures came from. Sample text is not evidence.",
+  dividend: "Next expected dividend per share (D₁), not the last dividend paid.",
+  dividends: "Enter forecast dividends or receipts in period order, separated by commas.",
+  ke: "Shareholders’ required return as a decimal; 0.14 means 14%.",
+  growth: "Dividend growth as a decimal; for Gordon growth it must be below Ke.",
+  share_price: "Observed share price from a verified source on the valuation date.",
+  shares: "Diluted shares outstanding; use a consistent unit and reporting date.",
+  net_debt: "Debt less cash. A negative value represents net cash.",
+  revenue: "Revenue for the selected reporting period.",
+  ebitda: "Earnings before interest, tax, depreciation and amortisation.",
+  net_income: "Profit attributable to ordinary shareholders.",
+  book_equity: "Equity attributable to ordinary shareholders.",
+  peer_multiples: "Comparable-company multiples in the selected basis, comma-separated.",
+  multiple_type: "Choose the financial measure used to derive an implied share value.",
+  assets: "Total assets from the relevant financial statements.",
+  liabilities: "Total liabilities from the same statement date and scope.",
+  preferred: "Preferred claims deducted from ordinary equity; use zero only if verified.",
+  nci: "Non-controlling interest deducted from total equity value.",
+  initial: "Amount invested at the start; enter a positive amount.",
+  flows: "Other expected cash receipts by year, comma-separated; enter zero if none.",
+  proceeds: "Expected proceeds when the investment is sold, excluding dividends.",
+  years: "How many years the investment is expected to be held.",
+  discount: "Rate for NPV as a decimal; 0.12 means 12%.",
+  cost_values: "Enter discount rates or cost of equity values as decimals, separated by commas.",
+  growth_values: "Enter growth assumptions as decimals. Keep each below its matching cost rate.",
+  fcf: "End-year free cash flow forecasts, in order and separated by commas.",
+  dividend_forecast: "Explicit annual dividend forecasts for multi-stage DDM.",
+  other_claims: "Other senior claims deducted when bridging enterprise to equity value.",
+  non_operating_assets: "Non-operating assets added to equity value.",
+};
+
+function ValuationInputTable({ fields }: { fields: InputField[] }) {
+  return (
+    <div className="valuation-input-table-scroll">
+      <table className="valuation-input-table">
+        <caption>Enter valuation assumptions and review the guidance for each field.</caption>
+        <thead><tr><th scope="col">No.</th><th scope="col">Input</th><th scope="col">Your value</th><th scope="col">Guidance</th></tr></thead>
+        <tbody>
+          {fields.map((field, index) => {
+            const id = `valuation-input-${field.name}`;
+            const guidance = field.guidance || FIELD_GUIDANCE[field.name] || "Use a reviewed figure and keep its source on record.";
+            const shared = {
+              id,
+              name: field.name,
+              required: field.required,
+              "aria-describedby": `${id}-guidance`,
+            };
+            return (
+              <tr key={field.name}>
+                <th scope="row">{index + 1}</th>
+                <td><label htmlFor={id}>{field.label}</label></td>
+                <td>
+                  {field.type === "select" ? (
+                    <select {...shared}>
+                      {field.options?.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+                    </select>
+                  ) : field.type === "textarea" ? (
+                    <textarea {...shared} placeholder={field.placeholder} rows={2} />
+                  ) : (
+                    <input
+                      {...shared}
+                      type={field.type ?? "number"}
+                      inputMode={field.inputMode ?? (field.type === "number" ? "decimal" : undefined)}
+                      placeholder={field.placeholder}
+                      step={field.step ?? (field.type === undefined || field.type === "number" ? "any" : undefined)}
+                      pattern={field.pattern}
+                    />
+                  )}
+                </td>
+                <td id={`${id}-guidance`}>{guidance}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function fillSampleData(form: HTMLFormElement | null, values: Record<string, string>) {
+  if (!form) return;
+  for (const [name, value] of Object.entries(values)) {
+    const field = form.elements.namedItem(name);
+    if (
+      field instanceof HTMLInputElement ||
+      field instanceof HTMLSelectElement ||
+      field instanceof HTMLTextAreaElement
+    ) {
+      field.value = value;
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      field.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  }
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -35,6 +225,67 @@ function formatResult(value: unknown): string {
   if (typeof value === "number") return new Intl.NumberFormat("en-TZ", { maximumFractionDigits: 6 }).format(value);
   if (value === null) return "Undefined";
   return JSON.stringify(value);
+}
+
+function resultEntries(value: unknown, parent = ""): Array<{ label: string; value: unknown }> {
+  if (Array.isArray(value)) {
+    return value.flatMap((item, index) =>
+      resultEntries(item, `${parent} ${index + 1}`),
+    ).slice(0, 40);
+  }
+  if (isRecord(value)) {
+    return Object.entries(value).flatMap(([key, item]) =>
+      resultEntries(item, parent ? `${parent} · ${key}` : key),
+    ).slice(0, 40);
+  }
+  return [{ label: parent, value }];
+}
+
+function resultGuidance(method: Method): { meaning: string; nextStep: string; badge: string; tone: string } {
+  switch (method) {
+    case "ddm":
+      return {
+        meaning: "This estimates a share value from the dividend payments and growth assumptions you entered.",
+        nextStep: "Check the dividend forecast and cost of equity against dated, verified sources. Compare with a separately sourced market price; this result is not a recommendation.",
+        badge: "Model estimate",
+        tone: "calculated",
+      };
+    case "relative":
+      return {
+        meaning: "These ratios compare the supplied company figures. Peer results depend on the companies and multiples you selected.",
+        nextStep: "Confirm peers use comparable reporting periods, accounting definitions, currency and capital structure before interpreting a multiple.",
+        badge: "Comparison output",
+        tone: "calculated",
+      };
+    case "asset-based":
+      return {
+        meaning: "This is an arithmetic net-asset estimate from the figures entered, not a market price or a complete appraisal.",
+        nextStep: "Review asset valuations, liabilities, preferred claims and non-controlling interests using the same reporting date and consolidation scope.",
+        badge: "Net-asset estimate",
+        tone: "calculated",
+      };
+    case "irr":
+      return {
+        meaning: "IRR estimates the annualized return implied by your dated investment cash flows. It is not intrinsic value.",
+        nextStep: "Review the timing and likelihood of each cash flow, compare NPV at a justified discount rate, and consider whether cash flows could imply multiple IRR solutions.",
+        badge: "Investment return",
+        tone: "caution",
+      };
+    case "sensitivity":
+      return {
+        meaning: "Each output shows how the selected valuation model responds to the assumptions you varied.",
+        nextStep: "Focus on the range of outcomes and which assumptions move the result most; scenarios are not forecasts.",
+        badge: "Scenario analysis",
+        tone: "caution",
+      };
+    default:
+      return {
+        meaning: "The calculation completed using the inputs shown.",
+        nextStep: "Verify assumptions and evidence before using this result in further research.",
+        badge: "Calculated",
+        tone: "calculated",
+      };
+  }
 }
 
 function parseNumericList(value: FormDataEntryValue | null, label: string): string[] {
@@ -91,6 +342,11 @@ function recordFromCalculation<TInput extends object>(
 export function ValuationStudioWorkspace() {
   const searchParams = useSearchParams();
   const router = useRouter();
+  const ddmForm = useRef<HTMLFormElement>(null);
+  const relativeForm = useRef<HTMLFormElement>(null);
+  const assetForm = useRef<HTMLFormElement>(null);
+  const irrForm = useRef<HTMLFormElement>(null);
+  const sensitivityForm = useRef<HTMLFormElement>(null);
   const requestedMethod = searchParams.get("method");
   const method: Method = requestedMethod && ["dcf", "ddm", "relative", "asset-based", "irr", "history", "sensitivity"].includes(requestedMethod)
     ? requestedMethod as Method
@@ -104,6 +360,7 @@ export function ValuationStudioWorkspace() {
   const [projects, setProjects] = useState<ResearchProjectOption[]>([]);
   const [historyIssuer, setHistoryIssuer] = useState("");
   const [pendingHandoff, setPendingHandoff] = useState<RecommendationHandoff | null>(null);
+  const [sampleLoaded, setSampleLoaded] = useState<Method | null>(null);
 
   useEffect(() => {
     if (method !== "history") return;
@@ -132,6 +389,22 @@ export function ValuationStudioWorkspace() {
   function selectMethod(next: Method) {
     router.replace(next === "overview" ? "/valuation-studio" : `/valuation-studio?method=${next}`, { scroll: false });
     if (next !== "ddm") setPendingHandoff(null);
+    setSampleLoaded(null);
+  }
+
+  function loadStudioSample(next: Exclude<Method, "overview" | "history" | "dcf">) {
+    const formByMethod = {
+      ddm: ddmForm.current,
+      relative: relativeForm.current,
+      "asset-based": assetForm.current,
+      irr: irrForm.current,
+      sensitivity: sensitivityForm.current,
+    };
+    fillSampleData(formByMethod[next], SAMPLE_VALUES[next]);
+    setError("");
+    setResult(null);
+    setPendingHandoff(null);
+    setSampleLoaded(next);
   }
 
   async function run<TRequest extends object, TResult>(
@@ -760,79 +1033,119 @@ export function ValuationStudioWorkspace() {
         ));
       }} /> : null}
 
-      {method === "ddm" ? <form className="valuation-studio-form" onSubmit={handleDDM}>
-        <h2>Dividend Discount Model</h2>
-        <label>Issuer code<input name="issuer_code" placeholder="e.g. TBL" pattern="[A-Z0-9._-]{1,32}" required /></label>
-        <label>Security code (optional)<input name="security_code" placeholder="Security identifier" pattern="[A-Z0-9._-]{1,32}" /></label>
-        <label>Currency<input name="currency" pattern="[A-Z]{3}" required /></label>
-        <label>Valuation date<input name="valuation_date" type="date" required /></label>
-        <label>Model<select name="model"><option value="gordon">Gordon growth</option><option value="multistage">Explicit / multistage</option></select></label>
-        <label>Next dividend per share<input name="dividend" inputMode="decimal" /></label>
-        <label>Explicit dividends, comma-separated<input name="dividends" inputMode="decimal" placeholder="Enter D1,D2,... for multistage" /></label>
-        <label>Cost of equity (Ke)<input name="ke" inputMode="decimal" required /></label>
-        <label>Growth rate<input name="growth" inputMode="decimal" required /></label>
-        <label className="valuation-studio-wide">Input source references<textarea name="sources" placeholder="Approved observation IDs or source document/page references, one per line" required /></label>
+      {method === "ddm" ? <form className="valuation-studio-form" onSubmit={handleDDM} ref={ddmForm} onInput={() => setSampleLoaded(null)}>
+        <div className="valuation-studio-form-heading">
+          <div><h2>Dividend Discount Model</h2><p>Enter one assumption per row. Rates use decimals: 0.14 means 14%.</p></div>
+          <button type="button" className="valuation-sample-button" onClick={() => loadStudioSample("ddm")}>Use sample values</button>
+        </div>
+        <ValuationInputTable fields={[
+          { name: "issuer_code", label: "Issuer code", type: "text", placeholder: "e.g. TBL", guidance: FIELD_GUIDANCE.issuer_code, required: true, pattern: "[A-Z0-9._-]{1,32}" },
+          { name: "security_code", label: "Security code (optional)", type: "text", placeholder: "Security identifier", guidance: FIELD_GUIDANCE.security_code, pattern: "[A-Z0-9._-]{1,32}" },
+          { name: "currency", label: "Currency", type: "text", placeholder: "TZS", guidance: FIELD_GUIDANCE.currency, required: true, pattern: "[A-Z]{3}" },
+          { name: "valuation_date", label: "Valuation date", type: "date", guidance: FIELD_GUIDANCE.valuation_date, required: true },
+          { name: "model", label: "Dividend model", type: "select", guidance: "Choose Gordon growth for a stable long-run rate, or multistage for explicit yearly forecasts.", options: [{ value: "gordon", label: "Gordon growth" }, { value: "multistage", label: "Explicit / multistage" }] },
+          { name: "dividend", label: "Next dividend per share", guidance: FIELD_GUIDANCE.dividend, placeholder: "e.g. 125" },
+          { name: "dividends", label: "Explicit dividends", type: "text", inputMode: "decimal", guidance: FIELD_GUIDANCE.dividends, placeholder: "e.g. 100,110,120" },
+          { name: "ke", label: "Cost of equity (Ke)", guidance: FIELD_GUIDANCE.ke, placeholder: "e.g. 0.14", required: true },
+          { name: "growth", label: "Dividend growth rate", guidance: FIELD_GUIDANCE.growth, placeholder: "e.g. 0.04", required: true },
+          { name: "sources", label: "Input source references", type: "textarea", guidance: FIELD_GUIDANCE.sources, placeholder: "Source document, page, or approved observation; one per line", required: true },
+        ]} />
+        {sampleLoaded === "ddm" ? <p className="valuation-sample-notice" role="status">{SAMPLE_SOURCE_NOTE}</p> : null}
         <button type="submit" disabled={busy}>{busy ? "Calculating…" : "Calculate DDM"}</button>
       </form> : null}
 
-      {method === "relative" ? <form className="valuation-studio-form" onSubmit={handleRelative}>
-        <h2>Relative Valuation</h2>
-        <label>Issuer code<input name="issuer_code" placeholder="e.g. TBL" pattern="[A-Z0-9._-]{1,32}" required /></label>
-        <label>Security code (optional)<input name="security_code" placeholder="Security identifier" pattern="[A-Z0-9._-]{1,32}" /></label>
-        <label>Currency<input name="currency" pattern="[A-Z]{3}" required /></label>
-        <label>Valuation date<input name="valuation_date" type="date" required /></label>
-        {["share_price","shares","net_debt","revenue","ebitda","net_income","book_equity"].map(name => <label key={name}>{name.replaceAll("_"," ").replace(/^\w/, char => char.toUpperCase())}<input name={name} inputMode="decimal" required /></label>)}
-        <label>Peer multiples (optional)<input name="peer_multiples" inputMode="decimal" placeholder="Comparable P/E, P/B, or P/S values" /></label>
-        <label>Peer multiple basis<select name="multiple_type"><option value="price_earnings">P/E</option><option value="price_book">P/B</option><option value="price_sales">P/S</option></select></label>
-        <label className="valuation-studio-wide">Input source references<textarea name="sources" placeholder="Price and financial statement source references, one per line" required /></label>
+      {method === "relative" ? <form className="valuation-studio-form" onSubmit={handleRelative} ref={relativeForm} onInput={() => setSampleLoaded(null)}>
+        <div className="valuation-studio-form-heading">
+          <div><h2>Relative Valuation</h2><p>Enter financial figures in one currency and reporting period; ratios are not investment recommendations.</p></div>
+          <button type="button" className="valuation-sample-button" onClick={() => loadStudioSample("relative")}>Use sample values</button>
+        </div>
+        <ValuationInputTable fields={[
+          { name: "issuer_code", label: "Issuer code", type: "text", placeholder: "e.g. TBL", guidance: FIELD_GUIDANCE.issuer_code, required: true, pattern: "[A-Z0-9._-]{1,32}" },
+          { name: "security_code", label: "Security code (optional)", type: "text", placeholder: "Security identifier", guidance: FIELD_GUIDANCE.security_code, pattern: "[A-Z0-9._-]{1,32}" },
+          { name: "currency", label: "Currency", type: "text", placeholder: "TZS", guidance: FIELD_GUIDANCE.currency, required: true, pattern: "[A-Z]{3}" },
+          { name: "valuation_date", label: "Valuation date", type: "date", guidance: FIELD_GUIDANCE.valuation_date, required: true },
+          { name: "share_price", label: "Share price", guidance: FIELD_GUIDANCE.share_price, required: true },
+          { name: "shares", label: "Diluted shares", guidance: FIELD_GUIDANCE.shares, required: true },
+          { name: "net_debt", label: "Net debt", guidance: FIELD_GUIDANCE.net_debt, required: true },
+          { name: "revenue", label: "Revenue", guidance: FIELD_GUIDANCE.revenue, required: true },
+          { name: "ebitda", label: "EBITDA", guidance: FIELD_GUIDANCE.ebitda, required: true },
+          { name: "net_income", label: "Net income", guidance: FIELD_GUIDANCE.net_income, required: true },
+          { name: "book_equity", label: "Book equity", guidance: FIELD_GUIDANCE.book_equity, required: true },
+          { name: "peer_multiples", label: "Comparable peer multiples (optional)", type: "text", inputMode: "decimal", guidance: FIELD_GUIDANCE.peer_multiples, placeholder: "e.g. 8,9,10" },
+          { name: "multiple_type", label: "Peer multiple basis", type: "select", guidance: FIELD_GUIDANCE.multiple_type, options: [{ value: "price_earnings", label: "P/E" }, { value: "price_book", label: "P/B" }, { value: "price_sales", label: "P/S" }] },
+          { name: "sources", label: "Input source references", type: "textarea", guidance: FIELD_GUIDANCE.sources, placeholder: "Price and financial statement source references; one per line", required: true },
+        ]} />
+        {sampleLoaded === "relative" ? <p className="valuation-sample-notice" role="status">{SAMPLE_SOURCE_NOTE}</p> : null}
         <button type="submit" disabled={busy}>{busy ? "Calculating…" : "Calculate multiples"}</button>
       </form> : null}
 
-      {method === "asset-based" ? <form className="valuation-studio-form" onSubmit={handleAsset}>
-        <h2>Asset-Based Valuation</h2>
-        <label>Issuer code<input name="issuer_code" placeholder="e.g. TBL" pattern="[A-Z0-9._-]{1,32}" required /></label>
-        <label>Security code (optional)<input name="security_code" placeholder="Security identifier" pattern="[A-Z0-9._-]{1,32}" /></label>
-        <label>Currency<input name="currency" pattern="[A-Z]{3}" required /></label>
-        <label>Valuation date<input name="valuation_date" type="date" required /></label>
-        {["assets","liabilities","preferred","nci","shares"].map(name => <label key={name}>{name === "nci" ? "Non-controlling interest (enter 0 if none)" : name === "preferred" ? "Preferred claims (enter 0 if none)" : name.replace(/^\w/, char => char.toUpperCase())}<input name={name} inputMode="decimal" required /></label>)}
-        <label className="valuation-studio-wide">Input source references<textarea name="sources" placeholder="Statement source, reporting period and page/record references" required /></label>
+      {method === "asset-based" ? <form className="valuation-studio-form" onSubmit={handleAsset} ref={assetForm} onInput={() => setSampleLoaded(null)}>
+        <div className="valuation-studio-form-heading">
+          <div><h2>Asset-Based Valuation</h2><p>Use total asset and liability figures from the same statement scope and date.</p></div>
+          <button type="button" className="valuation-sample-button" onClick={() => loadStudioSample("asset-based")}>Use sample values</button>
+        </div>
+        <ValuationInputTable fields={[
+          { name: "issuer_code", label: "Issuer code", type: "text", placeholder: "e.g. TBL", guidance: FIELD_GUIDANCE.issuer_code, required: true, pattern: "[A-Z0-9._-]{1,32}" },
+          { name: "security_code", label: "Security code (optional)", type: "text", placeholder: "Security identifier", guidance: FIELD_GUIDANCE.security_code, pattern: "[A-Z0-9._-]{1,32}" },
+          { name: "currency", label: "Currency", type: "text", placeholder: "TZS", guidance: FIELD_GUIDANCE.currency, required: true, pattern: "[A-Z]{3}" },
+          { name: "valuation_date", label: "Valuation date", type: "date", guidance: FIELD_GUIDANCE.valuation_date, required: true },
+          { name: "assets", label: "Total assets", guidance: FIELD_GUIDANCE.assets, required: true },
+          { name: "liabilities", label: "Total liabilities", guidance: FIELD_GUIDANCE.liabilities, required: true },
+          { name: "preferred", label: "Preferred claims", guidance: FIELD_GUIDANCE.preferred, required: true },
+          { name: "nci", label: "Non-controlling interest", guidance: FIELD_GUIDANCE.nci, required: true },
+          { name: "shares", label: "Diluted shares", guidance: FIELD_GUIDANCE.shares, required: true },
+          { name: "sources", label: "Input source references", type: "textarea", guidance: FIELD_GUIDANCE.sources, placeholder: "Statement source, reporting period and page/record references", required: true },
+        ]} />
+        {sampleLoaded === "asset-based" ? <p className="valuation-sample-notice" role="status">{SAMPLE_SOURCE_NOTE}</p> : null}
         <button type="submit" disabled={busy}>{busy ? "Calculating…" : "Calculate NAV"}</button>
       </form> : null}
 
-      {method === "irr" ? <form className="valuation-studio-form" onSubmit={handleIRR}>
-        <h2>Internal Rate of Return</h2>
-        <label>Issuer code<input name="issuer_code" placeholder="e.g. TBL" pattern="[A-Z0-9._-]{1,32}" required /></label>
-        <label>Security code (optional)<input name="security_code" placeholder="Security identifier" pattern="[A-Z0-9._-]{1,32}" /></label>
-        <label>Currency<input name="currency" pattern="[A-Z]{3}" required /></label>
-        <label>Initial investment<input name="initial" inputMode="decimal" required /></label>
-        <label>Future cash flows, comma-separated<input name="flows" inputMode="decimal" placeholder="100,110,120" /></label>
-        <label>Dividend payments, comma-separated<input name="dividends" inputMode="decimal" placeholder="5,5,5" /></label>
-        <label>Expected selling proceeds<input name="proceeds" inputMode="decimal" required /></label>
-        <label>Holding period (years)<input name="years" type="number" min="1" max="100" required /></label>
-        <label>Valuation date<input name="valuation_date" type="date" required /></label>
-        <label>NPV discount rate<input name="discount" inputMode="decimal" required /></label>
-        <label className="valuation-studio-wide">Cash-flow and assumption source references<textarea name="sources" placeholder="Source references or analyst-supplied scenario assumptions" required /></label>
+      {method === "irr" ? <form className="valuation-studio-form" onSubmit={handleIRR} ref={irrForm} onInput={() => setSampleLoaded(null)}>
+        <div className="valuation-studio-form-heading">
+          <div><h2>Internal Rate of Return</h2><p>Enter expected annual receipts. IRR describes investment return; it is not intrinsic value.</p></div>
+          <button type="button" className="valuation-sample-button" onClick={() => loadStudioSample("irr")}>Use sample values</button>
+        </div>
+        <ValuationInputTable fields={[
+          { name: "issuer_code", label: "Issuer code", type: "text", placeholder: "e.g. TBL", guidance: FIELD_GUIDANCE.issuer_code, required: true, pattern: "[A-Z0-9._-]{1,32}" },
+          { name: "security_code", label: "Security code (optional)", type: "text", placeholder: "Security identifier", guidance: FIELD_GUIDANCE.security_code, pattern: "[A-Z0-9._-]{1,32}" },
+          { name: "currency", label: "Currency", type: "text", placeholder: "TZS", guidance: FIELD_GUIDANCE.currency, required: true, pattern: "[A-Z]{3}" },
+          { name: "initial", label: "Initial investment", guidance: FIELD_GUIDANCE.initial, required: true },
+          { name: "flows", label: "Future cash flows", type: "text", inputMode: "decimal", guidance: FIELD_GUIDANCE.flows, placeholder: "e.g. 100000,120000,150000" },
+          { name: "dividends", label: "Dividend payments", type: "text", inputMode: "decimal", guidance: FIELD_GUIDANCE.dividends, placeholder: "e.g. 50000,50000,50000" },
+          { name: "proceeds", label: "Expected selling proceeds", guidance: FIELD_GUIDANCE.proceeds, required: true },
+          { name: "years", label: "Holding period (years)", type: "number", guidance: FIELD_GUIDANCE.years, required: true },
+          { name: "valuation_date", label: "Valuation date", type: "date", guidance: FIELD_GUIDANCE.valuation_date, required: true },
+          { name: "discount", label: "NPV discount rate", guidance: FIELD_GUIDANCE.discount, placeholder: "e.g. 0.12", required: true },
+          { name: "sources", label: "Cash-flow and assumption sources", type: "textarea", guidance: FIELD_GUIDANCE.sources, placeholder: "Source references or analyst-supplied scenario assumptions", required: true },
+        ]} />
+        {sampleLoaded === "irr" ? <p className="valuation-sample-notice" role="status">{SAMPLE_SOURCE_NOTE}</p> : null}
         <button type="submit" disabled={busy}>{busy ? "Calculating…" : "Calculate IRR & NPV"}</button>
       </form> : null}
 
-      {method === "sensitivity" ? <form className="valuation-studio-form" onSubmit={handleSensitivity}>
-        <h2>Sensitivity &amp; Scenario Analysis</h2>
-        <label>Issuer code<input name="issuer_code" placeholder="e.g. TBL" pattern="[A-Z0-9._-]{1,32}" required /></label>
-        <label>Security code (optional)<input name="security_code" placeholder="Security identifier" pattern="[A-Z0-9._-]{1,32}" /></label>
-        <label>Currency<input name="currency" pattern="[A-Z]{3}" required /></label>
-        <label>Valuation date<input name="valuation_date" type="date" required /></label>
-        <label>Analysis<select name="analysis"><option value="sensitivity">Sensitivity grid</option><option value="scenarios">Named scenarios</option></select></label>
-        <label>Model<select name="model"><option value="ddm">Gordon DDM</option><option value="multistage-ddm">Multi-stage DDM</option><option value="dcf">DCF</option></select></label>
-        <label>Next dividend per share (Gordon DDM)<input name="dividend" inputMode="decimal" /></label>
-        <label>Explicit forecast dividends (multi-stage), comma-separated<input name="dividend_forecast" inputMode="decimal" placeholder="D1,D2,... terminal year dividends" /></label>
-        <label>Forecast free cash flows, comma-separated<input name="fcf" inputMode="decimal" placeholder="Explicit end-year FCFF values" /></label>
-        <label>Cost/rate values, comma-separated<input name="cost_values" inputMode="decimal" placeholder="e.g. 0.10,0.12,0.14" required /></label>
-        <label>Growth values, comma-separated<input name="growth_values" inputMode="decimal" placeholder="e.g. 0.02,0.03,0.04" required /></label>
-        <label>Net debt (DCF only)<input name="net_debt" inputMode="decimal" /></label>
-        <label>Diluted shares (DCF only)<input name="shares" inputMode="decimal" /></label>
-        <label>Other claims (DCF only)<input name="other_claims" inputMode="decimal" /></label>
-        <label>Non-operating assets (DCF only)<input name="non_operating_assets" inputMode="decimal" /></label>
-        <label className="valuation-studio-wide">Input source references<textarea name="sources" placeholder="Approved observation IDs or source document/page references, one per line" required /></label>
+      {method === "sensitivity" ? <form className="valuation-studio-form" onSubmit={handleSensitivity} ref={sensitivityForm} onInput={() => setSampleLoaded(null)}>
+        <div className="valuation-studio-form-heading">
+          <div><h2>Sensitivity &amp; Scenario Analysis</h2><p>Enter paired assumption values. For example, 0.12 means 12%.</p></div>
+          <button type="button" className="valuation-sample-button" onClick={() => loadStudioSample("sensitivity")}>Use sample values</button>
+        </div>
+        <ValuationInputTable fields={[
+          { name: "issuer_code", label: "Issuer code", type: "text", placeholder: "e.g. TBL", guidance: FIELD_GUIDANCE.issuer_code, required: true, pattern: "[A-Z0-9._-]{1,32}" },
+          { name: "security_code", label: "Security code (optional)", type: "text", placeholder: "Security identifier", guidance: FIELD_GUIDANCE.security_code, pattern: "[A-Z0-9._-]{1,32}" },
+          { name: "currency", label: "Currency", type: "text", placeholder: "TZS", guidance: FIELD_GUIDANCE.currency, required: true, pattern: "[A-Z]{3}" },
+          { name: "valuation_date", label: "Valuation date", type: "date", guidance: FIELD_GUIDANCE.valuation_date, required: true },
+          { name: "analysis", label: "Analysis type", type: "select", guidance: "A sensitivity grid varies two input axes; scenarios pair rates row by row.", options: [{ value: "sensitivity", label: "Sensitivity grid" }, { value: "scenarios", label: "Named scenarios" }] },
+          { name: "model", label: "Valuation model", type: "select", guidance: "Choose the same model assumptions used in your valuation.", options: [{ value: "ddm", label: "Gordon DDM" }, { value: "multistage-ddm", label: "Multi-stage DDM" }, { value: "dcf", label: "DCF" }] },
+          { name: "dividend", label: "Next dividend per share (Gordon DDM)", guidance: FIELD_GUIDANCE.dividend, placeholder: "e.g. 100" },
+          { name: "dividend_forecast", label: "Explicit dividends (multi-stage)", type: "text", inputMode: "decimal", guidance: FIELD_GUIDANCE.dividend_forecast, placeholder: "e.g. 100,110,120" },
+          { name: "fcf", label: "Forecast free cash flows (DCF)", type: "text", inputMode: "decimal", guidance: FIELD_GUIDANCE.fcf, placeholder: "e.g. 12000000000,13500000000" },
+          { name: "cost_values", label: "Cost / discount rate values", type: "text", inputMode: "decimal", guidance: FIELD_GUIDANCE.cost_values, placeholder: "e.g. 0.12,0.14,0.16", required: true },
+          { name: "growth_values", label: "Growth rate values", type: "text", inputMode: "decimal", guidance: FIELD_GUIDANCE.growth_values, placeholder: "e.g. 0.02,0.03,0.04", required: true },
+          { name: "net_debt", label: "Net debt (DCF)", guidance: FIELD_GUIDANCE.net_debt, placeholder: "e.g. 2500000000" },
+          { name: "shares", label: "Diluted shares (DCF)", guidance: FIELD_GUIDANCE.shares, placeholder: "e.g. 100000000" },
+          { name: "other_claims", label: "Other claims (DCF)", guidance: FIELD_GUIDANCE.other_claims, placeholder: "Use 0 only if verified or explicitly assumed" },
+          { name: "non_operating_assets", label: "Non-operating assets (DCF)", guidance: FIELD_GUIDANCE.non_operating_assets, placeholder: "Use 0 only if verified or explicitly assumed" },
+          { name: "sources", label: "Input source references", type: "textarea", guidance: FIELD_GUIDANCE.sources, placeholder: "Approved observation IDs or source document/page references", required: true },
+        ]} />
+        {sampleLoaded === "sensitivity" ? <p className="valuation-sample-notice" role="status">{SAMPLE_SOURCE_NOTE}</p> : null}
         <button type="submit" disabled={busy}>{busy ? "Calculating…" : "Run analysis"}</button>
       </form> : null}
 
@@ -887,11 +1200,28 @@ export function ValuationStudioWorkspace() {
       </section> : null}
 
       {result !== null ? <section className="valuation-studio-result" aria-live="polite">
-        <h2>Calculated result</h2>
+        <div className="valuation-studio-result-heading">
+          <div><span className="valuation-studio-overline">YOUR CALCULATION</span><h2>Results, in plain language</h2></div>
+          <span className={`valuation-result-badge ${resultGuidance(method).tone}`}>{resultGuidance(method).badge}</span>
+        </div>
+        <div className="valuation-result-guidance">
+          <div><strong>What this means</strong><p>{resultGuidance(method).meaning}</p></div>
+          <div><strong>Suggested next step</strong><p>{resultGuidance(method).nextStep}</p></div>
+        </div>
         {method === "ddm" && pendingHandoff ? <p className="valuation-studio-handoff">
           DDM is intrinsic-value evidence, not an investment recommendation. <Link href="/recommendations" onClick={handoffToRecommendation}>Continue to Recommendations</Link>
         </p> : null}
-        {isRecord(result) ? <dl>{Object.entries(result).map(([key, value]) => !Array.isArray(value) && !isRecord(value) ? <div key={key}><dt>{key.replaceAll("_"," ")}</dt><dd>{formatResult(value)}</dd></div> : null)}</dl> : <pre>{JSON.stringify(result, null, 2)}</pre>}
+        <dl>{resultEntries(result).map(({ label, value }, index) => {
+          const undefinedValue = value === null ||
+            (typeof value === "string" && /^(undefined|null|not available)$/i.test(value.trim()));
+          return (
+            <div className={undefinedValue ? "valuation-result-entry unavailable" : "valuation-result-entry"} key={`${label}-${index}`}>
+              <dt>{label.replaceAll("_", " ").replace(/^\w/, character => character.toUpperCase())}</dt>
+              <dd>{formatResult(value)}</dd>
+            </div>
+          );
+        })}</dl>
+        {sampleLoaded === method ? <p className="valuation-sample-notice" role="note">This calculation used illustrative sample inputs. Replace them with verified company data before relying on the output.</p> : null}
       </section> : null}
     </main>
   );

@@ -43,6 +43,60 @@ test("legacy DCF route opens the DCF method inside Valuation Studio", async ({ p
   await expect(page.getByRole("link", { name: "DCF Valuation", exact: true })).not.toHaveAttribute("aria-current", "page");
 });
 
+test("sample valuation inputs are available in every method workspace", async ({ page }) => {
+  const methods = ["dcf", "ddm", "relative", "asset-based", "irr", "sensitivity"];
+  for (const method of methods) {
+    await page.goto(`/valuation-studio?method=${method}`);
+    await page.getByRole("button", { name: "Use sample values" }).click();
+    await expect(page.getByLabel("Issuer code")).toHaveValue("SAMPLE_CO");
+    if (method !== "dcf") {
+      await expect(page.locator(".valuation-input-table tbody tr").first()).toBeVisible();
+      await expect(page.locator(".valuation-input-table textarea")).toHaveValue(
+        /fictional values, not issuer or DSE data/,
+      );
+      await expect(page.getByRole("status")).toContainText("Illustrative sample inputs only");
+    } else {
+      await expect(page.locator(".valuation-field textarea")).toHaveValue(
+        /fictional values, not issuer or DSE data/,
+      );
+      await expect(page.getByText(/Sample inputs are fictional training values/)).toBeVisible();
+    }
+  }
+});
+
+test("valuation result shows a plain-language explanation and next step", async ({ page }) => {
+  const hash = "a".repeat(64);
+  await page.route("**/api/calculations/ddm/gordon-growth/reproducible", route => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({
+      calculation: "ddm_gordon_growth",
+      methodology_version: "1.0.0",
+      calculated_at: "2025-12-31T12:00:00Z",
+      result: { value_per_share: "125.50" },
+      provenance: {
+        valuation_date: "2025-12-31",
+        currency_code: "TZS",
+        input_snapshot: "{}",
+        result_snapshot: "{}",
+        input_sha256: hash,
+        result_sha256: hash,
+      },
+      source_references: ["Illustrative sample inputs"],
+      issuer_code: "SAMPLE_CO",
+      security_code: "SAMPLE",
+    }),
+  }));
+  await page.goto("/valuation-studio?method=ddm");
+  await page.getByRole("button", { name: "Use sample values" }).click();
+  await page.getByRole("button", { name: "Calculate DDM" }).click();
+  await expect(page.getByRole("heading", { name: "Results, in plain language" })).toBeVisible();
+  await expect(page.getByText("This estimates a share value from the dividend payments and growth assumptions you entered.")).toBeVisible();
+  await expect(page.getByText(/Check the dividend forecast and cost of equity/)).toBeVisible();
+  await expect(page.getByText("Model estimate")).toBeVisible();
+  await expect(page.getByText("125.5")).toBeVisible();
+});
+
 test("recommendation outcomes use distinct colours while keeping evidence visible", async ({ page }) => {
   const actions: Record<string, string> = {
     BUY: "BUY",
