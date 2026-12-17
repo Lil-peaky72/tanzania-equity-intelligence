@@ -12,6 +12,8 @@ from typing import Iterator
 from uuid import UUID
 
 import psycopg
+
+from app.application.db import connect_database
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
@@ -35,7 +37,7 @@ class PostgresWorkflowStore:
         if active is not None:
             cursor = active.execute(query, params)
             return cursor.fetchone() if returning else None
-        with psycopg.connect(self._database_url, row_factory=dict_row) as conn:
+        with connect_database(self._database_url, row_factory=dict_row) as conn:
             cursor = conn.execute(query, params)
             return cursor.fetchone() if returning else None
 
@@ -43,7 +45,7 @@ class PostgresWorkflowStore:
     def transaction(self) -> Iterator[None]:
         if self._connection.get() is not None:
             raise RuntimeError("Nested issuer workflow transactions are not supported.")
-        with psycopg.connect(self._database_url, row_factory=dict_row) as conn:
+        with connect_database(self._database_url, row_factory=dict_row) as conn:
             token = self._connection.set(conn)
             try:
                 with conn.transaction():
@@ -53,7 +55,7 @@ class PostgresWorkflowStore:
 
     def check_connection(self) -> None:
         """Verify the configured PostgreSQL connection with a bounded query."""
-        with psycopg.connect(self._database_url, connect_timeout=5) as conn:
+        with connect_database(self._database_url, connect_timeout=5) as conn:
             conn.execute("select 1")
 
     def add_report(self, report: IssuerReport) -> None:
@@ -81,7 +83,7 @@ class PostgresWorkflowStore:
         if active is not None:
             rows = active.execute(sql).fetchall()
         else:
-            with psycopg.connect(self._database_url, row_factory=dict_row) as conn:
+            with connect_database(self._database_url, row_factory=dict_row) as conn:
                 rows = conn.execute(sql).fetchall()
         return tuple(IssuerReport.model_validate(row) for row in rows)
 
@@ -113,7 +115,7 @@ class PostgresWorkflowStore:
         if active is not None:
             rows=active.execute("select id,source_name,title,media_type,byte_size,sha256,private_storage_key,source_url,published_at,retrieved_at,rights_status,rights_notes from public.tei_evidence_artifacts where report_id=%s order by retrieved_at,id",(report_id,)).fetchall()
         else:
-            with psycopg.connect(self._database_url,row_factory=dict_row) as conn:
+            with connect_database(self._database_url,row_factory=dict_row) as conn:
                 rows=conn.execute("select * from public.tei_evidence_artifacts where report_id=%s order by retrieved_at,id",(report_id,)).fetchall()
         return tuple(self._evidence(row) for row in rows)
 
@@ -144,7 +146,7 @@ class PostgresWorkflowStore:
         if active is not None:
             rows=active.execute(sql,(report_id,)).fetchall()
         else:
-            with psycopg.connect(self._database_url,row_factory=dict_row) as conn:
+            with connect_database(self._database_url,row_factory=dict_row) as conn:
                 rows=conn.execute(sql,(report_id,)).fetchall()
         return tuple(ExtractionRun.model_validate(row) for row in rows)
 
@@ -172,7 +174,7 @@ class PostgresWorkflowStore:
         if active is not None:
             rows=active.execute(sql,(report_id,)).fetchall()
         else:
-            with psycopg.connect(self._database_url,row_factory=dict_row) as conn:
+            with connect_database(self._database_url,row_factory=dict_row) as conn:
                 rows=conn.execute(sql,(report_id,)).fetchall()
         result=[]
         for row in rows:
@@ -231,7 +233,7 @@ class PostgresWorkflowStore:
         if active is not None:
             rows = active.execute(sql, (candidate_id,)).fetchall()
         else:
-            with psycopg.connect(self._database_url, row_factory=dict_row) as conn:
+            with connect_database(self._database_url, row_factory=dict_row) as conn:
                 rows = conn.execute(sql, (candidate_id,)).fetchall()
         return tuple(CandidateRevision.model_validate(row) for row in rows)
 
@@ -278,7 +280,7 @@ class PostgresWorkflowStore:
         if active is not None:
             rows = active.execute(sql, (candidate_id,)).fetchall()
         else:
-            with psycopg.connect(self._database_url, row_factory=dict_row) as conn:
+            with connect_database(self._database_url, row_factory=dict_row) as conn:
                 rows = conn.execute(sql, (candidate_id,)).fetchall()
         records = []
         for row in rows:
@@ -351,7 +353,7 @@ class PostgresWorkflowStore:
         active = self._connection.get()
         if active is not None:
             return active.execute(sql, (report_id,)).fetchall()
-        with psycopg.connect(self._database_url, row_factory=dict_row) as conn:
+        with connect_database(self._database_url, row_factory=dict_row) as conn:
             return conn.execute(sql, (report_id,)).fetchall()
 
     def append_audit_event(self, event: AuditEvent) -> None:
@@ -369,7 +371,7 @@ class PostgresWorkflowStore:
         if active is not None:
             rows=active.execute(sql,(entity_id,)).fetchall()
         else:
-            with psycopg.connect(self._database_url,row_factory=dict_row) as conn:
+            with connect_database(self._database_url,row_factory=dict_row) as conn:
                 rows=conn.execute(sql,(entity_id,)).fetchall()
         return tuple(AuditEvent(
             id=row["id"],entity_type=row["entity_type"],entity_id=row["entity_id"],
