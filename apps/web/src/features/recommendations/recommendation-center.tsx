@@ -16,6 +16,9 @@ import { consumeRecommendationHandoff } from "./recommendation-handoff";
 type User = { id: string; email: string | null };
 type Draft = {
   asOf: string;
+  valuationMethod: "DCF" | "DDM" | "";
+  valuationIssuerCode: string;
+  valuationSecurityCode: string;
   valuationUpside: string;
   valuationDate: string;
   valuationSource: string;
@@ -46,6 +49,9 @@ type SavedRecommendation = {
 
 const emptyDraft: Draft = {
   asOf: "",
+  valuationMethod: "",
+  valuationIssuerCode: "",
+  valuationSecurityCode: "",
   valuationUpside: "",
   valuationDate: "",
   valuationSource: "",
@@ -99,7 +105,11 @@ function storedDraft(): Partial<Draft> {
   const restored: Partial<Draft> = {};
   for (const key of Object.keys(emptyDraft) as Array<keyof Draft>) {
     const value = (parsed as Record<string, unknown>)[key];
-    if (typeof value === "string") restored[key] = value;
+    if (key === "valuationMethod") {
+      if (value === "DCF" || value === "DDM") restored.valuationMethod = value;
+    } else if (typeof value === "string") {
+      restored[key] = value;
+    }
   }
   return restored;
 }
@@ -140,6 +150,9 @@ function toRequest(report: IssuerReportRecord, draft: Draft): BuyHoldSellRecomme
   if (!draft.asOf) throw new Error("Choose the recommendation as-of timestamp.");
   let valuationInputs: Partial<BuyHoldSellRecommendationRequest>;
   if (draft.fairValue) {
+    if (draft.valuationIssuerCode !== report.issuer_code) {
+      throw new Error("The valuation issuer does not match the selected issuer report.");
+    }
     if (!draft.currentSharePrice || !Number.isFinite(Number(draft.currentSharePrice)) || Number(draft.currentSharePrice) <= 0) {
       throw new Error("Enter a positive current share price in the DCF output currency.");
     }
@@ -203,6 +216,7 @@ export function RecommendationCenter() {
   useEffect(() => {
     let active = true;
     async function load() {
+      let handoffIssuerCode = "";
       try {
         const sessionResponse = await fetch("/api/research-auth/session", { cache: "no-store" });
         if (!sessionResponse.ok) return;
@@ -213,11 +227,15 @@ export function RecommendationCenter() {
         try {
           const restored = storedDraft();
           const handoff = consumeRecommendationHandoff();
+          handoffIssuerCode = handoff.valuationIssuerCode ?? "";
           const restoredDraft: Draft = {
             ...emptyDraft,
             ...restored,
             asOf: restored.asOf || currentLocalDateTime(),
             ...(handoff.fairValue ? {
+                valuationMethod: handoff.valuationMethod ?? "",
+                valuationIssuerCode: handoff.valuationIssuerCode ?? "",
+                valuationSecurityCode: handoff.valuationSecurityCode ?? "",
                 fairValue: handoff.fairValue,
                 currencyCode: handoff.currencyCode ?? "",
                 valuationSource: handoff.valuationSource ?? "",
@@ -257,7 +275,11 @@ export function RecommendationCenter() {
         if (active) {
           const choices = [...latestByIssuer.values()].sort((a, b) => a.issuer_code.localeCompare(b.issuer_code));
           setReports(choices);
-          setSelectedReportId(choices[0]?.id ?? "");
+          setSelectedReportId(
+            choices.find(report => report.issuer_code === handoffIssuerCode)?.id ??
+              choices[0]?.id ??
+              "",
+          );
         }
       } catch (cause) {
         if (active) setError(cause instanceof Error ? cause.message : "Could not load authorized issuer reports.");
@@ -306,7 +328,10 @@ export function RecommendationCenter() {
       (trendComplete ? 10 : 0) +
       (liquidityComplete ? 15 : 0);
     const missing = [
-      ...(!valuationComplete ? ["Valuation: DCF value and sourced market price, or sourced upside."] : []),
+      ...(draft.fairValue && selectedReport && draft.valuationIssuerCode !== selectedReport.issuer_code
+        ? ["Valuation: DCF/DDM issuer does not match the selected issuer report."]
+        : []),
+      ...(!valuationComplete ? ["Valuation: sourced DCF/DDM fair value and market price, or sourced upside."] : []),
       ...(!qualityComplete ? ["Financial quality: ROE and debt-to-equity with timestamp and source."] : []),
       ...(!dividendComplete ? ["Dividends: sourced yield (enter 0 only when verified)."] : []),
       ...(!trendComplete ? ["Market trend: sourced 90-day price return."] : []),
@@ -318,6 +343,7 @@ export function RecommendationCenter() {
       coverage,
       missing,
       canScore: valuationComplete && qualityComplete && coverage >= 70 &&
+        (!draft.fairValue || draft.valuationIssuerCode === selectedReport?.issuer_code) &&
         Boolean(draft.asOf && selectedReport),
     };
   }, [draft, selectedReport]);
@@ -353,7 +379,7 @@ export function RecommendationCenter() {
 
       <section className="recommendation-integrity">
         <strong>Evidence first; no market data is inferred.</strong>
-        <span>Use source-backed outputs from TEI valuation, financial quality, dividend, market-trend and equity-liquidity calculations. DCF and liquidity links can prefill their completed outputs in this tab. The engine is stateless: recommendations are not saved or published.</span>
+        <span>Use source-backed outputs from TEI valuation, financial quality, dividend, market-trend and equity-liquidity calculations. DCF/DDM and liquidity handoffs can prefill completed outputs in this tab. The engine is stateless: recommendations are not saved or published.</span>
       </section>
 
       {error ? <p className="recommendation-error" role="alert">{error}</p> : null}
@@ -423,15 +449,15 @@ export function RecommendationCenter() {
 
               <div className="recommendation-input-sections">
                 <section className="recommendation-input-group">
-                  <div><span className="recommendation-weight">35%</span><h3>Valuation</h3><p>Use an existing TEI DCF value and sourced market price, or enter an already calculated upside.</p></div>
+                  <div><span className="recommendation-weight">35%</span><h3>Valuation</h3>                  <p>Use an existing TEI DCF/DDM value and sourced market price, or enter an already calculated upside.</p></div>
                   {draft.fairValue ? (
                     <>
-                      <label><span>DCF fair value ({draft.currencyCode})</span><input value={draft.fairValue} readOnly /></label>
+                      <label><span>{draft.valuationMethod || "Valuation"} fair value ({draft.currencyCode})</span><input value={draft.fairValue} readOnly /></label>
                       <label><span>Current share price ({draft.currencyCode})</span><input type="number" min="0" step="any" value={draft.currentSharePrice} onChange={event => update("currentSharePrice", event.target.value)} required /></label>
-                      <label><span>DCF output timestamp</span><input type="datetime-local" value={draft.valuationDate} onChange={event => update("valuationDate", event.target.value)} required /></label>
+                      <label><span>{draft.valuationMethod || "Valuation"} output timestamp</span><input type="datetime-local" value={draft.valuationDate} onChange={event => update("valuationDate", event.target.value)} required /></label>
                       <label><span>Market price timestamp</span><input type="datetime-local" value={draft.priceObservedAt} onChange={event => update("priceObservedAt", event.target.value)} required /></label>
                       <label><span>Current price source</span><input value={draft.priceSourceReference} onChange={event => update("priceSourceReference", event.target.value)} placeholder="DSE quote source and observation reference" required /></label>
-                      <label className="recommendation-field-wide"><span>DCF provenance</span><input value={draft.valuationSource} readOnly /></label>
+                      <label className="recommendation-field-wide"><span>{draft.valuationMethod || "Valuation"} provenance · {draft.valuationIssuerCode}{draft.valuationSecurityCode ? ` · ${draft.valuationSecurityCode}` : ""}</span><input value={draft.valuationSource} readOnly /></label>
                     </>
                   ) : (
                     <>

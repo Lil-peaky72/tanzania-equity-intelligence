@@ -1,4 +1,7 @@
 .valuation-content { max-width: 1420px; }
+.valuation-shell-embedded > .sidebar,.valuation-shell-embedded > .main-area > .topbar { display:none !important; }
+.valuation-shell-embedded > .main-area { margin-left:0; min-height:0; }
+.valuation-shell-embedded > .main-area > .content { max-width:none; padding:0; }
 .valuation-heading,.valuation-panel-heading,.valuation-result-heading,.valuation-form-footer,.valuation-hash-row { display:flex; align-items:center; justify-content:space-between; gap:18px; }
 .valuation-heading { align-items:end; margin-bottom:23px; }
 .valuation-heading h1 { margin:12px 0 8px; }

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import {
   postReproducibleDcf,
+  type ReproducibleDcfRequest,
   type ReproducibleDcfEnvelope,
 } from "@/lib/calculation-api";
 import "./equity-valuation.css";
@@ -37,7 +38,7 @@ interface DcfPeriodResult {
   present_value: string;
 }
 
-interface DcfResult {
+export interface DcfResult {
   periods: DcfPeriodResult[];
   next_year_free_cash_flow: string;
   terminal_value: string;
@@ -53,6 +54,14 @@ interface DcfResult {
   wacc: string;
   terminal_growth_rate: string;
   method_version: string;
+}
+
+interface EquityValuationWorkspaceProps {
+  embedded?: boolean;
+  onCalculation?: (
+    envelope: ReproducibleDcfEnvelope<DcfResult>,
+    input: ReproducibleDcfRequest,
+  ) => void;
 }
 
 function formatAmount(value: string, currency: string): string {
@@ -72,16 +81,20 @@ function formatFingerprint(value: string): string {
   return `${value.slice(0, 16)}…${value.slice(-8)}`;
 }
 
-export function EquityValuationWorkspace() {
+export function EquityValuationWorkspace({ embedded = false, onCalculation }: EquityValuationWorkspaceProps = {}) {
+  const WorkspaceRoot = embedded ? "section" : "main";
   const [forecastRows, setForecastRows] = useState<string[]>([]);
   const [wacc, setWacc] = useState("");
   const [growth, setGrowth] = useState("");
-  const [netDebt, setNetDebt] = useState("0");
+  const [netDebt, setNetDebt] = useState("");
   const [dilutedShares, setDilutedShares] = useState("");
-  const [otherClaims, setOtherClaims] = useState("0");
-  const [nonOperatingAssets, setNonOperatingAssets] = useState("0");
+  const [otherClaims, setOtherClaims] = useState("");
+  const [nonOperatingAssets, setNonOperatingAssets] = useState("");
   const [valuationDate, setValuationDate] = useState("");
   const [currencyCode, setCurrencyCode] = useState("TZS");
+  const [issuerCode, setIssuerCode] = useState("");
+  const [securityCode, setSecurityCode] = useState("");
+  const [sourceReferences, setSourceReferences] = useState("");
   const [result, setResult] = useState<ReproducibleDcfEnvelope<DcfResult> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -132,7 +145,7 @@ export function EquityValuationWorkspace() {
 
     setIsLoading(true);
     try {
-      const response = await postReproducibleDcf<DcfResult>({
+      const request: ReproducibleDcfRequest = {
         forecast_free_cash_flows: forecastFreeCashFlows,
         wacc,
         terminal_growth_rate: growth,
@@ -142,8 +155,13 @@ export function EquityValuationWorkspace() {
         non_operating_assets: nonOperatingAssets,
         valuation_date: valuationDate,
         currency_code: currencyCode,
-      });
+        source_references: sourceReferences.split(/\n|,/).map(value => value.trim()).filter(Boolean),
+        ...(issuerCode.trim() ? { issuer_code: issuerCode.trim() } : {}),
+        ...(securityCode.trim() ? { security_code: securityCode.trim() } : {}),
+      };
+      const response = await postReproducibleDcf<DcfResult>(request);
       setResult(response);
+      onCalculation?.(response, request);
     } catch (cause) {
       setError(
         cause instanceof Error
@@ -169,8 +187,13 @@ export function EquityValuationWorkspace() {
 
   function handoffToRecommendation(event: ReactMouseEvent<HTMLAnchorElement>) {
     if (!result) return;
+    if (!/^[A-Z0-9._-]{1,32}$/.test(issuerCode.trim())) {
+      event.preventDefault();
+      setError("Enter a valid issuer code before passing the DCF output to recommendations.");
+      return;
+    }
     try {
-      saveRecommendationHandoff(dcfRecommendationHandoff(result));
+      saveRecommendationHandoff(dcfRecommendationHandoff(result, issuerCode.trim(), securityCode.trim() || undefined));
     } catch {
       event.preventDefault();
       setError("Could not pass the DCF output to this browser session. Check browser storage permissions and try again.");
@@ -178,7 +201,10 @@ export function EquityValuationWorkspace() {
   }
 
   return (
-    <main className="app-shell valuation-shell">
+    <WorkspaceRoot
+      className={`app-shell valuation-shell${embedded ? " valuation-shell-embedded" : ""}`}
+      aria-label={embedded ? "DCF valuation workspace" : undefined}
+    >
       <aside className="sidebar">
         <Link className="brand" href="/" aria-label="TEI home">
           <div className="brand-mark" aria-hidden="true"><span /><span /><span /></div>
@@ -236,6 +262,15 @@ export function EquityValuationWorkspace() {
               </div>
 
               <form className="valuation-form" onSubmit={handleSubmit}>
+                <label className="valuation-field">
+                  <span>Issuer code</span>
+                  <input value={issuerCode} onChange={(event) => setIssuerCode(event.target.value.toUpperCase())} placeholder="e.g. TBL" pattern="[A-Z0-9._-]{1,32}" required />
+                  <small>Used to match this valuation to issuer evidence in recommendations</small>
+                </label>
+                <label className="valuation-field">
+                  <span>Security code (optional)</span>
+                  <input value={securityCode} onChange={(event) => setSecurityCode(event.target.value.toUpperCase())} placeholder="DSE ticker / security identifier" pattern="[A-Z0-9._-]{1,32}" />
+                </label>
                 <div className="valuation-field-wide">
                   <SerialNumberedInputTable
                     label="Forecast cash-flow input rows"
@@ -297,6 +332,10 @@ export function EquityValuationWorkspace() {
                     <option value="KES">KES — Kenyan shilling</option>
                   </select>
                   <small>All monetary inputs must use this currency</small>
+                </label>
+                <label className="valuation-field valuation-field-wide">
+                  <span>Input source references</span>
+                  <textarea value={sourceReferences} onChange={(event) => setSourceReferences(event.target.value)} placeholder="Source URLs, approved observation IDs, or workbook/page references; one per line" required />
                 </label>
 
                 <div className="valuation-form-footer">
@@ -375,6 +414,6 @@ export function EquityValuationWorkspace() {
           ) : null}
         </div>
       </section>
-    </main>
+    </WorkspaceRoot>
   );
 }

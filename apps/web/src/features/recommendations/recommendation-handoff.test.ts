@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { EquityLiquidityResult, ReproducibleDcfEnvelope } from "@/lib/calculation-api";
+import type { EquityLiquidityResult, ReproducibleDcfEnvelope, ReproducibleDdmEnvelope } from "@/lib/calculation-api";
 import type { MarketBar } from "@/features/market-intelligence/market-intelligence-api";
 import {
   consumeRecommendationHandoff,
   dcfRecommendationHandoff,
+  ddmRecommendationHandoff,
   liquidityRecommendationHandoff,
   marketTrendRecommendationHandoff,
   saveRecommendationHandoff,
@@ -12,8 +13,11 @@ import {
 describe("recommendation handoffs from completed calculations", () => {
   it("carries DCF value and provenance into the recommendation center", () => {
     const result = {
+      calculation: "dcf",
       methodology_version: "1.0.0",
+      calculated_at: "2026-12-15T10:15:30.000Z",
       result: { value_per_share: "42.50" },
+      source_references: ["issuer-report:FY2025:page-23"],
       provenance: {
         currency_code: "TZS",
         valuation_date: "2026-12-15",
@@ -24,12 +28,45 @@ describe("recommendation handoffs from completed calculations", () => {
       },
     } as ReproducibleDcfEnvelope<{ value_per_share: string }>;
 
-    const parsed = dcfRecommendationHandoff(result);
+    const parsed = dcfRecommendationHandoff(result, "TBL", "TBL");
     expect(parsed.fairValue).toBe("42.50");
     expect(parsed.currencyCode).toBe("TZS");
-    expect(parsed.valuationObservedAt).toBe("2026-12-15T12:00:00.000Z");
+    expect(parsed.valuationObservedAt).toBe("2026-12-15T10:15:30.000Z");
+    expect(parsed.valuationMethod).toBe("DCF");
+    expect(parsed.valuationIssuerCode).toBe("TBL");
+    expect(parsed.valuationSecurityCode).toBe("TBL");
     expect(parsed.valuationSource).toContain(`input SHA-256 ${"a".repeat(64)}`);
     expect(parsed.valuationSource).toContain(`result SHA-256 ${"b".repeat(64)}`);
+    expect(parsed.valuationSource).toContain("issuer-report:FY2025:page-23");
+  });
+
+  it("preserves DDM model, issuer, calculation timestamp and source fingerprints", () => {
+    const result = {
+      calculation: "ddm_multistage",
+      methodology_version: "1.0.0",
+      calculated_at: "2026-12-15T10:15:30.000Z",
+      result: { value_per_share: "42.50" },
+      source_references: ["approved-observation:dividend"],
+      provenance: {
+        currency_code: "TZS",
+        valuation_date: "2026-12-15",
+        input_sha256: "c".repeat(64),
+        result_sha256: "d".repeat(64),
+        input_snapshot: "{}",
+        result_snapshot: "{}",
+      },
+    } as ReproducibleDdmEnvelope<{ value_per_share: string }>;
+    const handoff = ddmRecommendationHandoff(result, "TBL", "TBL");
+    expect(handoff).toMatchObject({
+      fairValue: "42.50",
+      currencyCode: "TZS",
+      valuationMethod: "DDM",
+      valuationIssuerCode: "TBL",
+      valuationSecurityCode: "TBL",
+      valuationObservedAt: "2026-12-15T10:15:30.000Z",
+    });
+    expect(handoff.valuationSource).toContain(`input SHA-256 ${"c".repeat(64)}`);
+    expect(handoff.valuationSource).toContain("approved-observation:dividend");
   });
 
   it("carries complete liquidity outputs and the observed session range", () => {
@@ -121,6 +158,8 @@ describe("recommendation handoffs from completed calculations", () => {
     const handoff = {
       fairValue: "42.50",
       currencyCode: "TZS",
+      valuationMethod: "DCF" as const,
+      valuationIssuerCode: "TBL",
       valuationSource: "DCF fingerprint",
       liquidityZeroTradingRatio: "0.1",
       liquidityAmihud: "0.02",
@@ -145,7 +184,13 @@ describe("recommendation handoffs from completed calculations", () => {
         },
       },
     });
-    saveRecommendationHandoff({ fairValue: "42.5", currencyCode: "TZS", valuationSource: "DCF" });
+    saveRecommendationHandoff({
+      fairValue: "42.5",
+      currencyCode: "TZS",
+      valuationMethod: "DCF",
+      valuationIssuerCode: "TBL",
+      valuationSource: "DCF",
+    });
     saveRecommendationHandoff({
       currentSharePrice: "40",
       priceObservedAt: "2026-12-15T14:00:00.000Z",

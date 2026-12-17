@@ -103,3 +103,13 @@ def test_asset_based_valuation_calculates_net_asset_value_per_share():
     )
     assert result.net_asset_value == D("525")
     assert result.net_asset_value_per_share == D("10.5")
+
+
+def test_asset_based_valuation_preserves_negative_net_asset_value():
+    result = calculate_asset_based_valuation(
+        total_assets=D("100"),
+        total_liabilities=D("150"),
+        diluted_shares=D("10"),
+    )
+    assert result.net_asset_value == D("-50")
+    assert result.net_asset_value_per_share == D("-5")

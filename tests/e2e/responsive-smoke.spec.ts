@@ -16,6 +16,9 @@ const routes = [
   "/company-research",
   "/equity-screener",
   "/equity-valuation",
+  "/valuation-studio",
+  "/valuation-studio?method=dcf",
+  "/valuation-studio?method=ddm",
   "/fixed-income",
   "/portfolio-risk",
   "/academic-research",
@@ -25,6 +28,20 @@ const routes = [
   "/reset-password",
   "/account",
 ];
+
+test("legacy DCF route opens the DCF method inside Valuation Studio", async ({ page }) => {
+  await page.goto("/equity-valuation");
+  await expect(page).toHaveURL(/\/valuation-studio\?method=dcf$/);
+  await expect(page.getByRole("heading", { name: /discounted cash flow/i })).toBeVisible();
+  await expect(page.getByRole("link", { name: "DCF Valuation", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByLabel("Issuer code")).toHaveAttribute("required", "");
+  await expect(page.getByLabel("Input source references")).toHaveAttribute("required", "");
+
+  await page.goto("/valuation-studio?method=ddm");
+  await expect(page.getByRole("heading", { name: "Dividend Discount Model" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Dividend Discount Model", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("link", { name: "DCF Valuation", exact: true })).not.toHaveAttribute("aria-current", "page");
+});
 
 for (const viewport of viewports) {
   test.describe(viewport.name, () => {
@@ -254,6 +271,8 @@ for (const viewport of viewports) {
       await page.evaluate(() => sessionStorage.setItem("tei-recommendation-handoff-v1", JSON.stringify({
         fairValue: "120",
         currencyCode: "TZS",
+        valuationMethod: "DCF",
+        valuationIssuerCode: "TBL",
         valuationSource: "TEI DCF; valuation date 2026-12-10; input SHA-256 abc; result SHA-256 def",
         valuationObservedAt: "2026-12-10T12:00:00.000Z",
       })));

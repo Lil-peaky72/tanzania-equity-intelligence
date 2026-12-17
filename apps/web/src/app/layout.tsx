@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { TeiAppShell } from "@/components/tei-app-shell";
 import "./globals.css";
 import "../features/issuer-reports/issuer-reports.css";
@@ -25,7 +25,9 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body>
-        <TeiAppShell>{children}</TeiAppShell>
+        <Suspense fallback={<div className="tei-app-shell"><main className="tei-main">{children}</main></div>}>
+          <TeiAppShell>{children}</TeiAppShell>
+        </Suspense>
       </body>
     </html>
   );

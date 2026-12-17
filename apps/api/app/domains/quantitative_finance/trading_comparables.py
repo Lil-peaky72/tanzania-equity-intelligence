@@ -202,10 +202,6 @@ def calculate_asset_based_valuation(
         raise CalculationInputError("Diluted shares must be greater than zero.")
 
     net_asset_value = assets - liabilities - preferred - nci
-    if net_asset_value < 0:
-        raise CalculationInputError(
-            "Net asset value cannot be negative. Verify assets, liabilities and claims."
-        )
     return AssetBasedValuationResult(
         net_asset_value=net_asset_value,
         diluted_shares=shares,

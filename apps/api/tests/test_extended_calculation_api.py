@@ -232,10 +232,58 @@ def test_reproducible_dcf_endpoint_returns_calculation_and_provenance():
     assert response["validation_report"]["status"] in {"passed", "warning", "failed"}
     assert response["provenance"]["valuation_date"] == "2026-12-08"
     assert response["provenance"]["currency_code"] == "TZS"
+    assert response["calculated_at"]
+    assert response["source_references"] == []
     assert len(response["provenance"]["input_sha256"]) == 64
     assert len(response["provenance"]["result_sha256"]) == 64
     assert response["provenance"]["input_sha256"] == second.json()["provenance"]["input_sha256"]
     assert response["provenance"]["result_sha256"] == second.json()["provenance"]["result_sha256"]
+
+
+def test_reproducible_gordon_ddm_preserves_sources_timestamp_and_currency():
+    response = client.post(
+        "/api/v1/calculations/ddm/gordon-growth/reproducible",
+        json={
+            "next_dividend_per_share": "100",
+            "cost_of_equity": "0.12",
+            "perpetual_growth_rate": "0.04",
+            "valuation_date": "2026-12-15",
+            "currency_code": "TZS",
+            "source_references": ["approved-observation:dividend-2026"],
+        },
+    )
+    assert response.status_code == 200
+    result = response.json()
+    assert result["calculation"] == "ddm_gordon_growth"
+    assert Decimal(result["result"]["value_per_share"]) == Decimal("1250")
+    assert result["provenance"]["valuation_date"] == "2026-12-15"
+    assert result["provenance"]["currency_code"] == "TZS"
+    assert result["calculated_at"]
+    assert result["source_references"] == ["approved-observation:dividend-2026"]
+    assert "approved-observation:dividend-2026" in result["provenance"]["input_snapshot"]
+
+
+def test_reproducible_multistage_ddm_hashes_assumptions_and_sources():
+    payload = {
+        "forecast_dividends_per_share": ["50", "60", "72"],
+        "cost_of_equity": "0.12",
+        "terminal_growth_rate": "0.04",
+        "valuation_date": "2026-12-15",
+        "currency_code": "TZS",
+        "source_references": ["issuer-report:FY2025:page-23"],
+    }
+    first = client.post("/api/v1/calculations/ddm/multistage/reproducible", json=payload)
+    second = client.post(
+        "/api/v1/calculations/ddm/multistage/reproducible",
+        json={**payload, "source_references": ["issuer-report:FY2025:page-24"]},
+    )
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert first.json()["result"]["value_per_share"]
+    assert (
+        first.json()["provenance"]["input_sha256"]
+        != second.json()["provenance"]["input_sha256"]
+    )
 
 
 def test_reproducible_dcf_endpoint_changes_fingerprint_when_assumptions_change():
@@ -464,3 +512,110 @@ def test_fixed_income_calculation_endpoints_return_validation_reports():
     )
     assert spread.status_code == 200
     assert spread.json()["validation_report"]["model_name"] == "Credit spread risk"
+
+
+def test_dcf_sensitivity_endpoint_returns_per_share_grid():
+    response = client.post(
+        "/api/v1/calculations/dcf/sensitivity",
+        json={
+            "forecast_free_cash_flows": ["100", "120"],
+            "wacc_values": ["0.10", "0.12"],
+            "terminal_growth_rates": ["0.02", "0.03"],
+            "net_debt": "20",
+            "diluted_shares": "10",
+        },
+    )
+    assert response.status_code == 200
+    result = response.json()["result"]
+    assert result["wacc_values"] == ["0.10", "0.12"]
+    assert result["terminal_growth_rates"] == ["0.02", "0.03"]
+    assert len(result["values_per_share"]) == 2
+    assert all(len(row) == 2 for row in result["values_per_share"])
+
+
+def test_dcf_scenarios_endpoint_returns_named_values():
+    response = client.post(
+        "/api/v1/calculations/dcf/scenarios",
+        json={
+            "scenarios": [
+                {
+                    "name": "Base",
+                    "forecast_free_cash_flows": ["100", "120"],
+                    "wacc": "0.10",
+                    "terminal_growth_rate": "0.02",
+                    "net_debt": "20",
+                    "diluted_shares": "10",
+                },
+                {
+                    "name": "Downside",
+                    "forecast_free_cash_flows": ["80", "90"],
+                    "wacc": "0.12",
+                    "terminal_growth_rate": "0.01",
+                    "net_debt": "20",
+                    "diluted_shares": "10",
+                },
+            ],
+        },
+    )
+    assert response.status_code == 200
+    scenarios = response.json()["result"]
+    assert [scenario["name"] for scenario in scenarios] == ["Base", "Downside"]
+    assert all(scenario["valuation"]["value_per_share"] for scenario in scenarios)
+
+
+def test_ddm_sensitivity_and_scenario_endpoints_are_exposed():
+    sensitivity = client.post(
+        "/api/v1/calculations/ddm/gordon-growth/sensitivity",
+        json={
+            "next_dividend_per_share": "100",
+            "cost_of_equity_values": ["0.10", "0.12"],
+            "growth_rates": ["0.02", "0.03"],
+        },
+    )
+    scenarios = client.post(
+        "/api/v1/calculations/ddm/gordon-growth/scenarios",
+        json={
+            "scenarios": [
+                {
+                    "name": "Base",
+                    "next_dividend_per_share": "100",
+                    "cost_of_equity": "0.12",
+                    "perpetual_growth_rate": "0.03",
+                },
+            ],
+        },
+    )
+    assert sensitivity.status_code == 200
+    assert len(sensitivity.json()["result"]["values_per_share"]) == 2
+    assert scenarios.status_code == 200
+    assert scenarios.json()["result"][0]["name"] == "Base"
+    assert scenarios.json()["result"][0]["valuation"]["value_per_share"]
+
+
+def test_multistage_ddm_sensitivity_and_scenarios_are_exposed():
+    sensitivity = client.post(
+        "/api/v1/calculations/ddm/multistage/sensitivity",
+        json={
+            "forecast_dividends_per_share": ["50", "60", "72"],
+            "cost_of_equity_values": ["0.10", "0.12"],
+            "growth_rates": ["0.02", "0.03"],
+        },
+    )
+    scenarios = client.post(
+        "/api/v1/calculations/ddm/multistage/scenarios",
+        json={
+            "scenarios": [
+                {
+                    "name": "Base",
+                    "forecast_dividends_per_share": ["50", "60", "72"],
+                    "cost_of_equity": "0.12",
+                    "terminal_growth_rate": "0.03",
+                },
+            ],
+        },
+    )
+    assert sensitivity.status_code == 200
+    assert len(sensitivity.json()["result"]["values_per_share"]) == 2
+    assert scenarios.status_code == 200
+    assert scenarios.json()["result"][0]["name"] == "Base"
+    assert scenarios.json()["result"][0]["valuation"]["value_per_share"]
