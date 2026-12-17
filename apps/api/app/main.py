@@ -191,8 +191,12 @@ def readiness():
             storage_checks = evidence_store.check_ready()
             checks["private_evidence_storage"] = storage_checks["private_bucket"]
             checks["malware_scanner"] = storage_checks["malware_scanner"]
-        except Exception:
-            pass
+        except Exception as error:
+            # Never leave a failing dependency invisible to operators.
+            logger.error(
+                "Evidence-storage readiness check failed (error_type=%s)",
+                type(error).__name__,
+            )
     ready = all(checks.values())
     return JSONResponse(
         status_code=200 if ready else 503,
