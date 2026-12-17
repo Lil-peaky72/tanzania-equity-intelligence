@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { EquityValuationWorkspace } from "@/features/equity-valuation/equity-valuation-workspace";
+import { redirect } from "next/navigation";
 
 export const metadata: Metadata = {
   title: "Equity valuation workspace",
@@ -8,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function EquityValuationPage() {
-  return <EquityValuationWorkspace />;
+  redirect("/valuation-studio?method=dcf");
 }

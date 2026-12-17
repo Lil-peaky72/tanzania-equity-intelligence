@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   Activity,
@@ -53,7 +53,7 @@ const navigationGroups = [
   {
     label: "Valuation Studio",
     items: [
-      { label: "DCF Valuation", href: "/equity-valuation", icon: Calculator },
+      { label: "DCF Valuation", href: "/valuation-studio?method=dcf", icon: Calculator },
       { label: "Dividend Discount Model", href: "/valuation-studio?method=ddm", icon: Calculator },
       { label: "Relative Valuation", href: "/valuation-studio?method=relative", icon: BarChart3 },
       { label: "Asset-Based Valuation", href: "/valuation-studio?method=asset-based", icon: Landmark },
@@ -74,6 +74,7 @@ const navigation = navigationGroups.flatMap(group => group.items);
 
 export function TeiAppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -128,10 +129,16 @@ export function TeiAppShell({ children }: { children: ReactNode }) {
     );
   }, [query]);
 
-  const current = navigation.find(item => {
-    const route = item.href.split("?")[0];
-    return route === "/" ? pathname === "/" : pathname.startsWith(route);
-  });
+  const isActive = (item: (typeof navigation)[number]) => {
+    const [route, query] = item.href.split("?");
+    const routeMatches = route === "/" ? pathname === "/" : pathname.startsWith(route);
+    if (!routeMatches) return false;
+    const expectedMethod = query ? new URLSearchParams(query).get("method") : null;
+    return expectedMethod
+      ? searchParams.get("method") === expectedMethod
+      : !searchParams.has("method");
+  };
+  const current = navigation.find(isActive);
 
   return (
     <div className="tei-app-shell">
@@ -160,10 +167,7 @@ export function TeiAppShell({ children }: { children: ReactNode }) {
               <span className="tei-nav-label">{group.label}</span>
               {group.items.map(item => {
                 const Icon = item.icon;
-                const route = item.href.split("?")[0];
-                const active = route === "/"
-                  ? pathname === "/"
-                  : pathname.startsWith(route);
+                const active = isActive(item);
                 return (
                   <Link
                     key={item.href}

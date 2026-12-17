@@ -5,7 +5,7 @@ assumption inference. Decimal outputs are serialized as strings to preserve
 financial precision across the JSON boundary.
 """
 from dataclasses import fields, is_dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from enum import Enum
 from typing import Any
@@ -33,8 +33,14 @@ from app.domains.quantitative_finance.dividend_discount import (
     calculate_multistage_ddm,
 )
 from app.domains.quantitative_finance.valuation_analysis import (
+    DCFScenario,
+    GordonDDMScenario,
+    MultistageDDMScenario,
+    calculate_dcf_scenarios,
     calculate_dcf_sensitivity,
+    calculate_ddm_scenarios,
     calculate_gordon_growth_ddm_sensitivity,
+    calculate_multistage_ddm_sensitivity,
 )
 from app.domains.quantitative_finance.stress_testing import (
     StressScenarioType,
@@ -93,6 +99,9 @@ class DCFRequest(StrictRequest):
 class ReproducibleDCFRequest(DCFRequest):
     valuation_date: date
     currency_code: str = Field(pattern=r"^[A-Z]{3}$")
+    source_references: list[str] = Field(default_factory=list, max_length=100)
+    issuer_code: str | None = Field(default=None, min_length=1, max_length=32, pattern=r"^[A-Z0-9._-]+$")
+    security_code: str | None = Field(default=None, min_length=1, max_length=32, pattern=r"^[A-Z0-9._-]+$")
 
 
 class GordonDDMRequest(StrictRequest):
@@ -113,6 +122,28 @@ class DDMSensitivityRequest(StrictRequest):
     growth_rates: list[Decimal] = Field(min_length=2, max_length=30)
 
 
+class MultistageDDMSensitivityRequest(StrictRequest):
+    forecast_dividends_per_share: list[Decimal] = Field(min_length=1, max_length=30)
+    cost_of_equity_values: list[Decimal] = Field(min_length=2, max_length=30)
+    growth_rates: list[Decimal] = Field(min_length=2, max_length=30)
+
+
+class ReproducibleGordonDDMRequest(GordonDDMRequest):
+    valuation_date: date
+    currency_code: str = Field(pattern=r"^[A-Z]{3}$")
+    source_references: list[str] = Field(default_factory=list, max_length=100)
+    issuer_code: str | None = Field(default=None, min_length=1, max_length=32, pattern=r"^[A-Z0-9._-]+$")
+    security_code: str | None = Field(default=None, min_length=1, max_length=32, pattern=r"^[A-Z0-9._-]+$")
+
+
+class ReproducibleMultistageDDMRequest(MultistageDDMRequest):
+    valuation_date: date
+    currency_code: str = Field(pattern=r"^[A-Z]{3}$")
+    source_references: list[str] = Field(default_factory=list, max_length=100)
+    issuer_code: str | None = Field(default=None, min_length=1, max_length=32, pattern=r"^[A-Z0-9._-]+$")
+    security_code: str | None = Field(default=None, min_length=1, max_length=32, pattern=r"^[A-Z0-9._-]+$")
+
+
 class DCFSensitivityRequest(StrictRequest):
     forecast_free_cash_flows: list[Decimal] = Field(min_length=1, max_length=30)
     wacc_values: list[Decimal] = Field(min_length=2, max_length=30)
@@ -121,6 +152,43 @@ class DCFSensitivityRequest(StrictRequest):
     diluted_shares: Decimal
     other_claims: Decimal = Decimal("0")
     non_operating_assets: Decimal = Decimal("0")
+
+
+class DCFScenarioInput(StrictRequest):
+    name: str = Field(min_length=1, max_length=80)
+    forecast_free_cash_flows: list[Decimal] = Field(min_length=1, max_length=30)
+    wacc: Decimal
+    terminal_growth_rate: Decimal
+    net_debt: Decimal
+    diluted_shares: Decimal
+    other_claims: Decimal = Decimal("0")
+    non_operating_assets: Decimal = Decimal("0")
+
+
+class DCFScenariosRequest(StrictRequest):
+    scenarios: list[DCFScenarioInput] = Field(min_length=1, max_length=20)
+
+
+class GordonDDMScenarioInput(StrictRequest):
+    name: str = Field(min_length=1, max_length=80)
+    next_dividend_per_share: Decimal
+    cost_of_equity: Decimal
+    perpetual_growth_rate: Decimal
+
+
+class GordonDDMScenariosRequest(StrictRequest):
+    scenarios: list[GordonDDMScenarioInput] = Field(min_length=1, max_length=20)
+
+
+class MultistageDDMScenarioInput(StrictRequest):
+    name: str = Field(min_length=1, max_length=80)
+    forecast_dividends_per_share: list[Decimal] = Field(min_length=1, max_length=30)
+    cost_of_equity: Decimal
+    terminal_growth_rate: Decimal
+
+
+class MultistageDDMScenariosRequest(StrictRequest):
+    scenarios: list[MultistageDDMScenarioInput] = Field(min_length=1, max_length=20)
 
 
 class PortfolioStressRequest(StrictRequest):
@@ -228,6 +296,7 @@ def _response(name: str, result: Any) -> JSONResponse:
     content = {
         "calculation": name,
         "methodology_version": getattr(result, "method_version", "1.0.0"),
+        "calculated_at": datetime.now(timezone.utc).isoformat(),
         "result": _serialize(result),
     }
     report = _validation_report(name, result)
@@ -267,22 +336,32 @@ def reproducible_dcf(payload: ReproducibleDCFRequest) -> JSONResponse:
     """Run FCFF DCF and return canonical input/result provenance without persistence."""
     try:
         calculation_inputs = payload.model_dump(
-            exclude={"valuation_date", "currency_code"}
+            exclude={"valuation_date", "currency_code", "source_references", "issuer_code", "security_code"}
         )
+        provenance_inputs = {
+            **calculation_inputs,
+            "source_references": payload.source_references,
+            "issuer_code": payload.issuer_code,
+            "security_code": payload.security_code,
+        }
         result = calculate_dcf(**calculation_inputs)
         provenance = create_valuation_provenance(
             model_name="FCFF DCF",
             method_version=result.method_version,
             valuation_date=payload.valuation_date,
             currency_code=payload.currency_code,
-            inputs=calculation_inputs,
+            inputs=provenance_inputs,
             result=result,
         )
         return JSONResponse(
             content={
                 "calculation": "dcf",
                 "methodology_version": result.method_version,
+                "calculated_at": datetime.now(timezone.utc).isoformat(),
+                "issuer_code": payload.issuer_code,
+                "security_code": payload.security_code,
                 "result": _serialize(result),
+                "source_references": payload.source_references,
                 "validation_report": _serialize(validate_dcf_result(result)),
                 "provenance": {
                     "valuation_date": provenance.valuation_date.isoformat(),
@@ -311,6 +390,86 @@ def multistage_ddm(payload: MultistageDDMRequest) -> JSONResponse:
     )
 
 
+def _reproducible_ddm_response(
+    *,
+    payload: ReproducibleGordonDDMRequest | ReproducibleMultistageDDMRequest,
+    model_name: str,
+    calculation_name: str,
+    operation: Any,
+) -> JSONResponse:
+    try:
+        result = operation()
+        calculation_inputs = payload.model_dump(
+            exclude={"valuation_date", "currency_code", "source_references", "issuer_code", "security_code"}
+        )
+        provenance = create_valuation_provenance(
+            model_name=model_name,
+            method_version=result.method_version,
+            valuation_date=payload.valuation_date,
+            currency_code=payload.currency_code,
+            inputs={
+                **calculation_inputs,
+                "source_references": payload.source_references,
+                "issuer_code": payload.issuer_code,
+                "security_code": payload.security_code,
+            },
+            result=result,
+        )
+        return JSONResponse(
+            content={
+                "calculation": calculation_name,
+                "methodology_version": result.method_version,
+                "calculated_at": datetime.now(timezone.utc).isoformat(),
+                "issuer_code": payload.issuer_code,
+                "security_code": payload.security_code,
+                "result": _serialize(result),
+                "source_references": payload.source_references,
+                "provenance": {
+                    "valuation_date": provenance.valuation_date.isoformat(),
+                    "currency_code": provenance.currency_code,
+                    "input_snapshot": provenance.input_snapshot,
+                    "result_snapshot": provenance.result_snapshot,
+                    "input_sha256": provenance.input_sha256,
+                    "result_sha256": provenance.result_sha256,
+                },
+            }
+        )
+    except CalculationInputError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/ddm/gordon-growth/reproducible")
+def reproducible_gordon_growth_ddm(
+    payload: ReproducibleGordonDDMRequest,
+) -> JSONResponse:
+    return _reproducible_ddm_response(
+        payload=payload,
+        model_name="Gordon Growth DDM",
+        calculation_name="ddm_gordon_growth",
+        operation=lambda: calculate_gordon_growth_ddm(
+            next_dividend_per_share=payload.next_dividend_per_share,
+            cost_of_equity=payload.cost_of_equity,
+            perpetual_growth_rate=payload.perpetual_growth_rate,
+        ),
+    )
+
+
+@router.post("/ddm/multistage/reproducible")
+def reproducible_multistage_ddm(
+    payload: ReproducibleMultistageDDMRequest,
+) -> JSONResponse:
+    return _reproducible_ddm_response(
+        payload=payload,
+        model_name="Multistage DDM",
+        calculation_name="ddm_multistage",
+        operation=lambda: calculate_multistage_ddm(
+            forecast_dividends_per_share=payload.forecast_dividends_per_share,
+            cost_of_equity=payload.cost_of_equity,
+            terminal_growth_rate=payload.terminal_growth_rate,
+        ),
+    )
+
+
 @router.post("/ddm/gordon-growth/sensitivity")
 def gordon_growth_ddm_sensitivity(payload: DDMSensitivityRequest) -> JSONResponse:
     return _calculate(
@@ -319,11 +478,85 @@ def gordon_growth_ddm_sensitivity(payload: DDMSensitivityRequest) -> JSONRespons
     )
 
 
+@router.post("/ddm/multistage/sensitivity")
+def multistage_ddm_sensitivity(
+    payload: MultistageDDMSensitivityRequest,
+) -> JSONResponse:
+    return _calculate(
+        "ddm_multistage_sensitivity",
+        lambda: calculate_multistage_ddm_sensitivity(**payload.model_dump()),
+    )
+
+
 @router.post("/dcf/sensitivity")
 def dcf_sensitivity(payload: DCFSensitivityRequest) -> JSONResponse:
     return _calculate(
         "dcf_sensitivity",
         lambda: calculate_dcf_sensitivity(**payload.model_dump()),
+    )
+
+
+@router.post("/dcf/scenarios")
+def dcf_scenarios(payload: DCFScenariosRequest) -> JSONResponse:
+    return _calculate(
+        "dcf_scenarios",
+        lambda: calculate_dcf_scenarios(
+            tuple(
+                DCFScenario(
+                    name=scenario.name,
+                    forecast_free_cash_flows=tuple(scenario.forecast_free_cash_flows),
+                    wacc=scenario.wacc,
+                    terminal_growth_rate=scenario.terminal_growth_rate,
+                    net_debt=scenario.net_debt,
+                    diluted_shares=scenario.diluted_shares,
+                    other_claims=scenario.other_claims,
+                    non_operating_assets=scenario.non_operating_assets,
+                )
+                for scenario in payload.scenarios
+            )
+        ),
+    )
+
+
+@router.post("/ddm/gordon-growth/scenarios")
+def gordon_growth_ddm_scenarios(
+    payload: GordonDDMScenariosRequest,
+) -> JSONResponse:
+    return _calculate(
+        "ddm_gordon_growth_scenarios",
+        lambda: calculate_ddm_scenarios(
+            tuple(
+                GordonDDMScenario(
+                    name=scenario.name,
+                    next_dividend_per_share=scenario.next_dividend_per_share,
+                    cost_of_equity=scenario.cost_of_equity,
+                    perpetual_growth_rate=scenario.perpetual_growth_rate,
+                )
+                for scenario in payload.scenarios
+            )
+        ),
+    )
+
+
+@router.post("/ddm/multistage/scenarios")
+def multistage_ddm_scenarios(
+    payload: MultistageDDMScenariosRequest,
+) -> JSONResponse:
+    return _calculate(
+        "ddm_multistage_scenarios",
+        lambda: calculate_ddm_scenarios(
+            tuple(
+                MultistageDDMScenario(
+                    name=scenario.name,
+                    forecast_dividends_per_share=tuple(
+                        scenario.forecast_dividends_per_share
+                    ),
+                    cost_of_equity=scenario.cost_of_equity,
+                    terminal_growth_rate=scenario.terminal_growth_rate,
+                )
+                for scenario in payload.scenarios
+            )
+        ),
     )
 
 

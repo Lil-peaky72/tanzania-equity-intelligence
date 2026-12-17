@@ -7,9 +7,15 @@ export type CalculationPath =
   | "dcf"
   | "dcf/reproducible"
   | "dcf/sensitivity"
+  | "dcf/scenarios"
   | "ddm/gordon-growth"
+  | "ddm/gordon-growth/reproducible"
   | "ddm/multistage"
+  | "ddm/multistage/reproducible"
   | "ddm/gordon-growth/sensitivity"
+  | "ddm/multistage/sensitivity"
+  | "ddm/gordon-growth/scenarios"
+  | "ddm/multistage/scenarios"
   | "fixed-income/bond-price"
   | "fixed-income/ytm"
   | "fixed-income/risk-measures"
@@ -44,6 +50,7 @@ export type CalculationPath =
 export interface CalculationEnvelope<TResult> {
   calculation: string;
   methodology_version: string;
+  calculated_at?: string;
   result: TResult;
   validation_report?: ModelValidationReport;
 }
@@ -134,6 +141,9 @@ export interface ReproducibleDcfRequest {
   non_operating_assets?: string;
   valuation_date: string;
   currency_code: string;
+  source_references?: string[];
+  issuer_code?: string;
+  security_code?: string;
 }
 
 export interface ValuationProvenance {
@@ -146,7 +156,11 @@ export interface ValuationProvenance {
 }
 
 export interface ReproducibleDcfEnvelope<TResult> extends CalculationEnvelope<TResult> {
+  calculated_at: string;
   provenance: ValuationProvenance;
+  source_references: string[];
+  issuer_code?: string | null;
+  security_code?: string | null;
 }
 
 function isValuationProvenance(value: unknown): value is ValuationProvenance {
@@ -173,14 +187,125 @@ export async function postReproducibleDcf<TResult = unknown>(
     "dcf/reproducible",
     input,
   );
-  const provenance = (envelope as CalculationEnvelope<TResult> & { provenance?: unknown })
-    .provenance;
-  if (!isValuationProvenance(provenance)) {
+  const candidate = envelope as CalculationEnvelope<TResult> & {
+    calculated_at?: unknown;
+    provenance?: unknown;
+    source_references?: unknown;
+    issuer_code?: unknown;
+    security_code?: unknown;
+  };
+  if (
+    !isValuationProvenance(candidate.provenance) ||
+    typeof candidate.calculated_at !== "string" ||
+    !Number.isFinite(Date.parse(candidate.calculated_at)) ||
+    !Array.isArray(candidate.source_references) ||
+    !candidate.source_references.every(value => typeof value === "string") ||
+    (candidate.issuer_code !== undefined && candidate.issuer_code !== null &&
+      (typeof candidate.issuer_code !== "string" || !/^[A-Z0-9._-]{1,32}$/.test(candidate.issuer_code))) ||
+    (candidate.security_code !== undefined && candidate.security_code !== null &&
+      (typeof candidate.security_code !== "string" || !/^[A-Z0-9._-]{1,32}$/.test(candidate.security_code)))
+  ) {
     throw new Error("Calculation service returned invalid DCF provenance.");
   }
-  return { ...envelope, provenance } as ReproducibleDcfEnvelope<TResult>;
+  return {
+    ...envelope,
+    calculated_at: candidate.calculated_at,
+    provenance: candidate.provenance,
+    source_references: candidate.source_references,
+    issuer_code: candidate.issuer_code as string | null | undefined,
+    security_code: candidate.security_code as string | null | undefined,
+  } as ReproducibleDcfEnvelope<TResult>;
 }
 
+export type ReproducibleDdmRequest =
+  | {
+      model: "gordon_growth";
+      next_dividend_per_share: string;
+      cost_of_equity: string;
+      perpetual_growth_rate: string;
+      valuation_date: string;
+      currency_code: string;
+      source_references: string[];
+      issuer_code?: string;
+      security_code?: string;
+    }
+  | {
+      model: "multistage";
+      forecast_dividends_per_share: string[];
+      cost_of_equity: string;
+      terminal_growth_rate: string;
+      valuation_date: string;
+      currency_code: string;
+      source_references: string[];
+      issuer_code?: string;
+      security_code?: string;
+    };
+
+export interface ReproducibleDdmEnvelope<TResult> extends CalculationEnvelope<TResult> {
+  calculated_at: string;
+  provenance: ValuationProvenance;
+  source_references: string[];
+  issuer_code?: string | null;
+  security_code?: string | null;
+}
+
+export async function postReproducibleDdm<TResult = unknown>(
+  input: ReproducibleDdmRequest,
+): Promise<ReproducibleDdmEnvelope<TResult>> {
+  const path = input.model === "gordon_growth"
+    ? "ddm/gordon-growth/reproducible"
+    : "ddm/multistage/reproducible";
+  const payload = "next_dividend_per_share" in input
+    ? {
+        next_dividend_per_share: input.next_dividend_per_share,
+        cost_of_equity: input.cost_of_equity,
+        perpetual_growth_rate: input.perpetual_growth_rate,
+        valuation_date: input.valuation_date,
+        currency_code: input.currency_code,
+        source_references: input.source_references,
+        ...(input.issuer_code ? { issuer_code: input.issuer_code } : {}),
+        ...(input.security_code ? { security_code: input.security_code } : {}),
+      }
+    : {
+        forecast_dividends_per_share: input.forecast_dividends_per_share,
+        cost_of_equity: input.cost_of_equity,
+        terminal_growth_rate: input.terminal_growth_rate,
+        valuation_date: input.valuation_date,
+        currency_code: input.currency_code,
+        source_references: input.source_references,
+        ...(input.issuer_code ? { issuer_code: input.issuer_code } : {}),
+        ...(input.security_code ? { security_code: input.security_code } : {}),
+      };
+  const envelope = await postCalculation<typeof payload, TResult>(path, payload);
+  const candidate = envelope as CalculationEnvelope<TResult> & {
+    calculated_at?: unknown;
+    provenance?: unknown;
+    source_references?: unknown;
+    issuer_code?: unknown;
+    security_code?: unknown;
+  };
+  if (
+    typeof candidate.calculated_at !== "string" ||
+    !Number.isFinite(Date.parse(candidate.calculated_at)) ||
+    !isValuationProvenance(candidate.provenance) ||
+    !Array.isArray(candidate.source_references) ||
+    !candidate.source_references.every(value => typeof value === "string")
+    || (candidate.issuer_code !== undefined && candidate.issuer_code !== null &&
+      (typeof candidate.issuer_code !== "string" || !/^[A-Z0-9._-]{1,32}$/.test(candidate.issuer_code)))
+    || (candidate.security_code !== undefined && candidate.security_code !== null &&
+      (typeof candidate.security_code !== "string" || !/^[A-Z0-9._-]{1,32}$/.test(candidate.security_code)))
+  ) {
+    throw new Error("Calculation service returned invalid DDM provenance.");
+  }
+  return {
+    ...envelope,
+    calculated_at: candidate.calculated_at,
+    provenance: candidate.provenance,
+    source_references: candidate.source_references,
+    issuer_code: candidate.issuer_code as string | null | undefined,
+    security_code: candidate.security_code as string | null | undefined,
+  } as ReproducibleDdmEnvelope<TResult>;
+}
 
 
 export interface EquityLiquidityObservation {

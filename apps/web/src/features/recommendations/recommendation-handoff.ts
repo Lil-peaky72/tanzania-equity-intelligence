@@ -1,4 +1,4 @@
-import type { CalculationEnvelope, EquityLiquidityResult, ReproducibleDcfEnvelope } from "@/lib/calculation-api";
+import type { EquityLiquidityResult, ReproducibleDcfEnvelope, ReproducibleDdmEnvelope } from "@/lib/calculation-api";
 import type { MarketBar } from "@/features/market-intelligence/market-intelligence-api";
 
 const STORAGE_KEY = "tei-recommendation-handoff-v1";
@@ -10,6 +10,9 @@ type DcfHandoffResult = {
 export interface RecommendationHandoff {
   fairValue?: string;
   currencyCode?: string;
+  valuationMethod?: "DCF" | "DDM";
+  valuationIssuerCode?: string;
+  valuationSecurityCode?: string;
   valuationSource?: string;
   valuationObservedAt?: string;
   liquidityZeroTradingRatio?: string;
@@ -30,32 +33,44 @@ function isFiniteNumber(value: unknown): value is string {
 
 export function dcfRecommendationHandoff(
   result: ReproducibleDcfEnvelope<DcfHandoffResult>,
+  issuerCode: string,
+  securityCode?: string,
 ): RecommendationHandoff {
   return {
     fairValue: result.result.value_per_share,
     currencyCode: result.provenance.currency_code,
-    valuationObservedAt: `${result.provenance.valuation_date}T12:00:00.000Z`,
+    valuationMethod: "DCF",
+    valuationIssuerCode: issuerCode,
+    ...(securityCode ? { valuationSecurityCode: securityCode } : {}),
+    valuationObservedAt: result.calculated_at,
     valuationSource: [
       `TEI FCFF DCF ${result.methodology_version}`,
       `valuation date ${result.provenance.valuation_date}`,
       `input SHA-256 ${result.provenance.input_sha256}`,
       `result SHA-256 ${result.provenance.result_sha256}`,
+      ...result.source_references,
     ].join("; "),
   };
 }
 
 export function ddmRecommendationHandoff(
-  result: CalculationEnvelope<DcfHandoffResult>,
-  metadata: { currencyCode: string; valuationDate: string; sourceReference?: string },
+  result: ReproducibleDdmEnvelope<DcfHandoffResult>,
+  issuerCode: string,
+  securityCode?: string,
 ): RecommendationHandoff {
   return {
     fairValue: result.result.value_per_share,
-    currencyCode: metadata.currencyCode,
-    valuationObservedAt: `${metadata.valuationDate}T12:00:00.000Z`,
+    currencyCode: result.provenance.currency_code,
+    valuationMethod: "DDM",
+    valuationIssuerCode: issuerCode,
+    ...(securityCode ? { valuationSecurityCode: securityCode } : {}),
+    valuationObservedAt: result.calculated_at,
     valuationSource: [
-      `TEI Dividend Discount Model ${result.methodology_version}`,
-      `valuation date ${metadata.valuationDate}`,
-      metadata.sourceReference?.trim() || "caller-supplied DDM assumptions",
+      `TEI ${result.calculation === "ddm_multistage" ? "Multistage" : "Gordon Growth"} DDM ${result.methodology_version}`,
+      `valuation date ${result.provenance.valuation_date}`,
+      `input SHA-256 ${result.provenance.input_sha256}`,
+      `result SHA-256 ${result.provenance.result_sha256}`,
+      ...result.source_references,
     ].join("; "),
   };
 }
@@ -147,11 +162,22 @@ export function consumeRecommendationHandoff(): RecommendationHandoff {
       Number(candidate.fairValue) > 0 &&
       typeof candidate.currencyCode === "string" &&
       /^[A-Z]{3}$/.test(candidate.currencyCode) &&
+      (candidate.valuationMethod === "DCF" || candidate.valuationMethod === "DDM") &&
+      typeof candidate.valuationIssuerCode === "string" &&
+      /^[A-Z0-9._-]{1,32}$/.test(candidate.valuationIssuerCode) &&
+      (candidate.valuationSecurityCode === undefined ||
+        (typeof candidate.valuationSecurityCode === "string" &&
+          /^[A-Z0-9._-]{1,32}$/.test(candidate.valuationSecurityCode))) &&
       typeof candidate.valuationSource === "string" &&
       candidate.valuationSource.trim()
     ) {
       prefill.fairValue = candidate.fairValue;
       prefill.currencyCode = candidate.currencyCode;
+      prefill.valuationMethod = candidate.valuationMethod;
+      prefill.valuationIssuerCode = candidate.valuationIssuerCode;
+      if (typeof candidate.valuationSecurityCode === "string") {
+        prefill.valuationSecurityCode = candidate.valuationSecurityCode;
+      }
       prefill.valuationSource = candidate.valuationSource;
       if (typeof candidate.valuationObservedAt === "string" && Number.isFinite(Date.parse(candidate.valuationObservedAt))) {
         prefill.valuationObservedAt = candidate.valuationObservedAt;

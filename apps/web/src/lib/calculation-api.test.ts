@@ -4,6 +4,7 @@ import {
   postEquityLiquidity,
   postPortfolioXirr,
   postReproducibleDcf,
+  postReproducibleDdm,
 } from "./calculation-api";
 
 const request = {
@@ -19,7 +20,9 @@ const request = {
 const validResponse = {
   calculation: "dcf",
   methodology_version: "1.0.0",
+  calculated_at: "2026-12-15T10:15:30.000Z",
   result: { value_per_share: "28.123456" },
+  source_references: ["approved-observation:fcf"],
   provenance: {
     valuation_date: "2026-12-08",
     currency_code: "TZS",
@@ -73,6 +76,37 @@ describe("reproducible DCF client", () => {
     await expect(postReproducibleDcf(request)).rejects.toThrow(
       "Calculation service returned invalid DCF provenance.",
     );
+  });
+
+  it("preserves reproducible DDM provenance through its dedicated route", async () => {
+    const ddmResponse = {
+      ...validResponse,
+      calculation: "ddm_gordon_growth",
+      source_references: ["approved-observation:dividend"],
+    };
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify(ddmResponse), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await postReproducibleDdm({
+      model: "gordon_growth",
+      next_dividend_per_share: "100",
+      cost_of_equity: "0.12",
+      perpetual_growth_rate: "0.04",
+      valuation_date: "2026-12-15",
+      currency_code: "TZS",
+      source_references: ["approved-observation:dividend"],
+    });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/calculations/ddm/gordon-growth/reproducible",
+      expect.objectContaining({ method: "POST" }),
+    );
+    expect(result.calculated_at).toBe("2026-12-15T10:15:30.000Z");
+    expect(result.source_references).toEqual(["approved-observation:dividend"]);
   });
 });
 
