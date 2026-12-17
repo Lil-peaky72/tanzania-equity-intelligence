@@ -1,9 +1,11 @@
 """Privileged CSV intake for source-registered market observations."""
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 import os
 import secrets
 from typing import Literal
+from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from starlette.concurrency import run_in_threadpool
 
 from app.application.issuer_reports.context import ActorContext, Role
 from app.application.market_data.dse_provider import DSEMarketDataProvider
@@ -14,6 +16,7 @@ from app.application.market_data.csv_import import (
 from app.application.market_data.postgres import PostgresMarketDataImportStore
 from app.api.issuer_auth import authenticated_issuer_actor
 
+_EAT = ZoneInfo("Africa/Dar_es_Salaam")
 router = APIRouter(prefix="/api/v1/market-data", tags=["market data"])
 MAX_CSV_BYTES = 25 * 1024 * 1024
 
@@ -52,7 +55,9 @@ async def import_market_csv(
     if not content:
         raise HTTPException(status_code=422, detail="CSV request body is empty.")
     try:
-        result = import_dse_csv(
+        # Parsing and database writes are blocking; keep them off the event loop.
+        result = await run_in_threadpool(
+            import_dse_csv,
             store, source_code=source_code, series_type=series_type,
             filename=filename, content=content, imported_by=actor.actor_id,
             imported_at=datetime.now(UTC),
@@ -268,39 +273,42 @@ def run_scheduled_market_ingestion(
     supplied = request.headers.get("authorization", "")
     if supplied.startswith("Bearer "):
         supplied = supplied[7:]
-    if not scheduler_secret or not secrets.compare_digest(supplied, scheduler_secret):
+    # Compare bytes: str inputs containing non-ASCII characters make
+    # secrets.compare_digest raise TypeError, which would surface as a 500.
+    if not scheduler_secret or not secrets.compare_digest(
+        supplied.encode("utf-8"), scheduler_secret.encode("utf-8")
+    ):
         raise HTTPException(status_code=401, detail="A valid scheduler credential is required.")
-        resolved_end = end_date or date.today()
-        resolved_start = start_date or resolved_end.fromordinal(resolved_end.toordinal() - 1)
-        codes = [
-            code.strip().upper()
-            for code in instrument_codes.split(",")
-            if code.strip()
-        ]
-        if instrument_code.strip():
-            codes.insert(0, instrument_code.strip().upper())
-        if not codes:
-            configured = os.getenv("TEI_DSE_INSTRUMENT_CODES", "")
-            codes = [code.strip().upper() for code in configured.split(",") if code.strip()]
-        if not codes:
-            raise HTTPException(
-                status_code=422,
-                detail="Configure TEI_DSE_INSTRUMENT_CODES or pass instrument_code.",
-            )
-        if len(codes) > 100:
-            raise HTTPException(status_code=422, detail="Scheduled ingestion supports at most 100 instruments.")
+
+    # DSE trading dates follow East Africa Time, not the server's UTC clock.
+    resolved_end = end_date or datetime.now(_EAT).date()
+    resolved_start = start_date or (resolved_end - timedelta(days=1))
+    if resolved_end < resolved_start:
+        raise HTTPException(status_code=422, detail="end_date must not precede start_date.")
+    codes = [
+        code.strip().upper()
+        for code in instrument_codes.split(",")
+        if code.strip()
+    ]
+    if instrument_code.strip():
+        codes.insert(0, instrument_code.strip().upper())
+    if not codes:
+        configured = os.getenv("TEI_DSE_INSTRUMENT_CODES", "")
+        codes = [code.strip().upper() for code in configured.split(",") if code.strip()]
+    if not codes:
+        raise HTTPException(
+            status_code=422,
+            detail="Configure TEI_DSE_INSTRUMENT_CODES or pass instrument_code.",
+        )
+    codes = list(dict.fromkeys(codes))  # de-duplicate, preserving order
+    if len(codes) > 100:
+        raise HTTPException(status_code=422, detail="Scheduled ingestion supports at most 100 instruments.")
     try:
-            results = [
-                _run_live_ingestion(
-                    store,
-                    code,
-                    resolved_start,
-                    resolved_end,
-                    "scheduled",
-                )
-                for code in codes
-            ]
-            return {"runs": results, "count": len(results)}
+        results = [
+            _run_live_ingestion(store, code, resolved_start, resolved_end, "scheduled")
+            for code in codes
+        ]
+        return {"runs": results, "count": len(results)}
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
     except RuntimeError as exc:
