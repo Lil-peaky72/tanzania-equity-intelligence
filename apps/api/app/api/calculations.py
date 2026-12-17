@@ -30,6 +30,11 @@ from app.domains.quantitative_finance.discounted_cash_flow import calculate_dcf
 from app.domains.quantitative_finance.valuation_provenance import create_valuation_provenance
 from app.domains.quantitative_finance.dividend_discount import (
     calculate_gordon_growth_ddm,
+    calculate_multistage_ddm,
+)
+from app.domains.quantitative_finance.valuation_analysis import (
+    calculate_dcf_sensitivity,
+    calculate_gordon_growth_ddm_sensitivity,
 )
 from app.domains.quantitative_finance.stress_testing import (
     StressScenarioType,
@@ -94,6 +99,28 @@ class GordonDDMRequest(StrictRequest):
     next_dividend_per_share: Decimal
     cost_of_equity: Decimal
     perpetual_growth_rate: Decimal
+
+
+class MultistageDDMRequest(StrictRequest):
+    forecast_dividends_per_share: list[Decimal] = Field(min_length=1, max_length=30)
+    cost_of_equity: Decimal
+    terminal_growth_rate: Decimal
+
+
+class DDMSensitivityRequest(StrictRequest):
+    next_dividend_per_share: Decimal
+    cost_of_equity_values: list[Decimal] = Field(min_length=2, max_length=30)
+    growth_rates: list[Decimal] = Field(min_length=2, max_length=30)
+
+
+class DCFSensitivityRequest(StrictRequest):
+    forecast_free_cash_flows: list[Decimal] = Field(min_length=1, max_length=30)
+    wacc_values: list[Decimal] = Field(min_length=2, max_length=30)
+    terminal_growth_rates: list[Decimal] = Field(min_length=2, max_length=30)
+    net_debt: Decimal
+    diluted_shares: Decimal
+    other_claims: Decimal = Decimal("0")
+    non_operating_assets: Decimal = Decimal("0")
 
 
 class PortfolioStressRequest(StrictRequest):
@@ -274,6 +301,30 @@ def reproducible_dcf(payload: ReproducibleDCFRequest) -> JSONResponse:
 @router.post("/ddm/gordon-growth")
 def gordon_growth_ddm(payload: GordonDDMRequest) -> JSONResponse:
     return _calculate("ddm_gordon_growth", lambda: calculate_gordon_growth_ddm(**payload.model_dump()))
+
+
+@router.post("/ddm/multistage")
+def multistage_ddm(payload: MultistageDDMRequest) -> JSONResponse:
+    return _calculate(
+        "ddm_multistage",
+        lambda: calculate_multistage_ddm(**payload.model_dump()),
+    )
+
+
+@router.post("/ddm/gordon-growth/sensitivity")
+def gordon_growth_ddm_sensitivity(payload: DDMSensitivityRequest) -> JSONResponse:
+    return _calculate(
+        "ddm_gordon_growth_sensitivity",
+        lambda: calculate_gordon_growth_ddm_sensitivity(**payload.model_dump()),
+    )
+
+
+@router.post("/dcf/sensitivity")
+def dcf_sensitivity(payload: DCFSensitivityRequest) -> JSONResponse:
+    return _calculate(
+        "dcf_sensitivity",
+        lambda: calculate_dcf_sensitivity(**payload.model_dump()),
+    )
 
 
 @router.post("/fixed-income/bond-price")

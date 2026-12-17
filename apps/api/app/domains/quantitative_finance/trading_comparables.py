@@ -45,6 +45,14 @@ class ImpliedSharePriceResult:
     method_version: str = METHOD_VERSION
 
 
+@dataclass(frozen=True, slots=True)
+class AssetBasedValuationResult:
+    net_asset_value: Decimal
+    diluted_shares: Decimal
+    net_asset_value_per_share: Decimal
+    method_version: str = METHOD_VERSION
+
+
 def calculate_trading_multiples(
     *,
     share_price: Decimal,
@@ -164,4 +172,42 @@ def calculate_implied_share_price(
         diluted_shares=shares,
         implied_equity_value=implied_equity,
         implied_share_price=implied_equity / shares,
+    )
+
+
+def calculate_asset_based_valuation(
+    *,
+    total_assets: Decimal,
+    total_liabilities: Decimal,
+    preferred_claims: Decimal = Decimal("0"),
+    non_controlling_interest: Decimal = Decimal("0"),
+    diluted_shares: Decimal,
+) -> AssetBasedValuationResult:
+    """Calculate NAV-style equity value from explicitly supplied balance-sheet inputs."""
+    assets = _finite_decimal("total_assets", total_assets)
+    liabilities = _finite_decimal("total_liabilities", total_liabilities)
+    preferred = _finite_decimal("preferred_claims", preferred_claims)
+    nci = _finite_decimal("non_controlling_interest", non_controlling_interest)
+    shares = _finite_decimal("diluted_shares", diluted_shares)
+
+    if assets < 0:
+        raise CalculationInputError("Total assets cannot be negative.")
+    if liabilities < 0:
+        raise CalculationInputError("Total liabilities cannot be negative.")
+    if preferred < 0:
+        raise CalculationInputError("Preferred claims cannot be negative.")
+    if nci < 0:
+        raise CalculationInputError("Non-controlling interest cannot be negative.")
+    if shares <= 0:
+        raise CalculationInputError("Diluted shares must be greater than zero.")
+
+    net_asset_value = assets - liabilities - preferred - nci
+    if net_asset_value < 0:
+        raise CalculationInputError(
+            "Net asset value cannot be negative. Verify assets, liabilities and claims."
+        )
+    return AssetBasedValuationResult(
+        net_asset_value=net_asset_value,
+        diluted_shares=shares,
+        net_asset_value_per_share=net_asset_value / shares,
     )

@@ -6,7 +6,6 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   Activity,
   BarChart3,
-  BookOpenText,
   Building2,
   Calculator,
   ChartNoAxesCombined,
@@ -21,25 +20,57 @@ import {
 } from "lucide-react";
 import "./tei-app-shell.css";
 
-const navigation = [
-  { label: "Overview", href: "/", icon: Activity },
-  { label: "Market intelligence", href: "/market-intelligence", icon: ChartNoAxesCombined },
-  { label: "Company intelligence", href: "/issuer-reports", icon: Building2 },
-  { label: "Company research", href: "/company-research", icon: Building2 },
-  { label: "Equity screener", href: "/equity-screener", icon: Search },
-  { label: "Recommendation Center", href: "/recommendations", icon: ChartNoAxesCombined },
-  { label: "Equity valuation", href: "/equity-valuation", icon: Calculator },
-  { label: "Research report", href: "/research-report", icon: FileText },
-  { label: "Cost of capital", href: "/cost-of-capital", icon: Calculator },
-  { label: "Equity liquidity", href: "/equity-liquidity", icon: BarChart3 },
-  { label: "Fixed income", href: "/fixed-income", icon: Landmark },
-  { label: "Portfolio studio", href: "/portfolio-studio", icon: Wallet },
-  { label: "Portfolio & risk", href: "/portfolio-risk", icon: Wallet },
-  { label: "Money-weighted returns", href: "/portfolio-returns", icon: Activity },
-  { label: "Financial metrics", href: "/financial-metrics", icon: Calculator },
-  { label: "Academic research", href: "/academic-research", icon: FlaskConical },
-  { label: "Investment thesis ledger", href: "/thesis-ledger", icon: BookOpenText },
+const navigationGroups = [
+  {
+    label: "Overview",
+    items: [
+      { label: "Dashboard", href: "/", icon: Activity },
+    ],
+  },
+  {
+    label: "Markets",
+    items: [
+      { label: "Market Intelligence Centre", href: "/market-intelligence", icon: ChartNoAxesCombined },
+      { label: "Stock Screener", href: "/equity-screener", icon: Search },
+      { label: "Fixed Income", href: "/fixed-income", icon: Landmark },
+    ],
+  },
+  {
+    label: "Research",
+    items: [
+      { label: "Issuer Reports", href: "/issuer-reports", icon: Building2 },
+      { label: "Company Analysis", href: "/company-research", icon: Building2 },
+      { label: "Investment Recommendations", href: "/recommendations", icon: ChartNoAxesCombined },
+    ],
+  },
+  {
+    label: "Portfolio",
+    items: [
+      { label: "Portfolio Management", href: "/portfolio-studio", icon: Wallet },
+      { label: "Portfolio Risk", href: "/portfolio-risk", icon: Wallet },
+    ],
+  },
+  {
+    label: "Valuation Studio",
+    items: [
+      { label: "DCF Valuation", href: "/equity-valuation", icon: Calculator },
+      { label: "Dividend Discount Model", href: "/valuation-studio?method=ddm", icon: Calculator },
+      { label: "Relative Valuation", href: "/valuation-studio?method=relative", icon: BarChart3 },
+      { label: "Asset-Based Valuation", href: "/valuation-studio?method=asset-based", icon: Landmark },
+      { label: "Internal Rate of Return", href: "/valuation-studio?method=irr", icon: Activity },
+      { label: "Valuation History", href: "/valuation-studio?method=history", icon: FileText },
+      { label: "Sensitivity & Scenario", href: "/valuation-studio?method=sensitivity", icon: FlaskConical },
+    ],
+  },
+  {
+    label: "Learning",
+    items: [
+      { label: "Learning Centre", href: "/academic-research", icon: FlaskConical },
+    ],
+  },
 ];
+
+const navigation = navigationGroups.flatMap(group => group.items);
 
 export function TeiAppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -97,9 +128,10 @@ export function TeiAppShell({ children }: { children: ReactNode }) {
     );
   }, [query]);
 
-  const current = navigation.find(item =>
-    item.href === "/" ? pathname === "/" : pathname.startsWith(item.href),
-  );
+  const current = navigation.find(item => {
+    const route = item.href.split("?")[0];
+    return route === "/" ? pathname === "/" : pathname.startsWith(route);
+  });
 
   return (
     <div className="tei-app-shell">
@@ -122,27 +154,32 @@ export function TeiAppShell({ children }: { children: ReactNode }) {
           <span><strong>Research workspace</strong><small>Academic edition</small></span>
         </div>
 
-        <span className="tei-nav-label">WORKSPACE</span>
         <nav className="tei-nav" aria-label="Main navigation">
-          {navigation.map(item => {
-            const Icon = item.icon;
-            const active = item.href === "/"
-              ? pathname === "/"
-              : pathname.startsWith(item.href);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={active ? "tei-nav-item tei-nav-active" : "tei-nav-item"}
-                aria-current={active ? "page" : undefined}
-                onClick={() => setMobileOpen(false)}
-              >
-                <Icon size={17} strokeWidth={1.8} />
-                <span>{item.label}</span>
-                {active ? <i aria-hidden="true" /> : null}
-              </Link>
-            );
-          })}
+          {navigationGroups.map(group => (
+            <div className="tei-nav-group" key={group.label}>
+              <span className="tei-nav-label">{group.label}</span>
+              {group.items.map(item => {
+                const Icon = item.icon;
+                const route = item.href.split("?")[0];
+                const active = route === "/"
+                  ? pathname === "/"
+                  : pathname.startsWith(route);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={active ? "tei-nav-item tei-nav-active" : "tei-nav-item"}
+                    aria-current={active ? "page" : undefined}
+                    onClick={() => setMobileOpen(false)}
+                  >
+                    <Icon size={17} strokeWidth={1.8} />
+                    <span>{item.label}</span>
+                    {active ? <i aria-hidden="true" /> : null}
+                  </Link>
+                );
+              })}
+            </div>
+          ))}
         </nav>
 
         <div className="tei-sidebar-footer">

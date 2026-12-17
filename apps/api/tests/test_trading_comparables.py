@@ -4,6 +4,7 @@ import pytest
 
 from app.domains.quantitative_finance.cost_of_capital import CalculationInputError
 from app.domains.quantitative_finance.trading_comparables import (
+    calculate_asset_based_valuation,
     calculate_implied_share_price,
     calculate_peer_median_multiple,
     calculate_trading_multiples,
@@ -90,3 +91,15 @@ def test_trading_multiples_reject_invalid_share_inputs():
             share_price=D("-1"), diluted_shares=D("10"), net_debt=D("0"),
             revenue=D("20"), ebitda=D("5"), net_income=D("2"), book_equity=D("10"),
         )
+
+
+def test_asset_based_valuation_calculates_net_asset_value_per_share():
+    result = calculate_asset_based_valuation(
+        total_assets=D("1000"),
+        total_liabilities=D("400"),
+        preferred_claims=D("50"),
+        non_controlling_interest=D("25"),
+        diluted_shares=D("50"),
+    )
+    assert result.net_asset_value == D("525")
+    assert result.net_asset_value_per_share == D("10.5")
