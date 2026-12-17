@@ -49,6 +49,25 @@ def test_equity_trading_multiples_endpoint():
     assert result["market_capitalisation"] == "2000"
     assert result["enterprise_value"] == "2300"
     assert result["price_earnings"] == "50"
+    assert result["price_book"] == "8"
+    assert result["price_sales"] == "4"
+
+
+def test_equity_asset_based_valuation_endpoint():
+    response = client.post(
+        "/api/v1/calculations/equity/asset-based",
+        json={
+            "total_assets": "1000",
+            "total_liabilities": "400",
+            "preferred_claims": "50",
+            "non_controlling_interest": "25",
+            "diluted_shares": "50",
+        },
+    )
+    assert response.status_code == 200
+    result = response.json()["result"]
+    assert result["net_asset_value"] == "525"
+    assert result["net_asset_value_per_share"] == "10.5"
 
 
 def test_fx_translation_endpoint_preserves_quote_provenance():

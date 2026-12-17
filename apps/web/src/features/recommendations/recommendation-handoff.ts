@@ -1,4 +1,4 @@
-import type { EquityLiquidityResult, ReproducibleDcfEnvelope } from "@/lib/calculation-api";
+import type { CalculationEnvelope, EquityLiquidityResult, ReproducibleDcfEnvelope } from "@/lib/calculation-api";
 import type { MarketBar } from "@/features/market-intelligence/market-intelligence-api";
 
 const STORAGE_KEY = "tei-recommendation-handoff-v1";
@@ -40,6 +40,22 @@ export function dcfRecommendationHandoff(
       `valuation date ${result.provenance.valuation_date}`,
       `input SHA-256 ${result.provenance.input_sha256}`,
       `result SHA-256 ${result.provenance.result_sha256}`,
+    ].join("; "),
+  };
+}
+
+export function ddmRecommendationHandoff(
+  result: CalculationEnvelope<DcfHandoffResult>,
+  metadata: { currencyCode: string; valuationDate: string; sourceReference?: string },
+): RecommendationHandoff {
+  return {
+    fairValue: result.result.value_per_share,
+    currencyCode: metadata.currencyCode,
+    valuationObservedAt: `${metadata.valuationDate}T12:00:00.000Z`,
+    valuationSource: [
+      `TEI Dividend Discount Model ${result.methodology_version}`,
+      `valuation date ${metadata.valuationDate}`,
+      metadata.sourceReference?.trim() || "caller-supplied DDM assumptions",
     ].join("; "),
   };
 }

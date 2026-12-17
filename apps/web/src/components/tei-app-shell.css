@@ -15,6 +15,8 @@
 .tei-workspace small { color: #91a8ae; font-size: 10px; }
 .tei-nav-label { color: #70878f; font: 9px var(--mono); letter-spacing: .12em; padding: 0 12px 11px; }
 .tei-nav { display: flex; flex-direction: column; gap: 3px; overflow-y: auto; }
+.tei-nav-group { display:flex; flex-direction:column; gap:3px; padding-bottom:9px; }
+.tei-nav-group .tei-nav-label { padding-top:7px; }
 .tei-nav-item { min-height: 38px; padding: 0 12px; border-radius: 7px; color: #a9bdc1; display: flex; align-items: center; gap: 12px; font-size: 12px; }
 .tei-nav-item:hover { background: rgba(255,255,255,.07); color: #fff; }
 .tei-nav-active { background: rgba(69,161,145,.18); color: #a5e0d1; font-weight: 600; }

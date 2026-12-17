@@ -57,6 +57,7 @@ from app.domains.quantitative_finance.portfolio_optimization import (
     calculate_efficient_frontier,
 )
 from app.domains.quantitative_finance.trading_comparables import (
+    calculate_asset_based_valuation,
     calculate_implied_share_price,
     calculate_peer_median_multiple,
     calculate_trading_multiples,
@@ -117,6 +118,14 @@ class PeerMultipleRequest(StrictRequest):
 class ImpliedSharePriceRequest(StrictRequest):
     selected_multiple: Decimal
     target_financial_metric: Decimal
+    diluted_shares: Decimal
+
+
+class AssetBasedValuationRequest(StrictRequest):
+    total_assets: Decimal
+    total_liabilities: Decimal
+    preferred_claims: Decimal = Decimal("0")
+    non_controlling_interest: Decimal = Decimal("0")
     diluted_shares: Decimal
 
 
@@ -318,6 +327,14 @@ def implied_share_price(payload: ImpliedSharePriceRequest):
     return _calculate("implied_share_price", lambda: calculate_implied_share_price(
         **payload.model_dump()
     ))
+
+
+@router.post("/equity/asset-based")
+def asset_based_valuation(payload: AssetBasedValuationRequest):
+    return _calculate(
+        "asset_based_valuation",
+        lambda: calculate_asset_based_valuation(**payload.model_dump()),
+    )
 
 
 @router.post("/equity/liquidity")
