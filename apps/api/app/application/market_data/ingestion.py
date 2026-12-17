@@ -9,8 +9,16 @@ from app.application.market_data.csv_import import (
     MarketDataImportBatch,
     MarketSeriesType,
 )
+from app.domains.market_data.models import EquityDailyBar
 from app.domains.market_data.providers import DailyBarQuery
 from app.domains.market_data.validation import validate_source_for_analytics
+
+
+def _canonical_bar(bar: EquityDailyBar) -> dict[str, str]:
+    values = bar.model_dump(mode="json")
+    for field_name in ("id", "batch_id", "source_id"):
+        values.pop(field_name, None)
+    return {field_name: str(value) for field_name, value in values.items()}
 
 
 class MarketDataIngestionService:
@@ -62,6 +70,7 @@ class MarketDataIngestionService:
             accepted = []
             duplicates = 0
             conflicts = 0
+            seen_records: dict[tuple[str, date], EquityDailyBar] = {}
             with self.store.transaction():
                 import_batch = MarketDataImportBatch(
                     id=uuid4(),
@@ -86,24 +95,41 @@ class MarketDataIngestionService:
                 )
                 self.store.begin_import(import_batch)
                 for bar in batch.records:
+                    key = (bar.instrument_code, bar.trade_date)
+                    if key in seen_records:
+                        first_bar = seen_records[key]
+                        canonical_first = _canonical_bar(first_bar)
+                        canonical_incoming = _canonical_bar(bar)
+                        if canonical_first == canonical_incoming:
+                            duplicates += 1
+                        else:
+                            conflicts += 1
+                            self.store.record_conflict(
+                                run_id=run_id,
+                                source_id=self.source.id,
+                                series_type="equity_daily_bar",
+                                instrument_code=bar.instrument_code,
+                                trade_date=bar.trade_date,
+                                existing_values=canonical_first,
+                                incoming_values=canonical_incoming,
+                                detected_at=batch.fetched_at,
+                            )
+                        continue
+
                     existing = self.store.get_daily_bar(
                         self.source.id,
                         bar.instrument_code,
                         bar.trade_date,
                     )
                     if existing is not None:
-                        incoming = bar.model_dump(mode="json")
                         comparable_existing = dict(existing)
-                        comparable_incoming = dict(incoming)
+                        comparable_incoming = _canonical_bar(bar)
                         for key in ("id", "batch_id", "source_id"):
                             comparable_existing.pop(key, None)
-                            comparable_incoming.pop(key, None)
                         canonical_existing = {
                             key: str(value) for key, value in comparable_existing.items()
                         }
-                        canonical_incoming = {
-                            key: str(value) for key, value in comparable_incoming.items()
-                        }
+                        canonical_incoming = comparable_incoming
                         if canonical_existing != canonical_incoming:
                             conflicts += 1
                             self.store.record_conflict(
@@ -120,6 +146,7 @@ class MarketDataIngestionService:
                             duplicates += 1
                         continue
                     accepted.append(bar)
+                    seen_records[key] = bar
                     self.store.upsert_quote(
                         self.source.id,
                         {

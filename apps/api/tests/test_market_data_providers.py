@@ -1,3 +1,4 @@
+from contextlib import nullcontext
 from datetime import date, datetime, timezone
 from decimal import Decimal
 
@@ -292,3 +293,69 @@ def test_provider_cannot_return_bar_linked_to_another_registered_source():
         fetch_authorized_daily_bars(
             registry, make_query(), source, use_case="academic_research"
         )
+
+
+def test_live_ingestion_deduplicates_equal_records_within_one_batch():
+    from app.application.market_data.ingestion import MarketDataIngestionService
+
+    source = make_source(permitted_uses=("analytics",))
+    first = make_bar(source)
+    second = make_bar(source)
+
+    class InMemoryStore:
+        def __init__(self):
+            self.imports = []
+            self.conflicts = []
+            self.bars = []
+
+        def transaction(self):
+            return nullcontext()
+
+        def begin_ingestion_run(self, **kwargs):
+            pass
+
+        def record_raw_response(self, **kwargs):
+            pass
+
+        def begin_import(self, batch):
+            self.imports.append(batch)
+
+        def get_daily_bar(self, source_id, instrument_code, trade_date):
+            return None
+
+        def record_conflict(self, **kwargs):
+            self.conflicts.append(kwargs)
+
+        def upsert_quote(self, source_id, quote):
+            pass
+
+        def add_daily_bars(self, rows, batch_id):
+            self.bars.extend(rows)
+
+        def complete_import(self, batch):
+            self.imports[-1] = batch
+
+        def complete_ingestion_run(self, **kwargs):
+            pass
+
+    class Provider:
+        last_raw_payload = None
+
+        def fetch_daily_bars(self, query):
+            return DailyBarBatch(
+                source_code="DSE_OFFICIAL",
+                fetched_at=NOW,
+                request_reference="fixture-request",
+                records=(first, second),
+            )
+
+    store = InMemoryStore()
+    result = MarketDataIngestionService(store, Provider(), source).run(
+        instrument_code="TEST",
+        start_date=date(2026, 12, 1),
+        end_date=date(2026, 12, 7),
+    )
+
+    assert len(store.bars) == 1
+    assert result["duplicates"] == 1
+    assert result["conflicts"] == 0
