@@ -131,6 +131,43 @@
   margin-bottom: 15px;
 }
 
+.risk-chart-source {
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 3px;
+  border: 1px solid #e6ece9;
+  border-radius: 7px;
+  background: #f7faf8;
+  padding: 3px;
+}
+
+.risk-chart-source button {
+  min-height: 29px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  padding: 5px 8px;
+  color: #788a85;
+  cursor: pointer;
+  font-size: 9px;
+}
+
+.risk-chart-source button[aria-pressed="true"] {
+  background: #fff;
+  color: #286f63;
+  box-shadow: 0 1px 3px rgba(30, 60, 50, .12);
+}
+
+.risk-chart-source button:focus-visible {
+  outline: 2px solid #4a9b8a;
+  outline-offset: 2px;
+}
+
+.risk-chart-source button:disabled {
+  color: #aab4b1;
+  cursor: not-allowed;
+}
+
 .risk-section-heading h2 {
   margin: 6px 0 4px;
   color: #233b45;
@@ -644,6 +681,14 @@
   width: 100%;
   height: auto;
   overflow: visible;
+}
+
+.risk-observation-line {
+  fill: none;
+  stroke: #177c71;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .risk-chart-grid {

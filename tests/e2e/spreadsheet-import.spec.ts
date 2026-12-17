@@ -189,6 +189,19 @@ test("portfolio risk imports weights and aligned returns", async ({ page }) => {
     asset_returns: [["0.01", "0.02", "0.03"], ["-0.01", "0.03", "0.04"]],
     weights: ["0.55", "0.45"],
   });
+  const userReturnsSource = page.getByRole("button", { name: "Your calculated returns" });
+  await expect(userReturnsSource).toBeEnabled();
+  await userReturnsSource.click();
+  await expect(page.getByRole("img", {
+    name: "Portfolio performance index from supplied return observations",
+  })).toBeVisible();
+  await expect(page.getByRole("button", { name: "3 obs." })).toBeVisible();
+  await expect(page.locator(
+    'svg[aria-label="Portfolio performance index from supplied return observations"] g[aria-label^="Observation 3: index"]',
+  )).toBeVisible();
+  await expect(page.getByText(/Charts use your supplied returns/)).toBeVisible();
+  await returnTable.getByLabel("Weight (decimal) row 1").fill("0.56");
+  await expect(userReturnsSource).toBeDisabled();
   const scenarioTable = page.getByLabel("Editable portfolio weights and scenario shocks");
   await expect(scenarioTable.getByLabel("Portfolio weight (%) row 1")).toHaveValue("24");
   await expect(scenarioTable.getByLabel("Portfolio weight (%) row 6")).toHaveValue("10");

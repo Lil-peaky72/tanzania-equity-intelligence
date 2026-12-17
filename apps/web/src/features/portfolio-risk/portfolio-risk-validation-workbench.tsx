@@ -13,6 +13,7 @@ import {
   SpreadsheetImport,
 } from "@/components/spreadsheet-import-component";
 import "./portfolio-risk-validation-workbench.css";
+import type { PortfolioRiskDataset } from "./types";
 
 type PortfolioInputRow = {
   assetId: string;
@@ -68,7 +69,11 @@ function formatPercent(value: string | null): string {
   return Number.isFinite(n) ? `${(n * 100).toLocaleString("en-TZ", { maximumFractionDigits: 4 })}%` : value;
 }
 
-export function PortfolioRiskValidationWorkbench() {
+export function PortfolioRiskValidationWorkbench({
+  onPortfolioCalculated,
+}: {
+  onPortfolioCalculated: (dataset: PortfolioRiskDataset | null) => void;
+}) {
   const [inputRows, setInputRows] = useState<PortfolioInputRow[]>([]);
   const [targetReturnRows, setTargetReturnRows] = useState<string[]>([]);
   const [result, setResult] = useState<PortfolioRiskResult | null>(null);
@@ -85,6 +90,12 @@ export function PortfolioRiskValidationWorkbench() {
   const inputPreviewRows = inputRows.map((row) => [row.assetId, row.weight, ...row.returns]);
 
   function updatePortfolioCell(rowIndex: number, columnIndex: number, value: string) {
+    onPortfolioCalculated(null);
+    setResult(null);
+    setReport(null);
+    setError("");
+    setFrontier(null);
+    setFrontierError("");
     setInputRows((current) => {
       const next = current.map((row) => ({ ...row, returns: [...row.returns] }));
       while (next.length <= rowIndex) next.push({ assetId: "", weight: "", returns: [] });
@@ -103,6 +114,8 @@ export function PortfolioRiskValidationWorkbench() {
   }
 
   function updateTargetReturn(rowIndex: number, value: string) {
+    setFrontier(null);
+    setFrontierError("");
     setTargetReturnRows((current) => {
       const next = [...current];
       while (next.length <= rowIndex) next.push("");
@@ -145,8 +158,11 @@ export function PortfolioRiskValidationWorkbench() {
       weight: row.weight,
       returns: row.returns,
     })));
+    onPortfolioCalculated(null);
     setResult(null);
     setReport(null);
+    setFrontier(null);
+    setFrontierError("");
     setError("");
   }
 
@@ -155,6 +171,7 @@ export function PortfolioRiskValidationWorkbench() {
     setError("");
     setResult(null);
     setReport(null);
+    onPortfolioCalculated(null);
     try {
       const populatedRows = inputRows.filter((row) =>
         row.assetId.trim() || row.weight.trim() || row.returns.some((value) => value.trim()),
@@ -171,6 +188,17 @@ export function PortfolioRiskValidationWorkbench() {
       >("portfolio/risk", { asset_returns: assetReturns, weights });
       setResult(response.result);
       setReport(response.validation_report ?? null);
+      const calculatedWeights = response.result.asset_weights.map(Number);
+      const assetReturnsAsNumbers = assetReturns.map((series) => series.map(Number));
+      const periodCount = assetReturnsAsNumbers[0]?.length ?? 0;
+      const portfolioReturns = Array.from({ length: periodCount }, (_, periodIndex) =>
+        assetReturnsAsNumbers.reduce(
+          (total, returns, assetIndex) =>
+            total + calculatedWeights[assetIndex] * returns[periodIndex],
+          0,
+        ),
+      );
+      onPortfolioCalculated({ portfolioReturns });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Portfolio risk calculation failed.");
     } finally {
