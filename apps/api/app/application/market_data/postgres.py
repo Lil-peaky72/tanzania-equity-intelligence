@@ -10,6 +10,8 @@ import os
 from uuid import UUID
 
 import psycopg
+
+from app.application.db import connect_database
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
@@ -34,7 +36,7 @@ class PostgresMarketDataImportStore:
     def transaction(self):
         if self._connection.get() is not None:
             raise RuntimeError("Nested market-data transactions are not supported.")
-        with psycopg.connect(self._database_url, row_factory=dict_row) as conn:
+        with connect_database(self._database_url, row_factory=dict_row) as conn:
             token = self._connection.set(conn)
             try:
                 with conn.transaction():
@@ -46,7 +48,7 @@ class PostgresMarketDataImportStore:
         active = self._connection.get()
         if active is not None:
             return active.execute(sql, params).fetchall()
-        with psycopg.connect(self._database_url, row_factory=dict_row) as conn:
+        with connect_database(self._database_url, row_factory=dict_row) as conn:
             return conn.execute(sql, params).fetchall()
 
     def _execute(self, sql: str, params=(), *, returning=False):
@@ -54,7 +56,7 @@ class PostgresMarketDataImportStore:
         if active is not None:
             cursor = active.execute(sql, params)
             return cursor.fetchone() if returning else None
-        with psycopg.connect(self._database_url, row_factory=dict_row) as conn:
+        with connect_database(self._database_url, row_factory=dict_row) as conn:
             cursor = conn.execute(sql, params)
             return cursor.fetchone() if returning else None
 
