@@ -438,7 +438,11 @@ export function RecommendationCenter() {
                   <input type="datetime-local" value={draft.asOf} onChange={event => update("asOf", event.target.value)} required />
                 </label>
               </div>
-              <section className={`recommendation-readiness ${readiness.canScore ? "ready" : ""}`} aria-live="polite">
+              <section
+                className={`recommendation-readiness ${readiness.canScore ? "ready" : "warning"}`}
+                aria-live={readiness.canScore ? "polite" : "assertive"}
+                role={readiness.canScore ? "status" : "alert"}
+              >
                 <div>
                   <strong>{readiness.canScore ? "Ready to calculate" : "Evidence still needed before a scored view"}</strong>
                   <span>{readiness.coverage}% estimated factor coverage · valuation and financial quality are required · minimum coverage 70%</span>
@@ -523,7 +527,11 @@ export function RecommendationCenter() {
               <article className="recommendation-result-card" key={report.issuer_code}>
                 <header>
                   <div><div className="recommendation-kicker">{result.issuer_code} · PERIOD {report.period_start} — {report.period_end}</div><h3>{result.issuer_code}</h3></div>
-                  <div className={`recommendation-action recommendation-action-${result.action.toLowerCase().replaceAll(" ", "-")}`}>
+                  <div
+                    className={`recommendation-action recommendation-action-${result.action.toLowerCase().replaceAll(" ", "-")}`}
+                    role="status"
+                    aria-label={`${result.action} recommendation${result.score === null ? "" : `, score ${result.score} out of 100`}`}
+                  >
                     <span>{result.action}</span>
                     <strong>{result.score ?? "—"}<small>{result.score === null ? "" : " / 100"}</small></strong>
                   </div>
@@ -533,12 +541,12 @@ export function RecommendationCenter() {
                   <span>Confidence / data coverage <strong>{result.confidence_pct}%</strong></span>
                   <span>Methodology <strong>{result.methodology_version}</strong></span>
                 </div>
-                <div className="recommendation-category-list">
+                <div className="recommendation-category-list" aria-label="All weighted evidence results">
                   {result.categories.map(category => (
-                    <section key={category.name}>
+                    <section className={category.score === null ? "recommendation-category-unscored" : ""} key={category.name}>
                       <div className="recommendation-category-heading">
                         <strong>{readableName(category.name)}</strong><span>{category.weight_pct}% weight</span>
-                        <b>{category.score === null ? "Not scored" : `${category.score} / 100`}</b>
+                        <b role={category.score === null ? "status" : undefined}>{category.score === null ? "Not scored · missing evidence" : `${category.score} / 100`}</b>
                       </div>
                       <p>{category.explanation}</p>
                       {category.metrics.length ? <ul>
@@ -559,7 +567,14 @@ export function RecommendationCenter() {
                 </div>
                 <details className="recommendation-thresholds" open>
                   <summary>Decision rationale and thresholds</summary>
-                  <ul>{result.reasons.map((reason, index) => <li key={`${index}-${reason}`}>{reason}</li>)}</ul>
+                  <ul>{result.reasons.map((reason, index) => (
+                    <li
+                      className={reason.toLowerCase().startsWith("insufficient data") ? "recommendation-reason-warning" : undefined}
+                      key={`${index}-${reason}`}
+                    >
+                      {reason}
+                    </li>
+                  ))}</ul>
                   <p>{result.thresholds.score_formula} {result.thresholds.confidence_formula}</p>
                 </details>
                 <p className="recommendation-disclaimer">Rule-based research output, not personal investment advice. Verify every source and timestamp before relying on or distributing this result.</p>

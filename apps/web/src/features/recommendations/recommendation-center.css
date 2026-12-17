@@ -17,12 +17,13 @@
 .recommendation-weight-grid strong{color:#38545a;font-size:10px}
 .recommendation-weight-grid small{color:#83938f;font-size:8px;line-height:1.4}
 .recommendation-method-note{margin:9px 0 0}
-.recommendation-readiness{display:grid;gap:7px;padding:12px 14px;border:1px solid #eadfbd;border-radius:8px;background:#fffaf0}
+.recommendation-readiness{display:grid;gap:7px;padding:12px 14px;border:1px solid #e8bcbc;border-radius:8px;background:#fff2f2}
 .recommendation-readiness.ready{border-color:#d4e9e1;background:#edf7f2}
 .recommendation-readiness>div{display:grid;gap:4px}
-.recommendation-readiness strong{color:#755b20;font-size:10px}
+.recommendation-readiness strong{color:#a73535;font-size:10px}
 .recommendation-readiness.ready strong{color:#27675c}
-.recommendation-readiness span,.recommendation-readiness ul{margin:0;color:#7a7768;font-size:9px;line-height:1.55}
+.recommendation-readiness span,.recommendation-readiness ul{margin:0;color:#973f3f;font-size:9px;line-height:1.55}
+.recommendation-readiness.ready span,.recommendation-readiness.ready ul{color:#6c837c}
 .recommendation-readiness ul{padding-left:17px}
 .recommendation-form{display:grid;gap:16px}
 .recommendation-panel-heading{align-items:center}
@@ -53,22 +54,23 @@
 .recommendation-result-card{overflow:hidden;border:1px solid #e0e9e6;border-radius:10px;background:#fff}
 .recommendation-result-card>header{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:17px 19px;border-bottom:1px solid #edf1ef}
 .recommendation-result-card h3{margin:5px 0 0;color:#213d47;font-size:19px}
-.recommendation-action{display:grid;justify-items:end;gap:3px}
-.recommendation-action>span{font-size:9px;font-weight:800;letter-spacing:.08em}
-.recommendation-action>strong{font-size:17px}
+.recommendation-action{display:grid;justify-items:center;gap:3px;min-width:106px;padding:9px 13px;border:1px solid transparent;border-radius:9px}
+.recommendation-action>span{font-size:10px;font-weight:800;letter-spacing:.08em}
+.recommendation-action>strong{font-size:18px}
 .recommendation-action small{font-size:9px;font-weight:500}
-.recommendation-action-buy{color:#247a63}
-.recommendation-action-hold{color:#92752e}
-.recommendation-action-sell{color:#a84949}
-.recommendation-action-insufficient-data{color:#72827f}
+.recommendation-action-buy{border-color:#b8dfc7;background:#e8f5ed;color:#17633e}
+.recommendation-action-hold{border-color:#cdd7d3;background:#fff;color:#425b56}
+.recommendation-action-sell,.recommendation-action-insufficient-data{border-color:#e8bcbc;background:#fff0f0;color:#a52f35}
 .recommendation-result-meta{display:flex;flex-wrap:wrap;gap:8px 19px;padding:12px 19px;background:#fafcfb;color:#7e908b;font-size:9px}
 .recommendation-result-meta strong{color:#48635e;font-weight:700}
 .recommendation-category-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding:14px 19px}
 .recommendation-category-list>section{min-width:0;padding:11px;border:1px solid #e9efec;border-radius:7px}
+.recommendation-category-list>.recommendation-category-unscored{border-color:#e8bcbc;background:#fff7f7}
 .recommendation-category-heading{display:grid;grid-template-columns:1fr auto;gap:5px 10px;align-items:center}
 .recommendation-category-heading strong{color:#3a555a;font-size:10px;text-transform:capitalize}
 .recommendation-category-heading span{color:#82918d;font-size:8px}
 .recommendation-category-heading b{grid-column:1/-1;color:#2f6960;font-size:10px}
+.recommendation-category-unscored .recommendation-category-heading b{color:#a52f35}
 .recommendation-category-list p{margin:8px 0;color:#70817d;font-size:9px;line-height:1.5}
 .recommendation-category-list ul,.recommendation-thresholds ul{margin:0;padding-left:16px;color:#6b7e79;font-size:8px;line-height:1.65}
 .recommendation-category-list li{overflow-wrap:anywhere}
@@ -77,6 +79,7 @@
 .recommendation-thresholds{margin:0 19px;padding:11px 0;border-top:1px solid #edf1ef;color:#536c67}
 .recommendation-thresholds summary{font-size:9px;font-weight:700;cursor:pointer}
 .recommendation-thresholds ul{margin:9px 0}
+.recommendation-thresholds li.recommendation-reason-warning{color:#a52f35;font-weight:700}
 .recommendation-thresholds p,.recommendation-disclaimer{color:#8a9894;font-size:8px;line-height:1.5}
 .recommendation-disclaimer{margin:0;padding:0 19px 14px}
 @media(max-width:850px){.recommendation-weight-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.recommendation-input-group{grid-template-columns:repeat(2,minmax(0,1fr))}}

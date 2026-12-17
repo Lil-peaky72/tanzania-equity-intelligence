@@ -43,6 +43,103 @@ test("legacy DCF route opens the DCF method inside Valuation Studio", async ({ p
   await expect(page.getByRole("link", { name: "DCF Valuation", exact: true })).not.toHaveAttribute("aria-current", "page");
 });
 
+test("recommendation outcomes use distinct colours while keeping evidence visible", async ({ page }) => {
+  const actions: Record<string, string> = {
+    BUY: "BUY",
+    HOLD: "HOLD",
+    SELL: "SELL",
+    WARN: "INSUFFICIENT DATA",
+  };
+  await page.route("**/api/research-auth/session", route => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ user: { id: "analyst-1", email: "analyst@example.test" } }),
+  }));
+  await page.route("**/api/issuer-reports", route => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify(Object.keys(actions).map(issuer_code => ({
+      id: `report-${issuer_code}`,
+      issuer_code,
+      title: `${issuer_code} annual report`,
+      period_type: "annual",
+      period_start: "2025-01-01",
+      period_end: "2025-12-31",
+      consolidation_scope: "consolidated",
+      reporting_currency: "TZS",
+      registered_by: "analyst-1",
+      registered_at: "2026-01-01T00:00:00Z",
+    }))),
+  }));
+  await page.route("**/api/calculations/recommendation", async route => {
+    const request = route.request().postDataJSON() as { issuer_code: string };
+    const action = actions[request.issuer_code];
+    const insufficient = action === "INSUFFICIENT DATA";
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        calculation: "buy_hold_sell_recommendation",
+        methodology_version: "1.0.0",
+        result: {
+          issuer_code: request.issuer_code,
+          company_name: request.issuer_code,
+          action,
+          score: insufficient ? null : "82",
+          confidence_pct: insufficient ? "50" : "75",
+          data_coverage_pct: insufficient ? "50" : "75",
+          as_of: "2026-12-17T04:00:00Z",
+          methodology_version: "1.0.0",
+          categories: [{
+            name: "valuation",
+            weight_pct: "35",
+            score: insufficient ? null : "82",
+            weighted_contribution: insufficient ? null : "28.7",
+            explanation: insufficient ? "Insufficient data: no sourced valuation upside is available." : "Sourced valuation evidence.",
+            thresholds: { buy: "score threshold" },
+            metrics: [],
+          }],
+          reasons: insufficient
+            ? ["Insufficient data: no sourced valuation upside is available."]
+            : [`${action}: weighted score 82/100.`],
+          thresholds: {
+            action_score_bands: { BUY: "75+", HOLD: "45–74.99", SELL: "<45" },
+            minimum_data_coverage_pct: "70",
+            required_categories: ["valuation", "financial_quality"],
+            weighting: { valuation: "35" },
+            score_formula: "Weighted average score.",
+            confidence_formula: "Completed evidence weight.",
+          },
+        },
+      }),
+    });
+  });
+
+  await page.goto("/recommendations");
+  await expect(page.locator(".recommendation-readiness")).toContainText("Evidence still needed");
+  await expect(page.locator(".recommendation-readiness")).toHaveCSS("background-color", "rgb(255, 242, 242)");
+
+  for (const [issuer, action] of Object.entries(actions)) {
+    await page.getByLabel("Authorized issuer report").selectOption(`report-${issuer}`);
+    await page.getByRole("button", { name: "Calculate recommendation" }).click();
+    await expect(page.getByRole("status", { name: new RegExp(action) })).toBeVisible();
+  }
+
+  const buy = page.locator(".recommendation-action-buy");
+  const hold = page.locator(".recommendation-action-hold");
+  const sell = page.locator(".recommendation-action-sell");
+  const warning = page.locator(".recommendation-action-insufficient-data");
+  await expect(buy).toHaveCSS("background-color", "rgb(232, 245, 237)");
+  await expect(hold).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(sell).toHaveCSS("background-color", "rgb(255, 240, 240)");
+  await expect(warning).toHaveCSS("color", "rgb(165, 47, 53)");
+  await expect(page.locator('[aria-label="All weighted evidence results"]')).toHaveCount(4);
+  await expect(page.getByText("Sourced valuation evidence.")).toHaveCount(3);
+  await expect(page.getByText("Not scored · missing evidence")).toBeVisible();
+  await expect(page.getByText("Insufficient data: no sourced valuation upside is available.").last()).toHaveCSS("color", "rgb(165, 47, 53)");
+  await expect(page.locator(".recommendation-thresholds[open]")).toHaveCount(4);
+});
+
 for (const viewport of viewports) {
   test.describe(viewport.name, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } });
