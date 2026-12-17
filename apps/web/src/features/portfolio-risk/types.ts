@@ -29,3 +29,7 @@ export interface StressScenarioResult {
   methodVersion: string;
   source: "demo" | "engine";
 }
+
+export interface PortfolioRiskDataset {
+  portfolioReturns: number[];
+}

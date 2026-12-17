@@ -35,7 +35,12 @@ import {
   SCENARIO_PRESETS,
   SECTOR_EXPOSURES,
 } from "./demo-data";
-import type { ScenarioKind, StressScenario, StressScenarioResult } from "./types";
+import type {
+  PortfolioRiskDataset,
+  ScenarioKind,
+  StressScenario,
+  StressScenarioResult,
+} from "./types";
 import { PortfolioRiskValidationWorkbench } from "./portfolio-risk-validation-workbench";
 
 const STORAGE_KEY = "tei.portfolio-risk.scenarios.v1";
@@ -205,23 +210,137 @@ function chartCoordinates(
   }));
 }
 
+function observationSeries(dataset: PortfolioRiskDataset) {
+  let value = 100;
+  let peak = 100;
+  const points = [{ period: 0, value, drawdown: 0 }];
+  dataset.portfolioReturns.forEach((periodReturn, index) => {
+    value *= 1 + periodReturn;
+    peak = Math.max(peak, value);
+    points.push({
+      period: index + 1,
+      value,
+      drawdown: peak === 0 ? 0 : ((value / peak) - 1) * 100,
+    });
+  });
+  return points;
+}
+
+function observationDrawdownSummary(dataset: PortfolioRiskDataset) {
+  const points = observationSeries(dataset);
+  const troughIndex = points.reduce(
+    (lowestIndex, point, index) =>
+      point.drawdown < points[lowestIndex].drawdown ? index : lowestIndex,
+    0,
+  );
+  if (troughIndex === 0) {
+    return { peak: "No drawdown", trough: "—", recovery: "No drawdown observed" };
+  }
+  const priorPeak = points
+    .slice(0, troughIndex)
+    .reduce((peak, point) => point.value > peak.value ? point : peak, points[0]);
+  const recoveryIndex = points.findIndex(
+    (point, index) => index > troughIndex && point.value >= priorPeak.value,
+  );
+  return {
+    peak: `Observation ${priorPeak.period}`,
+    trough: `Observation ${points[troughIndex].period}`,
+    recovery: recoveryIndex < 0
+      ? "Not recovered in supplied observations"
+      : `Observation ${points[recoveryIndex].period}`,
+  };
+}
+
+function observationRangeLength(range: (typeof RANGE_OPTIONS)[number], count: number) {
+  if (range === "ALL") return count;
+  if (range === "3M") return 3;
+  if (range === "6M") return 6;
+  return 12;
+}
+
+function ObservationChart({
+  points,
+  kind,
+}: {
+  points: ReturnType<typeof observationSeries>;
+  kind: "performance" | "drawdown";
+}) {
+  const values = points.map((point) => kind === "performance" ? point.value : point.drawdown);
+  const minimum = kind === "performance" ? Math.min(...values) : Math.min(...values, 0);
+  const maximum = kind === "performance" ? Math.max(...values) : 0;
+  const coordinates = chartCoordinates(values, 760, 150, minimum, maximum);
+  const path = coordinates
+    .map((point, index) => `${index === 0 ? "M" : "L"} ${point.x} ${point.y}`)
+    .join(" ");
+  const description = kind === "performance"
+    ? "Normalized portfolio index calculated by compounding the supplied weighted period returns, starting at 100."
+    : "Portfolio drawdown calculated from compounded supplied weighted period returns; no calendar dates were provided.";
+
+  return (
+    <svg
+      aria-label={kind === "performance"
+        ? "Portfolio performance index from supplied return observations"
+        : "Portfolio drawdown from supplied return observations"}
+      className={`risk-chart ${kind === "drawdown" ? "risk-drawdown-chart" : ""}`}
+      role="img"
+      viewBox="0 0 760 150"
+    >
+      <title>{kind === "performance" ? "Portfolio index from supplied returns" : "Drawdown from supplied returns"}</title>
+      <desc>{description}</desc>
+      {[0, 1, 2].map((line) => {
+        const y = 16 + line * 42;
+        return <line className="risk-chart-grid" key={line} x1="46" x2="734" y1={y} y2={y} />;
+      })}
+      {kind === "drawdown" && <path className="risk-drawdown-area" d={`${path} L 734 16 L 46 16 Z`} />}
+      <path className={kind === "drawdown" ? "risk-drawdown-line" : "risk-observation-line"} d={path} />
+      {coordinates.map((point, index) => (
+        <g
+          aria-label={`Observation ${points[index].period}: ${kind === "performance"
+            ? `index ${points[index].value.toFixed(2)}`
+            : `drawdown ${points[index].drawdown.toFixed(2)}%`}`}
+          key={points[index].period}
+          role="img"
+        >
+          <circle className="risk-drawdown-point" cx={point.x} cy={point.y} r="3" />
+        </g>
+      ))}
+      <text className="risk-chart-axis" x="46" y="146">
+        Observation {points[0]?.period ?? 0}
+      </text>
+      <text className="risk-chart-axis" textAnchor="end" x="734" y="146">
+        Observation {points.at(-1)?.period ?? 0}
+      </text>
+    </svg>
+  );
+}
+
 function PerformanceChart({
   range,
   onRangeChange,
+  dataset,
 }: {
   range: (typeof RANGE_OPTIONS)[number];
   onRangeChange: (range: (typeof RANGE_OPTIONS)[number]) => void;
+  dataset: PortfolioRiskDataset | null;
 }) {
-  const points = PERFORMANCE_SERIES.slice(-RANGE_LENGTH[range]);
-  const chartData = points.map((point) => ({
-    time: `${point.date}-01` as const,
-    value: point.value,
-  }));
+  const actualSeries = dataset ? observationSeries(dataset) : null;
+  const actualPoints = actualSeries
+    ? actualSeries.slice(
+        -observationRangeLength(range, dataset?.portfolioReturns.length ?? 0) - 1,
+      )
+    : null;
+  const samplePoints = actualPoints ? null : PERFORMANCE_SERIES.slice(-RANGE_LENGTH[range]);
+  const chartData = actualSeries
+    ? []
+    : (samplePoints ?? []).map((point) => ({
+        time: `${point.date}-01` as const,
+        value: point.value,
+      }));
 
   return (
     <figure className="risk-chart-figure">
-      <div className="risk-chart-controls" role="group" aria-label="Performance date range">
-        <span>Sample period</span>
+      <div className="risk-chart-controls" role="group" aria-label="Performance observation range">
+        <span>{dataset ? "Observation window" : "Sample period"}</span>
         <div className="risk-range-switch">
           {RANGE_OPTIONS.map((option) => (
             <button
@@ -231,20 +350,28 @@ function PerformanceChart({
               onClick={() => onRangeChange(option)}
               type="button"
             >
-              {option}
+              {dataset && option !== "ALL"
+                ? `${observationRangeLength(option, dataset.portfolioReturns.length)} obs.`
+                : option}
             </button>
           ))}
         </div>
       </div>
-      <TEILineChart
-        data={chartData}
-        ariaLabel="Interactive fictional portfolio performance index"
-        height={230}
-        unavailableMessage="Performance series unavailable"
-        valueFormatter={(value) => value.toFixed(1)}
-      />
+      {actualPoints
+        ? <ObservationChart kind="performance" points={actualPoints} />
+        : (
+          <TEILineChart
+            data={chartData}
+            ariaLabel="Interactive fictional portfolio performance index"
+            height={230}
+            unavailableMessage="Performance series unavailable"
+            valueFormatter={(value) => value.toFixed(1)}
+          />
+        )}
       <figcaption className="risk-chart-caption">
-        Normalised index · start = 100 · sample values only
+        {dataset
+          ? "Compounded weighted simple returns · weights reapplied each observation · normalized start = 100 · input order (not calendar dates)"
+          : "Normalised index · start = 100 · sample values only"}
       </figcaption>
     </figure>
   );
@@ -252,9 +379,27 @@ function PerformanceChart({
 
 function DrawdownChart({
   range,
+  dataset,
 }: {
   range: (typeof RANGE_OPTIONS)[number];
+  dataset: PortfolioRiskDataset | null;
 }) {
+  const actualSeries = dataset ? observationSeries(dataset) : null;
+  const actualPoints = actualSeries
+    ? actualSeries.slice(
+        -observationRangeLength(range, dataset?.portfolioReturns.length ?? 0) - 1,
+      )
+    : null;
+  if (actualPoints) {
+    return (
+      <figure className="risk-chart-figure risk-drawdown-figure">
+        <ObservationChart kind="drawdown" points={actualPoints} />
+        <figcaption className="risk-chart-caption">
+          Calculated from supplied returns · drawdown from prior compounded peak
+        </figcaption>
+      </figure>
+    );
+  }
   const points = PERFORMANCE_SERIES.slice(-RANGE_LENGTH[range]);
   const values = points.map((point) => point.drawdown);
   const coordinates = chartCoordinates(values, 760, 150, -10, 0);
@@ -334,6 +479,9 @@ function MetricCard({
 
 export function PortfolioRiskWorkspace() {
   const [range, setRange] = useState<(typeof RANGE_OPTIONS)[number]>("1Y");
+  const [portfolioDataset, setPortfolioDataset] = useState<PortfolioRiskDataset | null>(null);
+  const [chartSource, setChartSource] = useState<"demo" | "user">("demo");
+  const selectedChartDataset = chartSource === "user" ? portfolioDataset : null;
   const storedScenarioText = useSyncExternalStore(
     subscribeToScenarioStorage,
     getScenarioSnapshot,
@@ -370,6 +518,13 @@ export function PortfolioRiskWorkspace() {
     () => scenarios.filter((scenario) => comparisonIds.includes(scenario.id)),
     [comparisonIds, scenarios],
   );
+  const selectedDrawdownSummary = selectedChartDataset
+    ? observationDrawdownSummary(selectedChartDataset)
+    : {
+        peak: DEMO_PORTFOLIO.drawdownPeak,
+        trough: DEMO_PORTFOLIO.drawdownTrough,
+        recovery: DEMO_PORTFOLIO.recovery,
+      };
 
   function updateScenarioList(
     update: (current: StressScenario[]) => StressScenario[],
@@ -578,7 +733,10 @@ export function PortfolioRiskWorkspace() {
             <strong>Portfolio risk</strong>
           </div>
           <div className="topbar-actions">
-            <div className="environment-pill"><span /> DEMO DATA</div>
+            <div className="environment-pill">
+              <span />
+              {chartSource === "user" ? "USER CHARTS · DEMO FIXTURES" : "DEMO DATA"}
+            </div>
             <div className="avatar" aria-label="Guest workspace">G</div>
           </div>
         </header>
@@ -608,7 +766,12 @@ export function PortfolioRiskWorkspace() {
             <span className="risk-integrity-status"><ShieldCheck size={14} /> EXAMPLE ONLY</span>
           </section>
 
-          <PortfolioRiskValidationWorkbench />
+          <PortfolioRiskValidationWorkbench
+            onPortfolioCalculated={(dataset) => {
+              setPortfolioDataset(dataset);
+              if (!dataset) setChartSource("demo");
+            }}
+          />
 
           <section aria-labelledby="portfolio-overview-title" className="risk-section" id="portfolio-overview">
             <div className="risk-section-heading">
@@ -839,10 +1002,32 @@ export function PortfolioRiskWorkspace() {
             <div className="risk-section-heading">
               <div>
                 <span className="eyebrow">03 · DRAWDOWN ANALYSIS</span>
-                <h2 id="drawdown-title">Performance through the cycle</h2>
-                <p>Explore the sample portfolio index and its peak-to-trough declines.</p>
+                <h2 id="drawdown-title">
+                  {selectedChartDataset ? "Performance by observation" : "Performance through the cycle"}
+                </h2>
+                <p>
+                  {selectedChartDataset
+                    ? "Charts use your supplied returns and weights reapplied each period. Other portfolio panels and the scenario laboratory remain fictional demonstration data."
+                    : "Explore the sample portfolio index and its peak-to-trough declines."}
+                </p>
               </div>
-              <span className="risk-source-chip">Synthetic monthly path</span>
+              <div className="risk-chart-source" role="group" aria-label="Portfolio chart data source">
+                <button
+                  aria-pressed={chartSource === "demo"}
+                  onClick={() => setChartSource("demo")}
+                  type="button"
+                >
+                  Demo sample
+                </button>
+                <button
+                  aria-pressed={chartSource === "user"}
+                  disabled={!portfolioDataset}
+                  onClick={() => setChartSource("user")}
+                  type="button"
+                >
+                  Your calculated returns
+                </button>
+              </div>
             </div>
 
             <div className="risk-performance-grid">
@@ -850,11 +1035,19 @@ export function PortfolioRiskWorkspace() {
                 <div className="risk-panel-heading">
                   <div>
                     <h3>Portfolio performance</h3>
-                    <p>Illustrative cumulative performance, normalised to 100</p>
+                    <p>
+                      {selectedChartDataset
+                        ? "Cumulative weighted returns, normalized to 100"
+                        : "Illustrative cumulative performance, normalised to 100"}
+                    </p>
                   </div>
                   <TrendingUpIcon />
                 </div>
-                <PerformanceChart range={range} onRangeChange={setRange} />
+                <PerformanceChart
+                  dataset={selectedChartDataset}
+                  range={range}
+                  onRangeChange={setRange}
+                />
               </article>
 
               <article className="risk-panel risk-drawdown-panel">
@@ -865,11 +1058,11 @@ export function PortfolioRiskWorkspace() {
                   </div>
                   <ArrowDownRight size={17} />
                 </div>
-                <DrawdownChart range={range} />
+                <DrawdownChart dataset={selectedChartDataset} range={range} />
                 <div className="risk-peak-summary">
-                  <div><span>Peak</span><strong>{DEMO_PORTFOLIO.drawdownPeak}</strong></div>
-                  <div><span>Trough</span><strong>{DEMO_PORTFOLIO.drawdownTrough}</strong></div>
-                  <div><span>Recovery</span><strong>{DEMO_PORTFOLIO.recovery}</strong></div>
+                  <div><span>Peak</span><strong>{selectedDrawdownSummary.peak}</strong></div>
+                  <div><span>Trough</span><strong>{selectedDrawdownSummary.trough}</strong></div>
+                  <div><span>Recovery</span><strong>{selectedDrawdownSummary.recovery}</strong></div>
                 </div>
               </article>
             </div>
@@ -1180,7 +1373,10 @@ export function PortfolioRiskWorkspace() {
             <div>
               <h2 id="method-notes-title">Assumptions, provenance &amp; limitations</h2>
               <p>
-                All charts and portfolio statistics are fixed fictional demonstration data. Scenarios are hypothetical, user-editable one-period simple-return shocks, not historical crisis reconstructions or forecasts. Scenario results are a weighted application of the specified asset shocks to the sample portfolio value. Real portfolio analysis requires dated, reviewed prices, verified weights, aligned returns, a documented benchmark and explicit currency and instrument assumptions.
+                {selectedChartDataset
+                  ? "Performance and drawdown charts compound weighted simple returns, reapplying your supplied weights each observation. The source and calendar dates are not independently verified. All other portfolio statistics, holdings and scenario data remain fictional demonstration fixtures."
+                  : "Charts and portfolio statistics are fixed fictional demonstration data. Enter and calculate aligned return inputs to use your own series in the performance and drawdown charts."}{" "}
+                Scenarios are hypothetical, user-editable one-period simple-return shocks, not historical crisis reconstructions or forecasts. Scenario results are a weighted application of the specified asset shocks to the sample portfolio value. Real portfolio analysis requires dated, reviewed prices, verified weights, aligned returns, a documented benchmark and explicit currency and instrument assumptions.
               </p>
               <p>
                 Scenario names and notes are stored only in this browser when saved. No portfolio holdings are uploaded to an external provider.
