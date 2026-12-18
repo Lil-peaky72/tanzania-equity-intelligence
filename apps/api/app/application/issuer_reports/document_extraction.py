@@ -221,7 +221,7 @@ def extract_financial_pdf(content: bytes, report: IssuerReport) -> ExtractionRes
         raise PDFExtractionError(f"PDF exceeds the {MAX_PDF_PAGES}-page automated extraction limit.")
 
     candidates: list[CandidateInput] = []
-    warnings: list[str] = "
+    warnings: list[str] = []
     financial_pages: list[int] = []
     ocr_pages: list[int] = []
     tables_detected = 0
