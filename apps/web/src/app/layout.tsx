@@ -25,7 +25,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body>
-        <Suspense fallback={<div className="tei-app-shell"><main className="tei-main">{children}</main></div>}>
+        <Suspense fallback={<div className="tei-app-shell"><section className="tei-main">{children}</section></div>}>
           <TeiAppShell>{children}</TeiAppShell>
         </Suspense>
       </body>
