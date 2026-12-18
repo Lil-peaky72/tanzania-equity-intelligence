@@ -27,7 +27,7 @@ TEI is organised as a modular monolith with explicit domain boundaries:
 
 The API exposes stateless, versioned calculation endpoints. The web server proxies permitted calculation requests and keeps the service credential server-side. The calculation service uses the `X-TEI-API-Key` header and fails closed when `TEI_API_SHARED_SECRET` is not configured. This is service-to-service protection, not end-user identity or role-based authorization.
 
-See [System Architecture](docs/architecture/overview.md), [Development Roadmap](docs/roadmap.md), and the [API guide](apps/api/README.md).
+See [System Architecture](docs/architecture/overview.md), [Automated Financial PDF Extraction](docs/architecture/automated-financial-pdf-extraction.md), [Development Roadmap](docs/roadmap.md), and the [API guide](apps/api/README.md).
 
 ## Development status — 8 December 2026
 
