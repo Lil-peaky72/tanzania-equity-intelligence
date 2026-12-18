@@ -171,12 +171,12 @@ export function FixedIncomeWorkspace() {
         </Link>
         <div className="workspace-switcher">
           <div className="workspace-icon"><Wallet size={17} /></div>
-          <div><strong>Fixed income lab</strong><span>Bond valuation and risk</span></div>
+          <div><strong>Bond calculation</strong><span>Bond valuation and risk</span></div>
         </div>
         <div className="nav-label">WORKSPACE</div>
-        <nav className="main-nav" aria-label="Fixed income navigation">
+        <nav className="main-nav" aria-label="Bond calculation navigation">
           <Link className="nav-item" href="/"><ArrowLeft size={17} /><span>Overview</span></Link>
-          <Link className="nav-item active" href="/fixed-income"><Calculator size={17} /><span>Fixed income lab</span><span className="active-dot" /></Link>
+          <Link className="nav-item active" href="/fixed-income"><Calculator size={17} /><span>Bond calculation</span><span className="active-dot" /></Link>
           <Link className="nav-item" href="/equity-valuation"><TrendingDown size={17} /><span>Equity valuation</span></Link>
         </nav>
         <div className="sidebar-bottom">
@@ -187,7 +187,7 @@ export function FixedIncomeWorkspace() {
 
       <section className="main-area">
         <header className="topbar">
-          <div className="breadcrumb"><Link href="/">Workspace</Link><span className="crumb-separator">/</span><strong>Fixed income</strong></div>
+          <div className="breadcrumb"><Link href="/">Workspace</Link><span className="crumb-separator">/</span><strong>Bond calculation</strong></div>
           <div className="topbar-actions"><div className="environment-pill"><span /> DEVELOPMENT</div><div className="avatar" aria-label="Guest workspace">G</div></div>
         </header>
 

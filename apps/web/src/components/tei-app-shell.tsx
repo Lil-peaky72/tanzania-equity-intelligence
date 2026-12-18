@@ -32,7 +32,7 @@ const navigationGroups = [
     items: [
       { label: "Market Intelligence Centre", href: "/market-intelligence", icon: ChartNoAxesCombined },
       { label: "Stock Screener", href: "/equity-screener", icon: Search },
-      { label: "Fixed Income", href: "/fixed-income", icon: Landmark },
+      { label: "Bond calculation", href: "/fixed-income", icon: Landmark },
     ],
   },
   {
