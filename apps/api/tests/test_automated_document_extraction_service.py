@@ -5,7 +5,7 @@ from uuid import uuid4
 import pytest
 
 from app.application.issuer_reports import (
-    ActorContext, AuthorizationError, InMemoryEvidenceObjectStore, InMemoryWorkflowStore,
+    ActorContext, AuthorizationError, ConflictError, InMemoryEvidenceObjectStore, InMemoryWorkflowStore,
     IssuerReportService, NotFoundError, RegisterEvidenceCommand, RegisterReportCommand, Role,
 )
 from app.application.issuer_reports.document_extraction import ExtractionResult
@@ -100,5 +100,5 @@ def test_extraction_rejects_wrong_evidence_and_non_analyst():
 def test_extraction_rejects_corrupt_private_object_hash():
     service, _, report, evidence = _seed()
     service._objects._objects[next(iter(service._objects._objects))] = b"%PDF-1.7\nchanged"
-    with pytest.raises(Exception, match="Stored evidence hash"):
+    with pytest.raises(ConflictError, match="Stored evidence hash"):
         service.extract_pdf(_ctx(), report.id, evidence.id)
