@@ -334,6 +334,15 @@ def extract_financial_pdf(content: bytes, report: IssuerReport) -> ExtractionRes
 
             # Text-layout fallback when PyMuPDF did not identify a table.
             if not page_candidates:
+                text_years = {int(year) for year in YEAR.findall(text)}
+                fallback_year = report.period_end.year
+                fallback_year_matched = fallback_year in text_years
+                if not fallback_year_matched and fallback_year - 1 in text_years:
+                    fallback_year -= 1
+                    fallback_year_matched = True
+                fallback_period = _period_for_year(report, fallback_year)
+                if fallback_period is None:
+                    fallback_period = (report.period_start, report.period_end)
                 for line_index, line in enumerate(text.splitlines(), start=1):
                     parts = re.split(r"\s{2,}|\t+", line.strip())
                     if len(parts) < 2:
@@ -348,7 +357,7 @@ def extract_financial_pdf(content: bytes, report: IssuerReport) -> ExtractionRes
                             label=label,
                             value_text=part,
                             report=report,
-                            period=(report.period_start, report.period_end),
+                            period=fallback_period,
                             page_number=page_number,
                             table_number=-1,
                             row_number=line_index,
@@ -356,7 +365,7 @@ def extract_financial_pdf(content: bytes, report: IssuerReport) -> ExtractionRes
                             bbox=None,
                             scale=scale,
                             ocr_used=used_ocr,
-                            header_year_matched=False,
+                            header_year_matched=fallback_year_matched,
                         )
                         if item is not None:
                             page_candidates.append(item)
