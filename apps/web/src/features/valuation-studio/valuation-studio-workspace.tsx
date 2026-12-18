@@ -248,47 +248,35 @@ function resultEntries(value: unknown, parent = ""): Array<{ label: string; valu
   return [{ label: parent, value }];
 }
 
-function resultGuidance(method: Method): { meaning: string; nextStep: string; badge: string; tone: string } {
+function resultStatus(method: Method): { badge: string; tone: string } {
   switch (method) {
     case "ddm":
       return {
-        meaning: "This estimates a share value from the dividend payments and growth assumptions you entered.",
-        nextStep: "Check the dividend forecast and cost of equity against dated, verified sources. Compare with a separately sourced market price; this result is not a recommendation.",
         badge: "Model estimate",
         tone: "calculated",
       };
     case "relative":
       return {
-        meaning: "These ratios compare the supplied company figures. Peer results depend on the companies and multiples you selected.",
-        nextStep: "Confirm peers use comparable reporting periods, accounting definitions, currency and capital structure before interpreting a multiple.",
         badge: "Comparison output",
         tone: "calculated",
       };
     case "asset-based":
       return {
-        meaning: "This is an arithmetic net-asset estimate from the figures entered, not a market price or a complete appraisal.",
-        nextStep: "Review asset valuations, liabilities, preferred claims and non-controlling interests using the same reporting date and consolidation scope.",
         badge: "Net-asset estimate",
         tone: "calculated",
       };
     case "irr":
       return {
-        meaning: "IRR estimates the annualized return implied by your dated investment cash flows. It is not intrinsic value.",
-        nextStep: "Review the timing and likelihood of each cash flow, compare NPV at a justified discount rate, and consider whether cash flows could imply multiple IRR solutions.",
         badge: "Investment return",
         tone: "caution",
       };
     case "sensitivity":
       return {
-        meaning: "Each output shows how the selected valuation model responds to the assumptions you varied.",
-        nextStep: "Focus on the range of outcomes and which assumptions move the result most; scenarios are not forecasts.",
         badge: "Scenario analysis",
         tone: "caution",
       };
     default:
       return {
-        meaning: "The calculation completed using the inputs shown.",
-        nextStep: "Verify assumptions and evidence before using this result in further research.",
         badge: "Calculated",
         tone: "calculated",
       };
@@ -1241,12 +1229,8 @@ export function ValuationStudioWorkspace() {
 
       {result !== null ? <section className="valuation-studio-result" aria-live="polite">
         <div className="valuation-studio-result-heading">
-          <div><span className="valuation-studio-overline">YOUR CALCULATION</span><h2>Results, in plain language</h2></div>
-          <span className={`valuation-result-badge ${resultGuidance(method).tone}`}>{resultGuidance(method).badge}</span>
-        </div>
-        <div className="valuation-result-guidance">
-          <div><strong>What this means</strong><p>{resultGuidance(method).meaning}</p></div>
-          <div><strong>Suggested next step</strong><p>{resultGuidance(method).nextStep}</p></div>
+          <div><span className="valuation-studio-overline">YOUR CALCULATION</span><h2>Results</h2></div>
+          <span className={`valuation-result-badge ${resultStatus(method).tone}`}>{resultStatus(method).badge}</span>
         </div>
         {method === "ddm" && pendingHandoff ? <p className="valuation-studio-handoff">
           DDM is intrinsic-value evidence, not an investment recommendation. <Link href="/recommendations" onClick={handoffToRecommendation}>Continue to Recommendations</Link>

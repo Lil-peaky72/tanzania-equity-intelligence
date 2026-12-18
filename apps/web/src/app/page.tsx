@@ -85,8 +85,8 @@ const modules = [
     tag: "LIQUIDITY",
   },
   {
-    title: "Fixed income lab",
-    description: "Analyse bond cash flows, yields, duration, convexity and DV01.",
+    title: "Bond calculation",
+    description: "Calculate bond prices, yields, duration, convexity and DV01 from explicit cash flows.",
     icon: Landmark,
     href: "/fixed-income",
     tag: "BONDS",

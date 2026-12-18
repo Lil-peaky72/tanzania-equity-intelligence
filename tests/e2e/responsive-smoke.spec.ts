@@ -73,7 +73,7 @@ test("sample valuation inputs are available in every method workspace", async ({
   }
 });
 
-test("valuation result shows a plain-language explanation and next step", async ({ page }) => {
+test("valuation result shows a concise results heading without explanatory copy", async ({ page }) => {
   const hash = "a".repeat(64);
   await page.route("**/api/calculations/ddm/gordon-growth/reproducible", route => route.fulfill({
     status: 200,
@@ -99,11 +99,30 @@ test("valuation result shows a plain-language explanation and next step", async 
   await page.goto("/valuation-studio?method=ddm");
   await page.getByRole("button", { name: "Use sample values" }).click();
   await page.getByRole("button", { name: "Calculate DDM" }).click();
-  await expect(page.getByRole("heading", { name: "Results, in plain language" })).toBeVisible();
-  await expect(page.getByText("This estimates a share value from the dividend payments and growth assumptions you entered.")).toBeVisible();
-  await expect(page.getByText(/Check the dividend forecast and cost of equity/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Results", exact: true })).toBeVisible();
+  await expect(page.getByText("What this means")).toHaveCount(0);
+  await expect(page.getByText("Suggested next step")).toHaveCount(0);
   await expect(page.getByText("Model estimate")).toBeVisible();
   await expect(page.getByText("125.5")).toBeVisible();
+});
+
+test("bond workspace uses the bond calculation navigation label", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "Bond calculation", exact: true })).toBeVisible();
+  await page.goto("/fixed-income");
+  await expect(page.getByRole("link", { name: "Bond calculation", exact: true }))
+    .toHaveAttribute("aria-current", "page");
+});
+
+test("portfolio risk demo explains its overview and labels drawdown scale", async ({ page }) => {
+  await page.goto("/portfolio-risk");
+  await expect(page.getByText("EXAMPLE PORTFOLIO VALUE")).toBeVisible();
+  await expect(page.getByText(/In this fictional example/)).toBeVisible();
+  const drawdownChart = page.locator(".risk-drawdown-panel .risk-drawdown-chart");
+  await expect(drawdownChart).toContainText("0%");
+  await expect(drawdownChart).toContainText("-5%");
+  await expect(drawdownChart).toContainText("-10%");
+  await expect(page.locator(".risk-peak-summary").getByText("Maximum drawdown", { exact: true })).toBeVisible();
 });
 
 test("recommendation outcomes use distinct colours while keeping evidence visible", async ({ page }) => {

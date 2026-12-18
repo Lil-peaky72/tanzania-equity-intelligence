@@ -318,6 +318,26 @@
   gap: 10px;
 }
 
+.risk-overview-insight {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 12px 0 0;
+  border: 1px solid #e6eeea;
+  border-radius: 8px;
+  background: #f7faf8;
+  padding: 11px 13px;
+  color: #647a74;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.risk-overview-insight svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: #548b7f;
+}
+
 .risk-metric-card,
 .risk-panel {
   min-width: 0;
@@ -751,7 +771,7 @@
 
 .risk-peak-summary {
   display: grid;
-  grid-template-columns: .8fr .8fr 1.4fr;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
   margin-top: 15px;
   border-top: 1px solid #edf1ef;
@@ -1436,8 +1456,8 @@
     grid-template-columns: 1fr 1fr;
   }
 
-  .risk-peak-summary > div:last-child {
-    grid-column: 1 / -1;
+  .risk-peak-summary > div:nth-child(n + 3) {
+    grid-column: auto;
   }
 
   .risk-hypothetical-badge {
