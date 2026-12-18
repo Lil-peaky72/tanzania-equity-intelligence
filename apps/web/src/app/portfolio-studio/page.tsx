@@ -4,7 +4,7 @@ import "@/features/portfolio-studio/portfolio-studio.css";
 
 export const metadata: Metadata = {
   title: "Portfolio Management Studio",
-  description: "Track portfolio transactions, dividends, manual valuations and portfolio comparisons.",
+  description: "Track multiple asset IDs, calculate portfolio allocation weights and review manual valuations.",
 };
 
 export default function PortfolioStudioPage() {
