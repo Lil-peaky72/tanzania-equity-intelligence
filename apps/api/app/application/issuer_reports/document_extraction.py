@@ -124,7 +124,7 @@ def _period_for_year(report: IssuerReport, year: int) -> tuple[date, date] | Non
 
 
 def _currency_in_text(value: str) -> str | None:
-    matches = re.findall(r"(?<![A-Z])(TZS|USD|KES|UGX|EUR|GBP)(?![A-Z])|US\\$", value.upper())
+    matches = re.findall(r"(?<![A-Z])(TZS|USD|KES|UGX|EUR|GBP)(?![A-Z])|US[$]", value.upper())
     codes = {match[0] or "USD" for match in matches}
     return next(iter(codes)) if len(codes) == 1 else ("MIXED" if codes else None)
 
