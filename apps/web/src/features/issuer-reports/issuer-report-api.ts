@@ -20,7 +20,7 @@ export interface CandidateRecord {
   value: string | number | null; missing_reason: string | null; currency_code: string | null;
   unit: string; scale: string; reported_label: string;
   source: { locator: string; document_title: string; document_sha256: string };
-  submitted_by: string; extraction_run_id: string; confidence_score: number | null;
+  submitted_by: string; extraction_run_id: string; confidence_score?: number | null;
 }
 export interface AutomatedExtractionResponse {
   run: { id: string; method: string; status: string; output_sha256: string | null };
