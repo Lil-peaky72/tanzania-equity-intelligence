@@ -34,7 +34,7 @@ CONCEPT_ALIASES: dict[str, tuple[str, ...]] = {
     "PROFIT_AFTER_TAX": ("profit after tax", "profit for the year", "net profit", "profit for the period"),
     "TOTAL_ASSETS": ("total assets",),
     "TOTAL_LIABILITIES": ("total liabilities",),
-    "TOTAL_EQUITY": ("total equity", "shareholders' equity", "shareholder funds", "total shareholders' funds"),
+    "TOTAL_EQUITY": ("total equity", "shareholders equity", "shareholder funds", "total shareholders funds"),
     "CASH_AND_CASH_EQUIVALENTS": ("cash and cash equivalents", "cash equivalents", "cash and balances with banks"),
     "TOTAL_BORROWINGS": ("total borrowings", "borrowings", "loans and borrowings", "interest-bearing liabilities"),
     "OPERATING_CASH_FLOW": ("net cash from operating activities", "cash generated from operations", "net cash generated from operating activities"),
@@ -112,8 +112,12 @@ def _period_for_year(report: IssuerReport, year: int) -> tuple[date, date] | Non
     if year == current_year:
         return report.period_start, report.period_end
     if year == current_year - 1:
+        offset = year - current_year
         try:
-            return report.period_start.replace(year=year), report.period_end.replace(year=year)
+            return (
+                report.period_start.replace(year=report.period_start.year + offset),
+                report.period_end.replace(year=report.period_end.year + offset),
+            )
         except ValueError:
             return None
     return None
@@ -123,7 +127,7 @@ def _scale_for_text(value: str) -> str:
     text = value.lower()
     if re.search(r"\b(?:millions?|mn)\b", text):
         return "millions"
-    if re.search(r"\b(?:thousands?|000s|'000)\b", text):
+    if re.search(r"(?:\bthousands?\b|\b000s\b|'000)", text):
         return "thousands"
     return "units"
 
