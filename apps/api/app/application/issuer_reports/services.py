@@ -426,6 +426,7 @@ class IssuerReportService:
                         submitted_at=now,
                         missing_reason=item.missing_reason,
                         extraction_run_id=run.id,
+                        confidence_score=item.confidence_score,
                     )
                 )
             except ValueError as exc:
