@@ -28,7 +28,7 @@ def test_financial_concept_mapping_is_conservative():
 )
 def test_decimal_parser(raw, expected):
     value = _decimal(raw)
-    assert str(value) if value is not None else None == expected
+    assert (str(value) if value is not None else None) == expected
 
 
 def test_period_alignment_only_accepts_report_and_prior_year():
