@@ -23,8 +23,12 @@ Studied:
 TEI uses the upstream npm package as a dependency and provides its own thin React wrapper:
 `apps/web/src/components/tei-line-chart.tsx`. No chart-library source code was copied.
 
-License: Apache License 2.0; copyright attribution is retained in the package's
-upstream license and NOTICE materials.
+License: Apache License 2.0. The chart's built-in TradingView logo is disabled
+(`layout.attributionLogo: false`); the licence's attribution requirement is met by
+the repository-root `NOTICE` file and a text credit with a link to
+`https://www.tradingview.com/` in the application sidebar footer
+(`apps/web/src/components/tei-app-shell.tsx`), which appears on every page. Do not
+remove that credit while the logo is disabled.
 
 ### Monoth
 
