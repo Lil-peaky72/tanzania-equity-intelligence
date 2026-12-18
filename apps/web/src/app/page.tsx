@@ -1,292 +1,203 @@
-"use client";
-
 import Link from "next/link";
 import {
-  Activity,
+  ArrowRight,
   ArrowUpRight,
   BarChart3,
-  Building2,
+  BookOpen,
   Calculator,
   ChartNoAxesCombined,
-  Database,
-  FileCheck2,
+  Compass,
   FileText,
-  FlaskConical,
+  GraduationCap,
   Landmark,
-  LockKeyhole,
+  Scale,
   Search,
   ShieldCheck,
   Wallet,
-  BookOpenText,
 } from "lucide-react";
 
-const modules = [
-  {
-    title: "Market intelligence",
-    description: "Explore DSE securities, market activity, indices and verified price history.",
-    icon: ChartNoAxesCombined,
-    href: "/market-intelligence",
-    tag: "DSE",
-  },
-  {
-    title: "Company intelligence",
-    description: "Trace issuer financial statements, ratios, corporate actions and peer data.",
-    icon: Building2,
-    href: "/issuer-reports",
-    tag: "ISSUERS",
-  },
-  {
-    title: "Company research profiles",
-    description: "Review source-linked issuer facts and statements after governance approval.",
-    icon: Building2,
-    href: "/company-research",
-    tag: "PROFILES",
-  },
-  {
-    title: "Fundamental observation screener",
-    description: "Filter approved reported observations by concept and value without synthetic scoring.",
-    icon: Search,
-    href: "/equity-screener",
-    tag: "SCREEN",
-  },
-  {
-    title: "Equity valuation lab",
-    description: "Build DCF, DDM, CAPM and WACC models with transparent assumptions.",
-    icon: Calculator,
-    href: "/equity-valuation",
-    tag: "VALUATION",
-  },
-  {
-    title: "Buy/Hold/Sell Recommendation Center",
-    description: "Score dated TEI calculation outputs with transparent, weighted decision rules.",
-    icon: ChartNoAxesCombined,
-    href: "/recommendations",
-    tag: "RECOMMEND",
-  },
-  {
-    title: "Research report generator",
-    description: "Compile methodology, assumptions, risks and calculations into an institutional research report.",
-    icon: FileText,
-    href: "/research-report",
-    tag: "REPORT",
-  },
-  {
-    title: "Cost of capital laboratory",
-    description: "Build CAPM cost of equity, after-tax debt cost, WACC and levered or unlevered beta assumptions.",
-    icon: Calculator,
-    href: "/cost-of-capital",
-    tag: "WACC",
-  },
-  {
-    title: "Equity liquidity diagnostics",
-    description: "Measure observed-session liquidity, zero-trading frequency, Amihud illiquidity and turnover.",
-    icon: BarChart3,
-    href: "/equity-liquidity",
-    tag: "LIQUIDITY",
-  },
-  {
-    title: "Bond calculation",
-    description: "Calculate bond prices, yields, duration, convexity and DV01 from explicit cash flows.",
-    icon: Landmark,
-    href: "/fixed-income",
-    tag: "BONDS",
-  },
-  {
-    title: "Portfolio & risk lab",
-    description: "Study returns, covariance, diversification, beta and portfolio risk.",
-    icon: Wallet,
-    href: "/portfolio-risk",
-    tag: "RISK",
-  },
-  {
-    title: "Portfolio returns lab",
-    description: "Calculate investor-perspective money-weighted returns from dated contributions and distributions.",
-    icon: Activity,
-    href: "/portfolio-returns",
-    tag: "XIRR",
-  },
-  {
-    title: "Financial metrics calculator",
-    description: "Calculate beta, Jensen alpha, CAPM, Sharpe, Treynor, Sortino and benchmark-relative performance.",
-    icon: Calculator,
-    href: "/financial-metrics",
-    tag: "METRICS",
-  },
+const learningTools = [
   {
     title: "Academic research lab",
-    description: "Prepare reproducible datasets, statistical analysis and research outputs.",
-    icon: FlaskConical,
+    description: "Build reproducible datasets, run statistical analysis and prepare research outputs.",
     href: "/academic-research",
-    tag: "RESEARCH",
+    icon: GraduationCap,
+    label: "STUDY & ANALYSE",
   },
   {
-    title: "Investment thesis & prediction ledger",
-    description: "Track evidence-backed investment theses, forecasts and later outcomes. The current workspace is a local synthetic-data demo.",
-    icon: BookOpenText,
-    href: "/thesis-ledger",
-    tag: "LEDGER",
+    title: "Company analysis",
+    description: "Explore issuer financial statements, reported facts, ratios and peer context.",
+    href: "/company-research",
+    icon: BookOpen,
+    label: "LEARN FROM ISSUERS",
+  },
+  {
+    title: "Financial metrics",
+    description: "Understand beta, CAPM, Sharpe, alpha and other performance measures.",
+    href: "/financial-metrics",
+    icon: Calculator,
+    label: "PRACTISE FINANCE",
+  },
+  {
+    title: "Research reports",
+    description: "Bring assumptions, methods, calculations and risks into a structured report.",
+    href: "/research-report",
+    icon: FileText,
+    label: "BUILD A REPORT",
   },
 ];
+
+const marketTools = [
+  {
+    title: "Market intelligence",
+    description: "Explore DSE-listed securities, market activity and available price history.",
+    href: "/market-intelligence",
+    icon: ChartNoAxesCombined,
+    label: "DSE MARKET",
+  },
+  {
+    title: "Equity screener",
+    description: "Filter available approved issuer observations by financial concept and value.",
+    href: "/equity-screener",
+    icon: Search,
+    label: "FIND COMPANIES",
+  },
+  {
+    title: "Valuation lab",
+    description: "Model company value with DCF, dividend and relative valuation methods.",
+    href: "/equity-valuation",
+    icon: Scale,
+    label: "VALUE AN EQUITY",
+  },
+  {
+    title: "Portfolio & risk",
+    description: "Explore diversification, portfolio risk, returns and scenario analysis.",
+    href: "/portfolio-risk",
+    icon: Wallet,
+    label: "UNDERSTAND RISK",
+  },
+];
+
+function ToolCard({
+  title,
+  description,
+  href,
+  icon: Icon,
+  label,
+}: {
+  title: string;
+  description: string;
+  href: string;
+  icon: typeof GraduationCap;
+  label: string;
+}) {
+  const id = `home-tool-${href.replace(/^\//, "")}`;
+  return (
+    <Link aria-describedby={`${id}-description`} aria-labelledby={`${id}-title`} className="home-tool-card" href={href}>
+      <div className="home-tool-top">
+        <span aria-hidden="true" className="home-tool-icon"><Icon size={19} strokeWidth={1.8} /></span>
+        <span aria-hidden="true" className="home-tool-label">{label}</span>
+      </div>
+      <h3 id={`${id}-title`}>{title}</h3>
+      <p id={`${id}-description`}>{description}</p>
+      <span aria-hidden="true" className="home-tool-link">Open workspace <ArrowUpRight size={14} /></span>
+    </Link>
+  );
+}
 
 export default function HomePage() {
   return (
     <main className="tei-home" id="overview">
-        <div className="content">
-          <section className="welcome-row">
+      <div className="content home-content">
+        <section className="home-hero">
+          <div className="home-hero-copy">
+            <div className="eyebrow"><span className="eyebrow-line" /> TANZANIA CAPITAL MARKETS</div>
+            <h1>Understand the market.<br /><em>Build better insight.</em></h1>
+            <p className="welcome-copy">
+              Tanzania Equity Intelligence brings market information, company analysis and practical financial research into one workspace — for learners, investors and professionals.
+            </p>
+            <div className="home-hero-actions">
+              <Link className="home-primary-action" href="/market-intelligence">Explore the market <ArrowRight size={16} /></Link>
+              <Link className="home-secondary-action" href="/academic-research">Explore research tools</Link>
+            </div>
+          </div>
+          <div className="home-hero-aside">
+            <div className="home-aside-mark"><Compass size={20} /></div>
+            <span className="home-aside-kicker">ONE PLATFORM, MANY USES</span>
+            <strong>From your first finance lesson to your next investment decision.</strong>
+            <p>Start with the area that matches what you want to do. You can move between workspaces at any time.</p>
+            <div className="home-audience-links">
+              <a href="#learn-research">I’m here to learn <ArrowUpRight size={13} /></a>
+              <a href="#markets-investing">I’m here for markets <ArrowUpRight size={13} /></a>
+            </div>
+          </div>
+        </section>
+
+        <section className="home-trust-strip" aria-label="Platform principles">
+          <div><ShieldCheck size={17} /><span><strong>Evidence-led</strong><small>Sources and dates matter</small></span></div>
+          <div><BarChart3 size={17} /><span><strong>Transparent methods</strong><small>See assumptions and calculations</small></span></div>
+          <div><Landmark size={17} /><span><strong>Tanzania-focused</strong><small>Built around local markets</small></span></div>
+        </section>
+
+        <section className="home-audience-section" id="learn-research">
+          <div className="home-section-heading">
             <div>
-              <div className="eyebrow"><span className="eyebrow-line" /> TANZANIA CAPITAL MARKETS</div>
-              <h1>Research with <em>evidence.</em></h1>
-              <p className="welcome-copy">
-                A connected workspace for market intelligence, financial modelling and reproducible academic research.
-              </p>
+              <span className="home-section-kicker">01 / LEARN & RESEARCH</span>
+              <h2>For students, educators and researchers</h2>
+              <p>Learn financial concepts, investigate companies and produce work you can explain and reproduce.</p>
             </div>
-            <div className="date-card">
-              <span>PLATFORM STATUS</span>
-              <strong><i /> Foundation build</strong>
-              <small>Market data remains rights-gated</small>
-            </div>
-          </section>
+            <Link href="/academic-research">Go to learning centre <ArrowUpRight size={14} /></Link>
+          </div>
+          <div className="home-tool-grid">
+            {learningTools.map(tool => <ToolCard key={tool.href} {...tool} />)}
+          </div>
+        </section>
 
-          <section className="integrity-banner" aria-label="Data integrity notice">
-            <div className="banner-icon"><LockKeyhole size={18} /></div>
-            <div className="banner-copy">
-              <strong>Evidence-first mode is active</strong>
-              <span>No market prices or company figures are displayed until their sources, dates and verification status are established.</span>
-            </div>
-            <div className="banner-status"><ShieldCheck size={15} /> DATA INTEGRITY</div>
-          </section>
-
-          <section className="metrics-grid" aria-label="Platform data status">
-            <article className="metric-card">
-              <div className="metric-top"><span>VERIFIED SECURITIES</span><Building2 size={17} /></div>
-              <div className="metric-value">9</div>
-              <div className="metric-foot"><span className="neutral-dot" /> Captured issuer identities</div>
-            </article>
-            <article className="metric-card">
-              <div className="metric-top"><span>MARKET OBSERVATIONS</span><BarChart3 size={17} /></div>
-              <div className="metric-value">54</div>
-              <div className="metric-foot"><span className="neutral-dot" /> FY2020-FY2025 capture records</div>
-            </article>
-            <article className="metric-card">
-              <div className="metric-top"><span>ISSUER DOCUMENTS</span><FileText size={17} /></div>
-              <div className="metric-value">408</div>
-              <div className="metric-foot"><span className="neutral-dot" /> Selected facts, rights-gated</div>
-            </article>
-            <article className="metric-card">
-              <div className="metric-top"><span>RESEARCH DATASETS</span><Database size={17} /></div>
-              <div className="metric-value">13</div>
-              <div className="metric-foot"><span className="neutral-dot" /> Applied migration records</div>
-            </article>
-          </section>
-
-          <section className="section-heading">
+        <section className="home-audience-section" id="markets-investing">
+          <div className="home-section-heading">
             <div>
-              <div className="eyebrow">RESEARCH TOOLKIT</div>
-              <h2>Explore the laboratories</h2>
-              <p>Purpose-built tools for Tanzanian financial research.</p>
+              <span className="home-section-kicker">02 / MARKETS & INVESTING</span>
+              <h2>For investors and finance professionals</h2>
+              <p>Explore available market information, compare company fundamentals and test investment assumptions.</p>
             </div>
-            <span className="section-count">14 MODULES</span>
-          </section>
+            <Link href="/market-intelligence">Open market centre <ArrowUpRight size={14} /></Link>
+          </div>
+          <div className="home-tool-grid">
+            {marketTools.map(tool => <ToolCard key={tool.href} {...tool} />)}
+          </div>
+        </section>
 
-          <section className="module-grid">
-            {modules.map((module) => {
-              const Icon = module.icon;
-              return (
-                <article className="module-card" id={module.href.slice(1)} key={module.title}>
-                  <div className="module-card-top">
-                    <div className="module-icon"><Icon size={19} strokeWidth={1.8} /></div>
-                    <span className="module-tag">{module.tag}</span>
-                  </div>
-                  <h3>{module.title}</h3>
-                  <p>{module.description}</p>
-                  {module.href === "/market-intelligence" ? (
-                    <Link className="module-link" href={module.href}>Open market intelligence</Link>
-                  ) : module.href === "/issuer-reports" ? (
-                    <Link className="module-link" href={module.href}>Open report workspace</Link>
-                  ) : module.href === "/company-research" ? (
-                    <Link className="module-link" href={module.href}>Open issuer profiles</Link>
-                  ) : module.href === "/equity-screener" ? (
-                    <Link className="module-link" href={module.href}>Open observation screener</Link>
-                  ) : module.href === "/equity-valuation" ? (
-                    <Link className="module-link" href={module.href}>Open valuation lab</Link>
-                  ) : module.href === "/research-report" ? (
-                    <Link className="module-link" href={module.href}>Open research report generator</Link>
-                  ) : module.href === "/cost-of-capital" ? (
-                    <Link className="module-link" href={module.href}>Open cost of capital lab</Link>
-                  ) : module.href === "/equity-liquidity" ? (
-                    <Link className="module-link" href={module.href}>Open liquidity diagnostics</Link>
-                  ) : module.href === "/fixed-income" ? (
-                    <Link className="module-link" href={module.href}>Open fixed income lab</Link>
-                  ) : module.href === "/portfolio-studio" ? (
-                    <Link className="module-link" href={module.href}>Open portfolio studio</Link>
-                  ) : module.href === "/portfolio-risk" ? (
-                    <Link className="module-link" href={module.href}>Open portfolio risk lab</Link>
-                  ) : module.href === "/portfolio-returns" ? (
-                    <Link className="module-link" href={module.href}>Open money-weighted returns</Link>
-                  ) : module.href === "/financial-metrics" ? (
-                    <Link className="module-link" href={module.href}>Open financial metrics calculator</Link>
-                  ) : module.href === "/academic-research" ? (
-                    <Link className="module-link" href={module.href}>Open academic research lab</Link>
-                  ) : module.href === "/thesis-ledger" ? (
-                    <Link className="module-link" href={module.href}>Open thesis ledger</Link>
-                  ) : (
-                    <div className="module-link">Workspace planned</div>
-                  )}
-                </article>
-              );
-            })}
-          </section>
+        <section className="home-more-tools">
+          <div>
+            <span className="home-section-kicker">MORE WORKSPACES</span>
+            <h2>Go deeper when you’re ready</h2>
+            <p>Specialist tools are available for more detailed financial work.</p>
+          </div>
+          <div className="home-more-links">
+            <Link href="/fixed-income">Fixed income <ArrowUpRight size={13} /></Link>
+            <Link href="/cost-of-capital">Cost of capital <ArrowUpRight size={13} /></Link>
+            <Link href="/equity-liquidity">Equity liquidity <ArrowUpRight size={13} /></Link>
+            <Link href="/portfolio-returns">Portfolio returns <ArrowUpRight size={13} /></Link>
+            <Link href="/recommendations">Investment recommendations <ArrowUpRight size={13} /></Link>
+            <Link href="/issuer-reports">Issuer reports <ArrowUpRight size={13} /></Link>
+          </div>
+        </section>
 
-          <section className="lower-grid">
-            <article className="activity-card">
-              <div className="card-heading">
-                <div>
-                  <span className="eyebrow">DATA GOVERNANCE</span>
-                  <h2>Research data lifecycle</h2>
-                </div>
-                <FileCheck2 size={19} />
-              </div>
-              <div className="lifecycle">
-                {[
-                  ["01", "Source evidence", "Original reports and market publications"],
-                  ["02", "Raw capture", "Preserved values and document provenance"],
-                  ["03", "Validation", "Automated checks and anomaly detection"],
-                  ["04", "Human review", "Review, corrections and approval history"],
-                  ["05", "Analytics", "Approved facts feed reproducible models"],
-                ].map(([number, title, description], index) => (
-                  <div className="lifecycle-step" key={number}>
-                    <div className={index === 0 ? "step-number current" : "step-number"}>{number}</div>
-                    <div className="step-copy"><strong>{title}</strong><span>{description}</span></div>
-                    {index === 0 ? <span className="step-state">DESIGNED</span> : <span className="step-state pending">PLANNED</span>}
-                  </div>
-                ))}
-              </div>
-            </article>
+        <section className="home-data-note" aria-label="Data availability">
+          <div className="home-data-note-icon"><ShieldCheck size={18} /></div>
+          <div>
+            <strong>Clear data status, not guesswork</strong>
+            <p>Some issuer records are research captures awaiting approval, and market-data access is subject to source rights and availability. TEI distinguishes captured information from approved data; a calculation or model output is not a guarantee of investment performance.</p>
+          </div>
+          <Link href="/market-intelligence">View market workspace <ArrowUpRight size={14} /></Link>
+        </section>
 
-            <article className="sources-card">
-              <div className="card-heading">
-                <div>
-                  <span className="eyebrow">SOURCE FRAMEWORK</span>
-                  <h2>Primary source priorities</h2>
-                </div>
-                <Database size={19} />
-              </div>
-              <div className="source-list">
-                <div className="source-row"><div className="source-symbol">DSE</div><div><strong>Dar es Salaam Stock Exchange</strong><span>Listed securities and market publications</span></div><span className="source-state">TO ASSESS</span></div>
-                <div className="source-row"><div className="source-symbol">BoT</div><div><strong>Bank of Tanzania</strong><span>Government securities, rates and FX</span></div><span className="source-state">TO ASSESS</span></div>
-                <div className="source-row"><div className="source-symbol">NBS</div><div><strong>National Bureau of Statistics</strong><span>Inflation and macroeconomic series</span></div><span className="source-state">TO ASSESS</span></div>
-                <div className="source-row"><div className="source-symbol">IR</div><div><strong>Issuer reports</strong><span>Annual and interim financial statements</span></div><span className="source-state">TO ASSESS</span></div>
-              </div>
-              <div className="source-note"><LockKeyhole size={14} /> Access and redistribution rights must be reviewed before ingestion.</div>
-            </article>
-          </section>
-
-          <footer className="page-footer">
-            <span>© 2026 Tanzania Equity Intelligence</span>
-            <span><ShieldCheck size={13} /> Transparent methods · Traceable data · Tested calculations</span>
-            <Link href="#overview">Back to top <ArrowUpRight size={13} /></Link>
-          </footer>
-        </div>
+        <footer className="page-footer home-footer">
+          <span>© 2026 Tanzania Equity Intelligence</span>
+          <span><ShieldCheck size={13} /> Evidence-led · Transparent · Tanzania-focused</span>
+          <Link href="#overview">Back to top <ArrowUpRight size={13} /></Link>
+        </footer>
+      </div>
     </main>
   );
 }
