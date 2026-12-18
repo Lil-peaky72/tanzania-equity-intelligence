@@ -1,18 +1,16 @@
-"use client";
-
 import Link from "next/link";
 import {
   ArrowRight,
   ArrowUpRight,
   BarChart3,
   BookOpen,
-  BriefcaseBusiness,
   Calculator,
   ChartNoAxesCombined,
   Compass,
   FileText,
   GraduationCap,
   Landmark,
+  Scale,
   Search,
   ShieldCheck,
   Wallet,
@@ -68,7 +66,7 @@ const marketTools = [
     title: "Valuation lab",
     description: "Model company value with DCF, dividend and relative valuation methods.",
     href: "/equity-valuation",
-    icon: Calculator,
+    icon: Scale,
     label: "VALUE AN EQUITY",
   },
   {
@@ -93,15 +91,16 @@ function ToolCard({
   icon: typeof GraduationCap;
   label: string;
 }) {
+  const id = `home-tool-${href.replace(/^\//, "")}`;
   return (
-    <Link className="home-tool-card" href={href}>
+    <Link aria-describedby={`${id}-description`} aria-labelledby={`${id}-title`} className="home-tool-card" href={href}>
       <div className="home-tool-top">
-        <span className="home-tool-icon"><Icon size={19} strokeWidth={1.8} /></span>
-        <span className="home-tool-label">{label}</span>
+        <span aria-hidden="true" className="home-tool-icon"><Icon size={19} strokeWidth={1.8} /></span>
+        <span aria-hidden="true" className="home-tool-label">{label}</span>
       </div>
-      <h3>{title}</h3>
-      <p>{description}</p>
-      <span className="home-tool-link">Open workspace <ArrowUpRight size={14} /></span>
+      <h3 id={`${id}-title`}>{title}</h3>
+      <p id={`${id}-description`}>{description}</p>
+      <span aria-hidden="true" className="home-tool-link">Open workspace <ArrowUpRight size={14} /></span>
     </Link>
   );
 }
@@ -122,7 +121,7 @@ export default function HomePage() {
               <Link className="home-secondary-action" href="/academic-research">Explore research tools</Link>
             </div>
           </div>
-          <aside className="home-hero-aside">
+          <div className="home-hero-aside">
             <div className="home-aside-mark"><Compass size={20} /></div>
             <span className="home-aside-kicker">ONE PLATFORM, MANY USES</span>
             <strong>From your first finance lesson to your next investment decision.</strong>
@@ -131,7 +130,7 @@ export default function HomePage() {
               <a href="#learn-research">I’m here to learn <ArrowUpRight size={13} /></a>
               <a href="#markets-investing">I’m here for markets <ArrowUpRight size={13} /></a>
             </div>
-          </aside>
+          </div>
         </section>
 
         <section className="home-trust-strip" aria-label="Platform principles">
