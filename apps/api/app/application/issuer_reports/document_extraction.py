@@ -50,12 +50,12 @@ STATEMENT_TERMS = re.compile(
     re.IGNORECASE,
 )
 NUMBER = re.compile(
-    r"^\\s*(?:TZS|USD|US\\$|KES|UGX|EUR|GBP)?\\s*"
-    r"(\\(?\\s*-?\\s*(?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?\\s*\\)?)"
-    r"\\s*(?:\\*|\\(.*?\\))?\\s*$",
+    r"^\s*(?:TZS|USD|US\$|KES|UGX|EUR|GBP)?\s*"
+    r"(\(?\s*-?\s*(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?\s*\)?)"
+    r"\s*(?:\*|\(.*?\))?\s*$",
     re.IGNORECASE,
 )
-YEAR = re.compile(r"\\b(20\\d{2})\\b")
+YEAR = re.compile(r"\b(20\d{2})\b")
 
 
 class PDFExtractionError(ValueError):
@@ -90,9 +90,13 @@ def _concept(label: str) -> str | None:
 
 
 def _decimal(value: str) -> Decimal | None:
-    candidate = (value or "").strip().replace(",", "").replace(" ", "")
-    if candidate in {"", "-", "—", "–", "n/a", "na"}:
+    raw = (value or "").strip()
+    if raw.lower() in {"", "-", "—", "–", "n/a", "na"}:
         return None
+    match = NUMBER.match(raw)
+    if not match:
+        return None
+    candidate = match.group(1).strip().replace(",", "").replace(" ", "")
     negative = candidate.startswith("(") and candidate.endswith(")")
     if negative:
         candidate = candidate[1:-1]
@@ -117,9 +121,9 @@ def _period_for_year(report: IssuerReport, year: int) -> tuple[date, date] | Non
 
 def _scale_for_text(value: str) -> str:
     text = value.lower()
-    if re.search(r"\\b(?:millions?|mn)\\b", text):
+    if re.search(r"\b(?:millions?|mn)\b", text):
         return "millions"
-    if re.search(r"\\b(?:thousands?|000s|'000)\\b", text):
+    if re.search(r"\b(?:thousands?|000s|'000)\b", text):
         return "thousands"
     return "units"
 
@@ -210,7 +214,7 @@ def extract_financial_pdf(content: bytes, report: IssuerReport) -> ExtractionRes
             page_number = page_index + 1
             text = page.get_text("text") or ""
             used_ocr = False
-            if len(re.sub(r"\\s+", "", text)) < MIN_TEXT_CHARS:
+            if len(re.sub(r"\s+", "", text)) < MIN_TEXT_CHARS:
                 try:
                     ocr_text_page = page.get_textpage_ocr(language="eng", dpi=200, full=True)
                     text = page.get_text("text", textpage=ocr_text_page) or ""
@@ -313,7 +317,7 @@ def extract_financial_pdf(content: bytes, report: IssuerReport) -> ExtractionRes
             # Text-layout fallback when PyMuPDF did not identify a table.
             if not page_candidates:
                 for line_index, line in enumerate(text.splitlines(), start=1):
-                    parts = re.split(r"\\s{2,}|\\t+", line.strip())
+                    parts = re.split(r"\s{2,}|\t+", line.strip())
                     if len(parts) < 2:
                         continue
                     label = parts[0].strip()
