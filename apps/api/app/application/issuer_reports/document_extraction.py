@@ -306,17 +306,29 @@ def extract_financial_pdf(content: bytes, report: IssuerReport) -> ExtractionRes
                     concept = _concept(label)
                     if concept is None:
                         continue
-                    columns = [selected_column] if selected_column is not None else list(range(1, len(row)))
-                    chosen: tuple[int, Decimal] | None = None
-                    for column_index in columns:
-                        if column_index is None or column_index >= len(row):
-                            continue
-                        parsed = _decimal(str(row[column_index] or ""))
-                        if parsed is not None:
-                            chosen = (column_index, parsed)
-                            break
-                    if chosen is None:
+                    if selected_column is not None:
+                        columns = [selected_column]
+                    else:
+                        columns = list(range(1, len(row)))
+                    numeric_cells = [
+                        (column_index, _decimal(str(row[column_index] or "")))
+                        for column_index in columns
+                        if column_index is not None and column_index < len(row)
+                    ]
+                    numeric_cells = [
+                        (column_index, parsed)
+                        for column_index, parsed in numeric_cells
+                        if parsed is not None
+                    ]
+                    if selected_column is None and len(numeric_cells) > 1:
+                        warnings.append(
+                            f"Page {page_number}, table {table_index + 1}, row {row_index + 1}: "
+                            "multiple numeric columns have no matching year header; row skipped."
+                        )
                         continue
+                    if not numeric_cells:
+                        continue
+                    chosen = numeric_cells[0]
                     column_index, _ = chosen
                     bbox = None
                     try:
