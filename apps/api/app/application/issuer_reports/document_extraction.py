@@ -23,6 +23,7 @@ from .models import CandidateInput
 EXTRACTOR_NAME = "tei-pymupdf-financial-extractor"
 EXTRACTOR_VERSION = "0.1.0"
 MIN_TEXT_CHARS = 35
+MAX_PDF_PAGES = 500
 
 # Intentionally conservative aliases. Ambiguous labels are not mapped.
 CONCEPT_ALIASES: dict[str, tuple[str, ...]] = {
@@ -212,8 +213,15 @@ def extract_financial_pdf(content: bytes, report: IssuerReport) -> ExtractionRes
     except Exception as exc:
         raise PDFExtractionError("The evidence file could not be opened as a valid PDF.") from exc
 
+    if document.needs_pass:
+        document.close()
+        raise PDFExtractionError("Password-protected PDFs are not supported by automated extraction.")
+    if document.page_count > MAX_PDF_PAGES:
+        document.close()
+        raise PDFExtractionError(f"PDF exceeds the {MAX_PDF_PAGES}-page automated extraction limit.")
+
     candidates: list[CandidateInput] = []
-    warnings: list[str] = []
+    warnings: list[str] = "
     financial_pages: list[int] = []
     ocr_pages: list[int] = []
     tables_detected = 0
