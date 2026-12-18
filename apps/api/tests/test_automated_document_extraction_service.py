@@ -1,13 +1,12 @@
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
-from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
 
 from app.application.issuer_reports import (
-    ActorContext, InMemoryEvidenceObjectStore, InMemoryWorkflowStore,
-    IssuerReportService, RegisterEvidenceCommand, RegisterReportCommand, Role,
+    ActorContext, AuthorizationError, InMemoryEvidenceObjectStore, InMemoryWorkflowStore,
+    IssuerReportService, NotFoundError, RegisterEvidenceCommand, RegisterReportCommand, Role,
 )
 from app.application.issuer_reports.document_extraction import ExtractionResult
 from app.application.issuer_reports.models import CandidateInput
@@ -92,13 +91,13 @@ def test_automated_extraction_creates_unapproved_candidates(monkeypatch):
 
 def test_extraction_rejects_wrong_evidence_and_non_analyst():
     service, _, report, evidence = _seed()
-    with pytest.raises(Exception):
+    with pytest.raises(AuthorizationError):
         service.extract_pdf(_ctx(Role.REVIEWER), report.id, evidence.id)
-    with pytest.raises(Exception):
+    with pytest.raises(NotFoundError):
         service.extract_pdf(_ctx(), uuid4(), evidence.id)
 
 
-def test_extraction_rejects_corrupt_private_object_hash(monkeypatch):
+def test_extraction_rejects_corrupt_private_object_hash():
     service, _, report, evidence = _seed()
     service._objects._objects[next(iter(service._objects._objects))] = b"%PDF-1.7\nchanged"
     with pytest.raises(Exception, match="Stored evidence hash"):
