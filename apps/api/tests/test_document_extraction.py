@@ -1,4 +1,5 @@
 from datetime import date
+from decimal import Decimal
 from types import SimpleNamespace
 
 import pytest
@@ -65,3 +66,30 @@ def test_prior_period_shift_preserves_full_fiscal_year():
         period_end=date(2026, 6, 30),
     )
     assert _period_for_year(report, 2025) == (date(2024, 7, 1), date(2025, 6, 30))
+
+
+
+def test_pdf_text_layout_extracts_financial_candidate():
+    fitz = pytest.importorskip("fitz")
+    from app.application.issuer_reports.document_extraction import extract_financial_pdf
+
+    document = fitz.open()
+    page = document.new_page()
+    page.insert_text((72, 72), "Statement of profit or loss")
+    page.insert_text((72, 105), "Revenue        1,234.50")
+    payload = document.tobytes()
+    document.close()
+    report = SimpleNamespace(
+        period_start=date(2025, 1, 1),
+        period_end=date(2025, 12, 31),
+        reporting_currency="TZS",
+    )
+
+    result = extract_financial_pdf(payload, report)
+
+    assert result.page_count == 1
+    assert result.financial_pages == (1,)
+    assert any(
+        item.concept_code == "REVENUE" and item.value == Decimal("1234.50")
+        for item in result.candidates
+    )
