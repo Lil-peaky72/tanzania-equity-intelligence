@@ -26,6 +26,8 @@
 .tei-sidebar-footer > div span { display:flex; flex-direction:column; gap:3px; color:#e2efec; }
 .tei-sidebar-footer strong { font-size:11px; }
 .tei-sidebar-footer small { color:#8ba4a8; font-size:10px; }
+.tei-sidebar-footer .tei-chart-credit { display:block; padding:0 11px 10px; color:#8ba4a8; font-size:9px; text-decoration:none; }
+.tei-sidebar-footer .tei-chart-credit:hover { color:#e2efec; text-decoration:underline; }
 .tei-sidebar-footer footer { padding:17px 10px 0; display:flex; justify-content:space-between; color:#6f858d; font:8px var(--mono); }
 .tei-main { margin-left:258px; min-height:100vh; }
 .tei-topbar { height:66px; background:rgba(255,255,255,.94); border-bottom:1px solid #e5ebeb; display:flex; align-items:center; justify-content:space-between; padding:0 43px; position:sticky; top:0; z-index:20; backdrop-filter:blur(12px); }

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   marketApi,
   type IngestionRun,
@@ -14,6 +14,7 @@ import {
   type MarketSource,
   type MarketUser,
 } from "./market-intelligence-api";
+import { TEILineChart } from "@/components/tei-line-chart";
 import {
   marketTrendRecommendationHandoff,
   saveRecommendationHandoff,
@@ -295,42 +296,30 @@ export function MarketIntelligenceWorkspace() {
   );
 }
 
+const priceNumberFormat = new Intl.NumberFormat("en-TZ", { maximumFractionDigits: 2 });
+const formatPrice = (value: number) => priceNumberFormat.format(value);
+
 function DailyPriceChart({ instrument, bars }: { instrument: string; bars: MarketBar[] }) {
-  const values = bars.flatMap(bar => {
-    const close = Number(bar.close_price);
-    return Number.isFinite(close) ? [{ date: bar.trade_date, close }] : [];
-  });
-  if (!values.length) return null;
-  const width = 720;
-  const height = 220;
-  const padding = { top: 16, right: 14, bottom: 30, left: 62 };
-  const min = Math.min(...values.map(item => item.close));
-  const max = Math.max(...values.map(item => item.close));
-  const range = max - min || Math.max(Math.abs(max) * 0.02, 1);
-  const plotWidth = width - padding.left - padding.right;
-  const plotHeight = height - padding.top - padding.bottom;
-  const points = values.map((item, index) => ({
-    ...item,
-    x: padding.left + (values.length === 1 ? plotWidth / 2 : index * plotWidth / (values.length - 1)),
-    y: padding.top + (max - item.close) / range * plotHeight,
-  }));
-  const formatPrice = (value: number) => new Intl.NumberFormat("en-TZ", { maximumFractionDigits: 2 }).format(value);
+  const points = useMemo(
+    () =>
+      bars.flatMap((bar) => {
+        const close = Number(bar.close_price);
+        return Number.isFinite(close) ? [{ time: bar.trade_date, value: close }] : [];
+      }),
+    [bars],
+  );
+  if (!points.length) return null;
+  const dates = points.map((point) => point.time).sort();
   return (
     <figure className="market-chart">
       <figcaption>{instrument} reported close history <span>Rights-filtered source observations only</span></figcaption>
-      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${instrument} close-price history from ${values[0].date} through ${values.at(-1)?.date}`}>
-        <line x1={padding.left} y1={padding.top} x2={width - padding.right} y2={padding.top} />
-        <line x1={padding.left} y1={padding.top + plotHeight / 2} x2={width - padding.right} y2={padding.top + plotHeight / 2} />
-        <line x1={padding.left} y1={padding.top + plotHeight} x2={width - padding.right} y2={padding.top + plotHeight} />
-        <text x={padding.left - 8} y={padding.top + 4} textAnchor="end">{formatPrice(max)}</text>
-        <text x={padding.left - 8} y={padding.top + plotHeight + 4} textAnchor="end">{formatPrice(min)}</text>
-        <polyline points={points.map(point => `${point.x},${point.y}`).join(" ")} />
-        {points.map(point => <circle key={`${point.date}-${point.x}`} cx={point.x} cy={point.y} r="3">
-          <title>{point.date}: {formatPrice(point.close)}</title>
-        </circle>)}
-        <text x={padding.left} y={height - 6}>{values[0].date}</text>
-        <text x={width - padding.right} y={height - 6} textAnchor="end">{values.at(-1)?.date}</text>
-      </svg>
+      <TEILineChart
+        ariaLabel={`${instrument} close-price history from ${dates[0]} through ${dates[dates.length - 1]}`}
+        data={points}
+        height={260}
+        unavailableMessage="No valid close prices were returned for this range."
+        valueFormatter={formatPrice}
+      />
     </figure>
   );
 }
