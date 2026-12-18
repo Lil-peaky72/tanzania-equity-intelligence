@@ -370,26 +370,35 @@ def extract_financial_pdf(content: bytes, report: IssuerReport) -> ExtractionRes
                     label = parts[0].strip()
                     if _concept(label) is None:
                         continue
-                    for column_index, part in enumerate(parts[1:], start=2):
-                        if _decimal(part) is None:
-                            continue
-                        item = _candidate(
-                            label=label,
-                            value_text=part,
-                            report=report,
-                            period=fallback_period,
-                            page_number=page_number,
-                            table_number=-1,
-                            row_number=line_index,
-                            column_number=column_index,
-                            bbox=None,
-                            scale=scale,
-                            ocr_used=used_ocr,
-                            header_year_matched=fallback_year_matched,
-                        )
-                        if item is not None:
-                            page_candidates.append(item)
-                        break
+                    numeric_parts = [
+                        (column_index, part)
+                        for column_index, part in enumerate(parts[1:], start=2)
+                        if _decimal(part) is not None
+                    ]
+                    if len(numeric_parts) != 1:
+                        if len(numeric_parts) > 1:
+                            warnings.append(
+                                f"Page {page_number}, text row {line_index}: multiple numeric "
+                                "columns have no reliable cell-year mapping; row skipped."
+                            )
+                        continue
+                    column_index, part = numeric_parts[0]
+                    item = _candidate(
+                        label=label,
+                        value_text=part,
+                        report=report,
+                        period=fallback_period,
+                        page_number=page_number,
+                        table_number=-1,
+                        row_number=line_index,
+                        column_number=column_index,
+                        bbox=None,
+                        scale=scale,
+                        ocr_used=used_ocr,
+                        header_year_matched=fallback_year_matched,
+                    )
+                    if item is not None:
+                        page_candidates.append(item)
             candidates.extend(page_candidates)
     finally:
         document.close()
