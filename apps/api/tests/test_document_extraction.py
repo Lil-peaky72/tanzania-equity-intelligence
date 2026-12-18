@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.application.issuer_reports.document_extraction import (
-    _concept, _decimal, _normalise_label, _period_for_year, _scale_for_text,
+    _concept, _currency_in_text, _decimal, _normalise_label, _period_for_year, _scale_for_text,
 )
 
 
@@ -49,3 +49,19 @@ def test_scale_detection():
 
 def test_label_normalisation():
     assert _normalise_label("Profit & Loss") == "profit and loss"
+
+
+
+def test_currency_detection_flags_mixed_currency_tables():
+    assert _currency_in_text("Amounts in TZS thousands") == "TZS"
+    assert _currency_in_text("USD 1,000") == "USD"
+    assert _currency_in_text("TZS and USD") == "MIXED"
+    assert _currency_in_text("Amounts in thousands") is None
+
+
+def test_prior_period_shift_preserves_full_fiscal_year():
+    report = SimpleNamespace(
+        period_start=date(2025, 7, 1),
+        period_end=date(2026, 6, 30),
+    )
+    assert _period_for_year(report, 2025) == (date(2024, 7, 1), date(2025, 6, 30))
