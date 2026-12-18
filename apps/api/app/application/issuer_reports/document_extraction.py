@@ -123,6 +123,12 @@ def _period_for_year(report: IssuerReport, year: int) -> tuple[date, date] | Non
     return None
 
 
+def _currency_in_text(value: str) -> str | None:
+    matches = re.findall(r"(?<![A-Z])(TZS|USD|KES|UGX|EUR|GBP)(?![A-Z])|US\\$", value.upper())
+    codes = {match[0] or "USD" for match in matches}
+    return next(iter(codes)) if len(codes) == 1 else ("MIXED" if codes else None)
+
+
 def _scale_for_text(value: str) -> str:
     text = value.lower()
     if re.search(r"\b(?:millions?|mn)\b", text):
@@ -252,6 +258,14 @@ def extract_financial_pdf(content: bytes, report: IssuerReport) -> ExtractionRes
                     row_objects = list(table.rows)
                 except Exception:
                     warnings.append(f"Page {page_number}, table {table_index + 1}: table cells could not be read.")
+                    continue
+                table_text = " ".join(str(cell or "") for row in rows for cell in row)
+                table_currency = _currency_in_text(table_text)
+                if table_currency not in (None, report.reporting_currency):
+                    warnings.append(
+                        f"Page {page_number}, table {table_index + 1}: currency {table_currency} "
+                        f"does not match report currency {report.reporting_currency}; table skipped."
+                    )
                     continue
                 header_text = " ".join(str(cell or "") for cell in (rows[0] if rows else []))
                 years = [int(year) for year in YEAR.findall(header_text)]
