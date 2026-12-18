@@ -20,6 +20,7 @@ const routes = [
   "/valuation-studio?method=dcf",
   "/valuation-studio?method=ddm",
   "/fixed-income",
+  "/recommendations",
   "/portfolio-risk",
   "/academic-research",
   "/login",
@@ -125,7 +126,7 @@ test("portfolio risk demo explains its overview and labels drawdown scale", asyn
   await expect(page.locator(".risk-peak-summary").getByText("Maximum drawdown", { exact: true })).toBeVisible();
 });
 
-test("recommendation outcomes use distinct colours while keeping evidence visible", async ({ page }) => {
+test("recommendation outcomes show clear scores and expandable evidence", async ({ page }) => {
   const actions: Record<string, string> = {
     BUY: "BUY",
     HOLD: "HOLD",
@@ -198,6 +199,7 @@ test("recommendation outcomes use distinct colours while keeping evidence visibl
   });
 
   await page.goto("/recommendations");
+  await expect(page.getByRole("heading", { name: "Results", exact: true })).toBeVisible();
   await expect(page.locator(".recommendation-readiness")).toContainText("Evidence still needed");
   await expect(page.locator(".recommendation-readiness")).toHaveCSS("background-color", "rgb(255, 242, 242)");
 
@@ -219,7 +221,14 @@ test("recommendation outcomes use distinct colours while keeping evidence visibl
   await expect(page.getByText("Sourced valuation evidence.")).toHaveCount(3);
   await expect(page.getByText("Not scored · missing evidence")).toBeVisible();
   await expect(page.getByText("Insufficient data: no sourced valuation upside is available.").last()).toHaveCSS("color", "rgb(165, 47, 53)");
-  await expect(page.locator(".recommendation-thresholds[open]")).toHaveCount(4);
+  await expect(page.locator(".recommendation-score-track[role=meter]")).toHaveCount(3);
+  await expect(page.locator(".recommendation-category-evidence[open]")).toHaveCount(0);
+  await expect(page.locator(".recommendation-thresholds[open]")).toHaveCount(0);
+  await page.locator(".recommendation-category-evidence summary").first().click();
+  await expect(page.locator(".recommendation-category-evidence[open]")).toHaveCount(1);
+  await expect(page.locator(".recommendation-thresholds summary").first()).toHaveText("Decision rationale and thresholds");
+  await page.locator(".recommendation-thresholds summary").first().click();
+  await expect(page.locator(".recommendation-thresholds[open]")).toHaveCount(1);
 });
 
 for (const viewport of viewports) {

@@ -198,6 +198,12 @@ function readableName(value: string) {
   return value.replace(/_/g, " ");
 }
 
+function validScore(value: string | null): number | null {
+  if (value === null) return null;
+  const score = Number(value);
+  return Number.isFinite(score) && score >= 0 && score <= 100 ? score : null;
+}
+
 function utc(value: string) {
   const parsed = new Date(value);
   return Number.isFinite(parsed.getTime()) ? `${parsed.toISOString().replace("T", " ").replace(".000Z", " UTC")}` : value;
@@ -518,7 +524,7 @@ export function RecommendationCenter() {
 
           <section className="recommendation-results">
             <div className="recommendation-panel-heading">
-              <div><div className="recommendation-kicker">CURRENT SESSION</div><h2>Company recommendations</h2></div>
+              <div><div className="recommendation-kicker">CURRENT SESSION</div><h2>Results</h2></div>
               <span>Not persisted</span>
             </div>
             {!recommendations.length ? (
@@ -526,7 +532,7 @@ export function RecommendationCenter() {
             ) : recommendations.map(({ report, result }) => (
               <article className="recommendation-result-card" key={report.issuer_code}>
                 <header>
-                  <div><div className="recommendation-kicker">{result.issuer_code} · PERIOD {report.period_start} — {report.period_end}</div><h3>{result.issuer_code}</h3></div>
+                  <div><div className="recommendation-kicker">{result.issuer_code} · PERIOD {report.period_start} — {report.period_end}</div><h3>{result.company_name || result.issuer_code}</h3></div>
                   <div
                     className={`recommendation-action recommendation-action-${result.action.toLowerCase().replaceAll(" ", "-")}`}
                     role="status"
@@ -538,34 +544,53 @@ export function RecommendationCenter() {
                 </header>
                 <div className="recommendation-result-meta">
                   <span>As of <strong>{utc(result.as_of)}</strong></span>
-                  <span>Confidence / data coverage <strong>{result.confidence_pct}%</strong></span>
+                  <span>Evidence coverage <strong>{result.data_coverage_pct}%</strong></span>
+                  <span>Confidence <strong>{result.confidence_pct}%</strong></span>
                   <span>Methodology <strong>{result.methodology_version}</strong></span>
                 </div>
                 <div className="recommendation-category-list" aria-label="All weighted evidence results">
-                  {result.categories.map(category => (
-                    <section className={category.score === null ? "recommendation-category-unscored" : ""} key={category.name}>
-                      <div className="recommendation-category-heading">
-                        <strong>{readableName(category.name)}</strong><span>{category.weight_pct}% weight</span>
-                        <b role={category.score === null ? "status" : undefined}>{category.score === null ? "Not scored · missing evidence" : `${category.score} / 100`}</b>
-                      </div>
-                      <p>{category.explanation}</p>
-                      {category.metrics.length ? <ul>
-                        {category.metrics.map(item => (
-                          <li key={item.name}>
-                            <strong>{readableName(item.name)}:</strong> {item.value} {item.unit}
-                            <span> · Observed {utc(item.observed_at)} · {item.source_reference}</span>
-                          </li>
-                        ))}
-                      </ul> : null}
-                      <ul className="recommendation-category-thresholds">
-                        {Object.entries(category.thresholds).map(([name, rule]) => (
-                          <li key={name}><strong>{readableName(name)}:</strong> {rule}</li>
-                        ))}
-                      </ul>
-                    </section>
-                  ))}
+                  {result.categories.map(category => {
+                    const score = validScore(category.score);
+                    return (
+                      <section className={category.score === null ? "recommendation-category-unscored" : ""} key={category.name}>
+                        <div className="recommendation-category-heading">
+                          <strong>{readableName(category.name)}</strong><span>{category.weight_pct}% weight</span>
+                          <b role={category.score === null ? "status" : undefined}>{category.score === null ? "Not scored · missing evidence" : `${category.score} / 100`}</b>
+                        </div>
+                        {score !== null ? (
+                          <div
+                            aria-label={`${readableName(category.name)} score`}
+                            aria-valuemax={100}
+                            aria-valuemin={0}
+                            aria-valuenow={score}
+                            className="recommendation-score-track"
+                            role="meter"
+                          >
+                            <span style={{ width: `${score}%` }} />
+                          </div>
+                        ) : null}
+                        <p>{category.explanation}</p>
+                        <details className="recommendation-category-evidence">
+                          <summary>Evidence and scoring rules ({category.metrics.length} inputs)</summary>
+                          {category.metrics.length ? <ul>
+                            {category.metrics.map(item => (
+                              <li key={item.name}>
+                                <strong>{readableName(item.name)}:</strong> {item.value} {item.unit}
+                                <span> · Observed {utc(item.observed_at)} · {item.source_reference}</span>
+                              </li>
+                            ))}
+                          </ul> : <p>No scored inputs are available in this category.</p>}
+                          <ul className="recommendation-category-thresholds">
+                            {Object.entries(category.thresholds).map(([name, rule]) => (
+                              <li key={name}><strong>{readableName(name)}:</strong> {rule}</li>
+                            ))}
+                          </ul>
+                        </details>
+                      </section>
+                    );
+                  })}
                 </div>
-                <details className="recommendation-thresholds" open>
+                <details className="recommendation-thresholds">
                   <summary>Decision rationale and thresholds</summary>
                   <ul>{result.reasons.map((reason, index) => (
                     <li
