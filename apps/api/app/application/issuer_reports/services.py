@@ -256,7 +256,7 @@ class IssuerReportService:
             raise InvalidInputError("Automated financial extraction requires a registered PDF.")
         try:
             content = self._objects.get(artifact.private_storage_key)
-        except (FileNotFoundError, RuntimeError, ValueError) as exc:
+        except (FileNotFoundError, ValueError) as exc:
             raise InvalidInputError("The private source PDF could not be retrieved.") from exc
         if hashlib.sha256(content).hexdigest() != artifact.sha256:
             raise ConflictError("Stored evidence hash does not match the registered source artifact.")
